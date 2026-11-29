@@ -62,6 +62,15 @@ const unsafe = (root) => [...root.querySelectorAll("*")].filter((e) => e.localNa
     need(el.shadowRoot.querySelectorAll(".an").length === 2, "bridge checks: two chips expected for the hostile checks");
     need(unsafe(el.shadowRoot) === 0 && !el.shadowRoot.querySelector("img, svg"), "bridge checks: a hostile name / state reached the markup unescaped");
     need(window.__x === 0, `bridge checks: a payload executed ${window.__x} time(s)`); el.remove(); }
+  // 2c. Bridge malformed entries (hostile strings, objects with a toString, lists): amber generic chip, the raw value never printed, nothing opened on click.
+  { const ev = { toString() { return PAY; } }, infos = [];
+    for (const cfg of [{ doors: [PAY, ev, 5] }, { leaks: [PAY, { a: PAY }] }, { internet: PAY }, { internet: ev }, { power_in: ev }, { internet: [PAY] }]) {
+      const el = document.createElement("sf-bridge-card"); el.setConfig({ weather: "weather.home", ...cfg }); el.addEventListener("hass-more-info", (e) => infos.push(e.detail.entityId));
+      document.body.appendChild(el); el.hass = HASS(base, "en"); await wait(60);
+      const chips = [...el.shadowRoot.querySelectorAll(".an")]; chips.forEach((c) => c.click());
+      need(chips.length >= 1 && chips.every((c) => !c.dataset.e && !c.classList.contains("click")), `bridge malformed: chips expected, none clickable (${JSON.stringify(Object.keys(cfg))})`);
+      need(unsafe(el.shadowRoot) === 0 && !el.shadowRoot.querySelector("img, svg") && !el.shadowRoot.innerHTML.includes(PAY), `bridge malformed: a hostile entry reached the markup (${JSON.stringify(Object.keys(cfg))})`); el.remove(); }
+    need(infos.length === 0 && window.__x === 0, `bridge malformed: nothing must open or run (${infos.length} / ${window.__x})`); }
   // 3. A prototype-pollution key in the config must not reach Object.prototype.
   { const el = document.createElement("sf-health-card"); el.setConfig(JSON.parse('{"title":"T","__proto__":{"polluted":1},"checks":[{"entity":"sensor.temp","constructor":{"prototype":{"polluted":1}}}]}')); document.body.appendChild(el); el.hass = HASS(base, "en"); await wait(60);
     need(({}).polluted === undefined, "prototype pollution through the card configuration"); el.remove(); }

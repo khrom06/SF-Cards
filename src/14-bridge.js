@@ -113,8 +113,14 @@ class SfBridgeCard extends SfBase {
     }
     return { hc, left };
   }
-  // What "configured" means for an entity or a list of entities: valid ids only (non-strings are ignored, never claimed).
-  _ids(l) { return (Array.isArray(l) ? l : [l]).filter((x) => typeof x === "string" && x); }
+  // What "configured" means. A list (doors, leaks) gives one entry per item, a bare string counts as one; each entry is its entity id,
+  // or null when malformed (not a string, empty, not "domain.object_id"). A single entity (internet, power_in) is [] when not configured
+  // (undefined, null, ""), else [id] or [null] when malformed (a list included: it is never reduced to its first item).
+  _ids(l, single) {
+    const blank = (x) => x === undefined || x === null || x === "", good = (x) => (typeof x === "string" && /^[a-z0-9_]+\.[a-z0-9_]+$/i.test(x) ? x : null);
+    if (single) return blank(l) ? [] : [good(l)];
+    return (Array.isArray(l) ? l : blank(l) ? [] : [l]).map(good);
+  }
   // Class of an entity state, case-insensitive: "good" (verified), "bad" (a problem) or "unknown" (no data or a word we do not know: never claimed).
   _cls(kind, id) {
     const st = this.st(id); if (!st || typeof st.state !== "string") return "unknown";
@@ -124,14 +130,16 @@ class SfBridgeCard extends SfBase {
   // Anomalies, as [tone, text, entity]: the built-in ones, then the user's checks, reds first (stable sort).
   _anomalies() {
     const c = this._config, an = [];
-    const pw = this._ids(c.power_in), net = this._ids(c.internet), v = this.num(pw[0]);
-    if (pw.length && (v === null || v < 200)) an.push(["red", v === null ? this.t("bridge.ups_not_responding") : this.t("bridge.power_cut_v_v", { v: Math.round(v) }), pw[0]]);
+    const pw = this._ids(c.power_in, true), net = this._ids(c.internet, true), v = pw[0] ? this.num(pw[0]) : null;
+    const bad = (tone) => an.push([tone, this.t("bridge.bad_entry"), ""]);   // malformed entry: a generic label (the raw value is never printed), nothing to open
+    if (pw.length && (v === null || v < 200)) an.push(["red", v === null ? this.t("bridge.ups_not_responding") : this.t("bridge.power_cut_v_v", { v: Math.round(v) }), pw[0] || ""]);
     const leaks = this._ids(c.leaks), doors = this._ids(c.doors);
-    leaks.forEach((id) => { if (this._cls("leak", id) === "bad") an.push(["red", this.t("bridge.leak_n", { n: this._short(id) }), id]); });
-    if (net.length && this._cls("net", net[0]) === "bad") an.push(["red", this.t("bridge.internet_down"), net[0]]);
-    if (net.length && this._cls("net", net[0]) === "unknown") an.push(["amber", this.t("bridge.internet_no_data"), net[0]]);   // no data or an unknown word: nothing is claimed about the connection
-    doors.forEach((id) => { const k = this._cls("door", id); if (k === "bad") an.push(["amber", this.t("bridge.n_open", { n: this._short(id) }), id]); else if (k === "unknown") an.push(["amber", this.t("bridge.open_no_data", { n: this._short(id) }), id]); });
-    leaks.forEach((id) => { if (this._cls("leak", id) === "unknown") an.push(["amber", this.t("bridge.leak_n_no_data", { n: this._short(id) }), id]); });
+    leaks.forEach((id) => { if (id && this._cls("leak", id) === "bad") an.push(["red", this.t("bridge.leak_n", { n: this._short(id) }), id]); });
+    if (net.length && net[0] && this._cls("net", net[0]) === "bad") an.push(["red", this.t("bridge.internet_down"), net[0]]);
+    if (net.length && !net[0]) bad("amber");
+    else if (net.length && this._cls("net", net[0]) === "unknown") an.push(["amber", this.t("bridge.internet_no_data"), net[0]]);   // no data or an unknown word: nothing is claimed about the connection
+    doors.forEach((id) => { if (!id) return bad("amber"); const k = this._cls("door", id); if (k === "bad") an.push(["amber", this.t("bridge.n_open", { n: this._short(id) }), id]); else if (k === "unknown") an.push(["amber", this.t("bridge.open_no_data", { n: this._short(id) }), id]); });
+    leaks.forEach((id) => { if (!id) bad("amber"); else if (this._cls("leak", id) === "unknown") an.push(["amber", this.t("bridge.leak_n_no_data", { n: this._short(id) }), id]); });
     for (const k of sfChecks(c.checks)) {
       const r = sfCheckEval(this, k); if (r.lvl === "ok") continue;
       const s = this.st(k.entity), name = k.name || (s && s.attributes.friendly_name) || k.entity;
@@ -144,8 +152,8 @@ class SfBridgeCard extends SfBase {
     const c = this._config, n = sfChecks(c.checks).length, v = [];
     if (this._ids(c.doors).length) v.push(this.t("bridge.doors_closed"));
     if (this._ids(c.leaks).length) v.push(this.t("bridge.no_leaks"));
-    if (this._ids(c.power_in).length) v.push(this.t("bridge.mains_ok"));
-    if (this._ids(c.internet).length) v.push(this.t("bridge.internet_ok"));
+    if (this._ids(c.power_in, true).length) v.push(this.t("bridge.mains_ok"));
+    if (this._ids(c.internet, true).length) v.push(this.t("bridge.internet_ok"));
     if (n) v.push(n === 1 ? this.t("bridge.one_check_ok") : this.t("bridge.n_checks_ok", { n }));
     return v;
   }
@@ -159,7 +167,7 @@ class SfBridgeCard extends SfBase {
     const ok = an.length ? [] : this._verified();
     const status = an.length
       ? `<div class="big" style="color:${this.esc(reds ? SF_C.red : SF_C.amber)}">${this.t("bridge.s_n_issue_s", { s: this.t(reds ? "ALERTE" : "VIGILANCE"), n: an.length })}</div>
-         <div class="chips">${shown.map(([k, t, id]) => `<span class="an ${this.esc(k)} click" data-e="${this.esc(id)}">${this.esc(t)}</span>`).join("")}${an.length > shown.length ? `<span class="an more">${this.esc(this.t("bridge.more", { n: an.length - shown.length }))}</span>` : ""}</div>`
+         <div class="chips">${shown.map(([k, t, id]) => `<span class="an ${this.esc(k)}${id ? " click" : ""}"${id ? ` data-e="${this.esc(id)}"` : ""}>${this.esc(t)}</span>`).join("")}${an.length > shown.length ? `<span class="an more">${this.esc(this.t("bridge.more", { n: an.length - shown.length }))}</span>` : ""}</div>`
       : ok.length
         ? `<div class="big" style="color:${SF_C.green};text-shadow:0 0 12px rgb(var(--sf-green-rgb) / .6)">${this.t("bridge.all_normal")}</div>
          <div class="lbl" style="margin-top:8px">${this.esc(ok.join(" · "))}</div>`
