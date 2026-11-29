@@ -3,15 +3,38 @@
 All notable changes to SF Cards. Versions follow [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
-**The welcome banner can watch anything you choose.** New `checks` option on the banner, also in the visual editor under **Additional checks**: list an entity and what is normal for it (states, minimum / maximum, no update for N minutes), and anomalies appear as chips on the banner. Same rules as the health card.
+**The welcome banner can watch anything you choose, and only says "all normal" about what it really checked.** New `checks` option, also in the visual editor: pick an entity, say what is normal for it (states, minimum / maximum, no state update for N minutes), and a problem appears as a chip on the banner. Some banners that were green will now show an amber chip: see *To get green back* below.
 
 ### Added
-- **Banner: additional checks**, in YAML (`checks`) and in the visual editor (translated in the 11 languages).
+- **Banner: additional checks**, in YAML (`checks`) and in the visual editor, in the 11 languages. The verdict is computed like in the health card, with stricter entry rules: a check the banner cannot evaluate is an amber chip, never counted as OK.
+  - *Entry to fix in the editor*: no entity or a wrong one, `checks` that is not a list of checks, an object where a text or a number is expected. The chip starts with the check's name when there is one.
+  - *no rule*: none of `ok`, `bad`, `min`, `max`, `stale` is set.
+  - *to fix: …*: a `min`, `max` or `stale` that is not a number (`"4,5"`, `"-15 °C"`, `"60 min"`), a `min` above `max`, a `stale` of 0 or less.
+  - *state: …*: `min` / `max` on a state that is not a number, unless `ok` lists that state.
+  - More than 60 checks: one chip says how many are not evaluated.
+- In the banner, `ok` and `bad` ignore surrounding spaces, read YAML `true` / `false` as `on` / `off` too, and compare numbers as numbers (`1` = `1.0`); `severity` ignores spaces and case.
 
 ### Changed
-Two visible changes for existing banners:
-- **A banner with nothing it can evaluate no longer shows green.** If no leak, door, internet or mains entity is configured (or none can be read) and there is no check, it now shows a neutral **"No check configured"** instead of "all normal". "All normal" only claims what is configured and verified.
-- **Doors and internet without data now turn amber.** A door or internet entity that is unavailable, unknown or in an unexpected state used to be ignored and the banner stayed green; it now shows an amber chip.
+Visible changes for existing banners (the health card and the launcher keep their verdicts):
+- **Nothing configured is no longer green.** With no leak, door, internet or mains entity and no check, the banner shows a neutral **"No check configured"** instead of "all normal". This includes the automatic dashboard (*SF · Home*) of a home without leak sensor: its banner only receives the leak sensors it finds.
+- **The line under "all normal" only lists what is configured** (doors closed, no leaks, mains OK, Internet OK, N checks OK). It used to say "doors closed · no leaks · mains OK" whatever was configured.
+- **Doors and internet without data are amber.** Missing, unavailable or unknown entities used to be ignored (leak sensors already showed amber).
+- **More state words are understood**, in any case. Door open: `on`, `open`, `opening`, `closing`, `opened`, `ajar`, `tilted`; closed: `off`, `closed`. Leak: `on`, `wet`, `leak`, `detected`; dry: `off`, `dry`. Internet down: `off`, `not_home`, `disconnected`, `down`, `offline`; up: `on`, `home`, `connected`, `up`, `online`. Only `on` (doors, leaks) and `off` (internet) used to raise an alert, so a cover listed in `doors` now shows when it is open.
+- **Any other state of a door, leak or internet entity is amber**, shown as it is: "Back door · state: locked". It used to count as normal.
+- **A `doors`, `leaks` or `internet` entry that is not an entity id is amber** ("Entry to fix in the editor"). Spaces around an id are ignored.
+- **Six problems are shown, red ones first; the rest is behind a "+N" button** (mouse, touch or keyboard). All of them used to be listed.
+- Long names wrap inside the card and are cut at 120 characters; names with an apostrophe or "&" read correctly; a banner less than 800 px wide uses one column, also on a wide screen.
+- French: "sans données" replaces "muet" in the banner.
+
+**To get green back:**
+- *No check configured*: add `leaks`, `doors`, `internet`, `power_in` or `checks`. On the automatic dashboard, take control of it or add your own banner.
+- *no data*: the entity is missing, unavailable or unknown. Fix it, or remove it from the banner if it is gone.
+- *state: …* on a door, leak or internet entity: use an entity with one of the words above, or move it to `checks` with the states that are normal for it in `ok`.
+- *Entry to fix*, *to fix*, *no rule*: open the banner in the visual editor, section **Additional checks** (or **Openings**, **Leak sensors**, **Internet connection**), and correct or delete the entry.
+
+### Fixed
+- **Banner editor:** opening it and changing another option keeps `checks` as written, even when it is not a list of checks (a single check becomes a list of one); an entry the form cannot display is shown as text and can be deleted. The entity of a check is marked as required.
+- The banner updates once a minute even when the browser skips the exact second 0 (clock, `stale` checks).
 
 ## [1.31.0] - 2026-11-28
 **Winter is coming: three small helpers.** The Weather card warns about frost and black ice and computes "Feels like" itself when your weather entity does not provide it, and the Fresh air card warns when heat is being lost through an open window or when a room stays damp for hours. Nothing is switched: these cards only inform. No configuration changes are needed, everything is optional.
