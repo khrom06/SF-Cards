@@ -84,6 +84,58 @@ __SF.SF_HOOK.tr = (lang, key) => {
     if (un._isHC(new Date(2026, 0, 5, 3, 0)).hc !== null) fail("bridge: without window or off-peak price, peak/off-peak should be unknown");
     if (/\bHP\b|\bHC\b/.test(text(un))) fail("bridge: shows peak/off-peak although nothing is configured");
     un.remove(); }
+  // 5b1. Bridge: custom `checks` become chips ("name · reason"), reds first, capped at 6 chips + "+N", title with the real total.
+  { const RD = Date, ago = (m) => new Date(RD.now() - m * 60000).toISOString(), S = (state, a, lu) => ({ state, attributes: a || {}, last_updated: lu || ago(1), last_changed: lu || ago(1) });
+    const chipsOf = (el) => [...el.shadowRoot.querySelectorAll(".an")], big = (el) => (el.shadowRoot.querySelector(".status .big") || {}).textContent || "";
+    const stB = { ...base, "binary_sensor.c_net": S("off"), "sensor.c_ups": S("20", { unit_of_measurement: "%", friendly_name: "Backup power" }), "binary_sensor.c_ok": S("on"), "binary_sensor.c_leak": S("on") };
+    const mb = async (cfg, states) => { const e = mount("sf-bridge-card", { weather: "weather.home", ...cfg }, "en", states || stB); await wait(60); return e; };
+    // tone, text, entity, order (red before amber even when the amber check comes first)
+    const a = await mb({ checks: [{ name: "Power", entity: "sensor.c_ups", min: 30 }, { name: "Internet", entity: "binary_sensor.c_net", ok: ["on"], severity: "critical" }, { name: "Fine", entity: "binary_sensor.c_ok", ok: ["on"] }] });
+    const ca = chipsOf(a);
+    if (ca.length !== 2) fail(`bridge checks: 2 chips expected (a normal check shows nothing), got ${ca.length}`);
+    else {
+      if (!ca[0].classList.contains("red") || ca[0].dataset.e !== "binary_sensor.c_net" || ca[0].textContent !== `Internet · ${a.t("état : {s}", { s: "off" })}`) fail(`bridge checks: critical chip expected first, red, 'Internet · reason' (${ca[0].className} ${ca[0].dataset.e} ${ca[0].textContent})`);
+      if (!ca[1].classList.contains("amber") || ca[1].dataset.e !== "sensor.c_ups" || !/^Power · /.test(ca[1].textContent)) fail(`bridge checks: warning chip expected second, amber (${ca[1].className} ${ca[1].dataset.e} ${ca[1].textContent})`); }
+    if (!/2/.test(big(a))) fail(`bridge checks: title must count 2 anomalies (${big(a)})`); a.remove();
+    // name fallbacks: friendly name, then entity id
+    const nm = await mb({ checks: [{ entity: "sensor.c_ups", min: 30 }, { entity: "binary_sensor.c_net", ok: ["on"] }] }); const tn = chipsOf(nm).map((x) => x.textContent);
+    if (!/^Backup power · /.test(tn[0] || "") || !/^binary_sensor\.c_net · /.test(tn[1] || "")) fail(`bridge checks: name falls back to the friendly name then the entity id (${tn.join(" | ")})`); nm.remove();
+    // 1. a check without a valid entity: ignored, neither counted nor displayed
+    const inv = await mb({ checks: [{ name: "No entity" }, { name: "Number", entity: 5 }, null, 7, { entity: "no spaces.allowed" }, { entity: "x\"><b>" }] });
+    if (chipsOf(inv).length || !/NORMAL/i.test(big(inv)) || /No entity|Number/.test(text(inv))) fail(`bridge checks: invalid checks must be ignored (${big(inv)} / ${chipsOf(inv).length} chips)`); inv.remove();
+    // 2. `checks` as a single object or a text (YAML mistakes): no crash, nothing shown
+    for (const bad of [{ entity: "binary_sensor.c_net", name: "Single" }, "binary_sensor.c_net", 5, true, null]) { const e = await mb({ checks: bad }); if (chipsOf(e).length || !/NORMAL/i.test(big(e))) fail(`bridge checks: checks=${JSON.stringify(bad)} must render as no check (${big(e)})`); e.remove(); }
+    // 5. more than 6 anomalies: 6 chips, a "+N" counter, the title gives the real total
+    const many = Array.from({ length: 8 }, (_, i) => ({ name: `C${i}`, entity: `binary_sensor.m${i}`, ok: ["on"] })), stM = { ...stB }; many.forEach((c) => { stM[c.entity] = S("off"); });
+    const mm = await mb({ checks: many }, stM), cm = chipsOf(mm);
+    if (cm.length !== 7 || cm.filter((x) => x.classList.contains("more")).length !== 1 || cm[6].textContent !== "+2" || cm.slice(0, 6).some((x) => !x.dataset.e)) fail(`bridge checks: 6 chips + '+2' expected (${cm.map((x) => x.textContent).join(" | ")})`);
+    if (!/\b8\b/.test(big(mm))) fail(`bridge checks: title must give the real total, 8 (${big(mm)})`); mm.remove();
+    const six = await mb({ checks: many.slice(0, 6) }, stM); if (chipsOf(six).length !== 6 || chipsOf(six).some((x) => x.classList.contains("more"))) fail("bridge checks: exactly 6 anomalies show no '+N'"); six.remove();
+    // existing anomalies come first, then the checks; reds before ambers
+    const mix = await mb({ leaks: ["binary_sensor.c_leak"], checks: [{ name: "Late", entity: "binary_sensor.c_net", ok: ["on"] }] }); const tm = chipsOf(mix).map((x) => x.className.includes("red") ? "red" : "amber");
+    if (tm.join() !== "red,amber") fail(`bridge checks: leak (red) then check (amber) expected (${tm.join()})`); mix.remove();
+    // 4. a `stale` check expiring without any new HA state: the banner updates on its own at the next minute
+    let off = 0; window.Date = class extends RD { constructor(...x) { if (x.length) super(...x); else super(RD.now() + off); } static now() { return RD.now() + off; } };
+    try {
+      const sl = await mb({ checks: [{ name: "Sensor", entity: "sensor.c_fresh", stale: 3 }] }, { ...stB, "sensor.c_fresh": S("1", {}, ago(1)) });
+      if (chipsOf(sl).length) fail("bridge checks: a fresh stale-check must not show");
+      const nextMin = Math.ceil((RD.now() + 1) / 60000) * 60000; off = nextMin - 1500 + 3 * 60000 - RD.now();   // 3 min later, 1.5 s before a minute boundary
+      await wait(3200);
+      if (chipsOf(sl).length !== 1 || !/^Sensor · /.test(chipsOf(sl)[0].textContent)) fail(`bridge checks: expired stale check must appear at the next minute without a new state (${chipsOf(sl).length} chips)`);
+      sl.remove();
+    } finally { window.Date = RD; }
+    // without checks: same chips as before (leak and open door only)
+    const nc = await mb({ leaks: ["binary_sensor.c_leak"], doors: ["binary_sensor.c_ok"] }); const tc = chipsOf(nc).map((x) => x.className.replace(" click", "") + ":" + x.dataset.e);
+    if (tc.join() !== "an red:binary_sensor.c_leak,an amber:binary_sensor.c_ok") fail(`bridge checks: without checks the chips must be unchanged (${tc.join()})`); nc.remove();
+    // the launcher's health tile and the health card apply the same rules to the same checks
+    const sh = [{ name: "Internet", entity: "binary_sensor.c_net", ok: ["on"], severity: "critical" }, { name: "Power", entity: "sensor.c_ups", min: 30 }, { name: "Fine", entity: "binary_sensor.c_ok", ok: ["on"] }, { name: "Gone", entity: "sensor.c_missing" }];
+    const br = await mb({ checks: sh }), hc = mount("sf-health-card", { checks: sh }, "en", stB), lc = document.createElement("sf-launcher-card");
+    lc.setConfig({ tiles: [{ name: "Health", summary: "health", card: { type: "custom:sf-health-card", checks: sh } }] }); document.body.appendChild(lc); lc.hass = HASS(stB, "en"); await wait(60);
+    const nB = chipsOf(br).length, nH = hc.shadowRoot.querySelectorAll(".hr").length, nL = parseInt((lc.shadowRoot.querySelector(".tile .main") || {}).textContent, 10);
+    const rB = chipsOf(br).filter((x) => x.classList.contains("red")).length, rH = [...hc.shadowRoot.querySelectorAll(".hr")].filter((x) => /alert-octagon/.test(x.innerHTML)).length;
+    const nmB = chipsOf(br).map((x) => x.textContent.split(" · ")[0]).join(), nmH = [...hc.shadowRoot.querySelectorAll(".hr .nm")].map((x) => x.textContent).join();
+    if (nB !== 3 || nB !== nH || nB !== nL || rB !== rH || nmB !== nmH) fail(`bridge checks: banner (${nB} / ${rB} red / ${nmB}), health card (${nH} / ${rH} / ${nmH}) and launcher tile (${nL}) must agree`);
+    br.remove(); hc.remove(); lc.remove(); }
   // 5b2. Setpoints: touching a value opens the editor (bounds / entity step); "Apply" sets the chosen scope; "Cancel" sets nothing.
   { const IN = (v, mn, mx, st) => ({ state: String(v), attributes: { min: mn, max: mx, step: st } });
     const stt = { "input_number.a1": IN(19, 15, 25, 0.5), "input_number.a2": IN(21, 15, 25, 0.5), "input_number.b1": IN(18, 15, 25, 0.5), "input_number.b2": IN(20, 15, 25, 0.5) };

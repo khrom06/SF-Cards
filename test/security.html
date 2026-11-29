@@ -55,6 +55,13 @@ const unsafe = (root) => [...root.querySelectorAll("*")].filter((e) => e.localNa
   { const el = document.createElement("sf-radiators-card"); el.setConfig({ ...FULL["sf-radiators-card"], accent: CSSP }); document.body.appendChild(el); el.hass = HASS(base, "en"); await wait(80);
     need(el.shadowRoot.querySelectorAll("img, style").length === 1, "sf-radiators-card: accent broke out of the <style> element"); el.remove(); }
   need(window.__x === 0, `a payload executed ${window.__x} time(s)`);
+  // 2b. Bridge custom checks: a hostile name, friendly name, entity state and group never become markup.
+  { const st = { ...base, "binary_sensor.h1": { state: PAY, attributes: { friendly_name: PAY } }, "binary_sensor.h2": { state: "off", attributes: { friendly_name: PAY } } };
+    const el = document.createElement("sf-bridge-card"); el.setConfig({ weather: "weather.home", checks: [{ name: PAY, entity: "binary_sensor.h1", ok: ["on"], group: PAY }, { entity: "binary_sensor.h2", ok: ["on"], severity: "critical" }] });
+    document.body.appendChild(el); el.hass = HASS(st, "en"); await wait(80);
+    need(el.shadowRoot.querySelectorAll(".an").length === 2, "bridge checks: two chips expected for the hostile checks");
+    need(unsafe(el.shadowRoot) === 0 && !el.shadowRoot.querySelector("img, svg"), "bridge checks: a hostile name / state reached the markup unescaped");
+    need(window.__x === 0, `bridge checks: a payload executed ${window.__x} time(s)`); el.remove(); }
   // 3. A prototype-pollution key in the config must not reach Object.prototype.
   { const el = document.createElement("sf-health-card"); el.setConfig(JSON.parse('{"title":"T","__proto__":{"polluted":1},"checks":[{"entity":"sensor.temp","constructor":{"prototype":{"polluted":1}}}]}')); document.body.appendChild(el); el.hass = HASS(base, "en"); await wait(60);
     need(({}).polluted === undefined, "prototype pollution through the card configuration"); el.remove(); }

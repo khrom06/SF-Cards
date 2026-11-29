@@ -84,6 +84,7 @@ const SF_T = {
   "bridge.x_in_hhm": ["{x} dans {h}h{m}","{x} in {h}h{m}","{x} en {h}h{m}","{x} in {h}h{m}","{x} over {h}u{m}","{x} tra {h}h{m}","{x} em {h}h{m}","{x} za {h}h{m}","{x} через {h}ч{m}","{x}还有 {h} 小时 {m} 分","{x} بعد {h} س {m} د"],
   "common.house_mode": ["Mode maison","House mode","Modo de la casa","Hausmodus","Huismodus","Modalità casa","Modo casa","Tryb domu","Режим дома","家庭模式","وضع المنزل"],
   "bridge.solar_remaining": ["Solaire restant","Solar remaining","Solar restante","Solar verbleibend","Resterende zon","Solare rimanente","Solar restante","Pozostała energia słoneczna","Осталось солнечной энергии","今日剩余太阳能","الطاقة الشمسية المتبقية"],
+  "bridge.more": ["+{n}","+{n}","+{n}","+{n}","+{n}","+{n}","+{n}","+{n}","+{n}","+{n}","+{n}"],
   "bridge.presence": ["Présence","Presence","Presencia","Anwesenheit","Aanwezigheid","Presenza","Presença","Obecność","Присутствие","在家情况","التواجد"],
   "reactor.export": ["Injection","Export","Inyección","Einspeisung","Teruglevering","Immissione","Injeção","Oddawanie","Отдача в сеть","上网（馈电）","التصدير"],
   "common.grid": ["Réseau","Grid","Red","Netz","Net","Rete","Rede","Sieć","Сеть","电网","الشبكة"],

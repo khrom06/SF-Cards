@@ -1,4 +1,20 @@
+/* ================================================================== PONT */
+/*
+ * Full-width command banner: time, weather, tariff, house mode, crew,
+ * and the list of current anomalies (or "all systems nominal").
+ *
+ * type: custom:sf-bridge-card
+ * weather: weather.x            outdoor: sensor.x (outdoor temperature)
+ * price: sensor.x (€/kWh)        hc_price: input_number.x (off-peak price: used to tell peak/off-peak when no window is entered)
+ * hc_windows: [{ start: "00:56", end: "06:56" }, { start: "14:26", end: "16:26" }]   # off-peak hours (as many windows as needed): authoritative for peak/off-peak and the countdown
+ * mode: input_select.x           solar_left: sensor.x (kWh solaires restants aujourd'hui)
+ * people: [{ name, entity, color }]    home_states: [home]   # states counted as "at home" (e.g. [home, "My zone"])
+ * power_in: sensor.x (tension secteur, < 200 V = coupure)  internet: binary_sensor.x
+ * leaks: [..]  doors: [..]
+ * checks: [{ name, entity, ok, bad, min, max, stale, severity }]   # same rules as the health card (`group` is ignored here): each anomaly is a chip "name · reason"
+ */
 /* Shared health-check engine: the health card, the launcher's health tile and the bridge all apply the same rules. `card` is any SfBase card (states + number format). */
+const SF_HEALTH_MAX = 60;   // most checks taken into account (health card, launcher tile, bridge)
 function sfChecks(list) { return (Array.isArray(list) ? list : []).filter((c) => c && typeof c.entity === "string" && /^[a-z0-9_]+\.[a-z0-9_]+$/i.test(c.entity)).slice(0, SF_HEALTH_MAX); }
 function sfCheckList(v) { return (Array.isArray(v) ? v : v === undefined || v === null || v === "" ? [] : [v]).map((x) => String(x).toLowerCase()); }
 // Verdict of a check: { lvl: "ok" | "warning" | "critical", why: [translation key, variables] | null }
@@ -15,20 +31,6 @@ function sfCheckEval(card, c) {
     return { lvl: "ok", why: null };
 }
 
-/* ================================================================== PONT */
-/*
- * Full-width command banner: time, weather, tariff, house mode, crew,
- * and the list of current anomalies (or "all systems nominal").
- *
- * type: custom:sf-bridge-card
- * weather: weather.x            outdoor: sensor.x (outdoor temperature)
- * price: sensor.x (€/kWh)        hc_price: input_number.x (off-peak price: used to tell peak/off-peak when no window is entered)
- * hc_windows: [{ start: "00:56", end: "06:56" }, { start: "14:26", end: "16:26" }]   # off-peak hours (as many windows as needed): authoritative for peak/off-peak and the countdown
- * mode: input_select.x           solar_left: sensor.x (kWh solaires restants aujourd'hui)
- * people: [{ name, entity, color }]    home_states: [home]   # states counted as "at home" (e.g. [home, "My zone"])
- * power_in: sensor.x (tension secteur, < 200 V = coupure)  internet: binary_sensor.x
- * leaks: [..]  doors: [..]
- */
 const SF_WEATHER = Object.assign(Object.create(null), {
   "clear-night": ["Nuit claire", "mdi:weather-night"], sunny: ["Ensoleillé", "mdi:weather-sunny"],
   partlycloudy: ["Éclaircies", "mdi:weather-partly-cloudy"], cloudy: ["Nuageux", "mdi:weather-cloudy"],
@@ -39,8 +41,9 @@ const SF_WEATHER = Object.assign(Object.create(null), {
   "lightning-rainy": ["Orage", "mdi:weather-lightning-rainy"], hail: ["Grêle", "mdi:weather-hail"],
   exceptional: ["Alerte météo", "mdi:alert"],
 });
+const SF_BRIDGE_CHIPS = 6;   // anomalies shown as chips; the rest is summed up as "+N"
 class SfBridgeCard extends SfBase {
-  defaults() { return { people: [], leaks: [], doors: [], home_states: ["home"] }; }
+  defaults() { return { people: [], leaks: [], doors: [], checks: [], home_states: ["home"] }; }
   connectedCallback() {
     super.connectedCallback();
     clearInterval(this._tick);
@@ -104,22 +107,32 @@ class SfBridgeCard extends SfBase {
     }
     return { hc, left };
   }
-  render() {
-    const c = this._config, now = new Date();
-    const hh = String(now.getHours()).padStart(2, "0"), mm = String(now.getMinutes()).padStart(2, "0");
-    const date = now.toLocaleDateString(this.locLatn, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-
-    const an = [];
+  // Anomalies, as [tone, text, entity]: the built-in ones, then the user's checks, reds first (stable sort).
+  _anomalies() {
+    const c = this._config, an = [];
     const v = this.num(c.power_in);
     if (c.power_in && (v === null || v < 200)) an.push(["red", v === null ? this.t("bridge.ups_not_responding") : this.t("bridge.power_cut_v_v", { v: Math.round(v) }), c.power_in]);
     c.leaks.forEach((id) => { if (this.st(id) && this.st(id).state === "on") an.push(["red", this.t("bridge.leak_n", { n: this._short(id) }), id]); });
     if (c.internet && this.st(c.internet) && this.st(c.internet).state === "off") an.push(["red", this.t("bridge.internet_down"), c.internet]);
     c.doors.forEach((id) => { if (this.st(id) && this.st(id).state === "on") an.push(["amber", this.t("bridge.n_open", { n: this._short(id) }), id]); });
     c.leaks.forEach((id) => { if (!this.ok(id)) an.push(["amber", this.t("bridge.leak_n_no_data", { n: this._short(id) }), id]); });
-    const reds = an.filter((a) => a[0] === "red").length;
+    for (const k of sfChecks(c.checks)) {
+      const r = sfCheckEval(this, k); if (r.lvl === "ok") continue;
+      const s = this.st(k.entity), name = k.name || (s && s.attributes.friendly_name) || k.entity;
+      an.push([r.lvl === "critical" ? "red" : "amber", String(name) + " · " + (r.why ? this.t(r.why[0], r.why[1]) : ""), k.entity]);   // plain text: render() escapes it once, as the chip text
+    }
+    return [...an.filter((a) => a[0] === "red"), ...an.filter((a) => a[0] !== "red")];
+  }
+  render() {
+    const c = this._config, now = new Date();
+    const hh = String(now.getHours()).padStart(2, "0"), mm = String(now.getMinutes()).padStart(2, "0");
+    const date = now.toLocaleDateString(this.locLatn, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+    const an = this._anomalies();
+    const reds = an.filter((a) => a[0] === "red").length, shown = an.slice(0, SF_BRIDGE_CHIPS);
     const status = an.length
       ? `<div class="big" style="color:${this.esc(reds ? SF_C.red : SF_C.amber)}">${this.t("bridge.s_n_issue_s", { s: this.t(reds ? "ALERTE" : "VIGILANCE"), n: an.length })}</div>
-         <div class="chips">${an.map(([k, t, id]) => `<span class="an ${this.esc(k)} click" data-e="${this.esc(id)}">${this.esc(t)}</span>`).join("")}</div>`
+         <div class="chips">${shown.map(([k, t, id]) => `<span class="an ${this.esc(k)} click" data-e="${this.esc(id)}">${this.esc(t)}</span>`).join("")}${an.length > shown.length ? `<span class="an more" style="color:${SF_C.dim};border-color:rgb(var(--sf-fg-rgb) / .2)">${this.esc(this.t("bridge.more", { n: an.length - shown.length }))}</span>` : ""}</div>`
       : `<div class="big" style="color:${SF_C.green};text-shadow:0 0 12px rgb(var(--sf-green-rgb) / .6)">${this.t("bridge.all_normal")}</div>
          <div class="lbl" style="margin-top:8px">${this.t("bridge.doors_closed_no_leaks_mains_ok")}</div>`;
 

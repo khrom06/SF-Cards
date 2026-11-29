@@ -15,7 +15,6 @@
  * Rules of a check: unavailable / unknown = anomaly; ok: normal states (any other = anomaly); bad: abnormal states;
  * min / max: numeric thresholds; stale: anomaly without update for N minutes; severity: warning (default) | critical.
  */
-const SF_HEALTH_MAX = 60;
 class SfHealthCard extends SfBase {
   defaults() { return { show_ok: false, checks: [] }; }
   _checks() { return sfChecks(this._config.checks); }

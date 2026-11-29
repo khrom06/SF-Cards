@@ -117,6 +117,12 @@ const deepS = (o, f) => Array.isArray(o) ? o.map((x) => deepS(x, f)) : o && type
     const w = activeWorld(val);
     for (const tag of tags()) { const el = document.createElement(tag); try { el.setConfig(FULL[tag]); document.body.appendChild(el); el.hass = HASS(w, "en"); await wait(50); } catch (e) {}
       if (el.shadowRoot && unsafe(el.shadowRoot)) fails.push(`${tag} [state ${val}]: active content`); el.remove(); } }
+  // 5b. Bridge custom checks: hostile names (with and without a configured name), hostile states in the reason, and more than 6 anomalies (the "+N" chip).
+  { const ck = Array.from({ length: 9 }, (_, i) => i % 2 ? { entity: "sensor.out", ok: ["on"] } : { name: PAY, entity: i % 4 ? "sensor.price" : "sensor.out", ok: ["on"], severity: i % 3 ? "warning" : "critical" });
+    for (const [what, cfg, st] of [["hostile states", { ...FULL["sf-bridge-card"], checks: ck }, hostile], ["every string hostile", deepS({ ...FULL["sf-bridge-card"], checks: ck }, (x) => /^[a-z_]+\.[a-z0-9_]+$/.test(x) ? x : PAY), hostile]]) {
+      const el = document.createElement("sf-bridge-card"); try { el.setConfig(cfg); document.body.appendChild(el); el.hass = HASS(st, "en"); await wait(70); } catch (e) { fails.push(`sf-bridge-card checks [${what}]: throws: ${e.message}`); }
+      need(el.shadowRoot && el.shadowRoot.querySelector(".an.more"), `sf-bridge-card checks [${what}]: the +N chip was not rendered`);
+      if (el.shadowRoot) need(unsafe(el.shadowRoot) === 0, `sf-bridge-card checks [${what}]: active content`); el.remove(); } }
   // 6. The wall panel picks its screen (Nuit / Matin / Jour / Soir) from the mode entity, else from the clock, so the sites each screen owns were only
   // reached when the test happened to run in the right hour (green in the morning, red in the evening). Each screen is now forced twice: through the mode
   // entity (what FULL configures), and through the clock alone (mode_entity removed, `now()` pinned). Every world of sections 1-5 is replayed on it.
