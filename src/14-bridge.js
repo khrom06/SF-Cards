@@ -77,6 +77,7 @@ class SfBridgeCard extends SfBase {
       .status .chips { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin-top:10px; }
       .an { padding:5px 10px; border-radius:20px; font-size:11px; border:1px solid; }
       .an.red { color:${SF_C.red}; border-color:rgb(var(--sf-red-rgb) / .6); background:rgb(var(--sf-red-rgb) / .1); animation: blink 1.2s infinite; }
+      .an.more { color:${SF_C.dim}; border-color:rgb(var(--sf-fg-rgb) / .2); }
       .an.amber { color:${SF_C.amber}; border-color:rgb(var(--sf-amber-rgb) / .5); background:rgb(var(--sf-amber-rgb) / .08); }
       .meta { display:grid; grid-template-columns: repeat(2, minmax(120px, auto)); gap:10px 22px; }
       .meta .v { font-family:Orbitron,sans-serif; font-size:15px; color:var(--sf-strong); margin-top:2px; display:flex; align-items:center; gap:6px; }
@@ -114,7 +115,8 @@ class SfBridgeCard extends SfBase {
     if (c.power_in && (v === null || v < 200)) an.push(["red", v === null ? this.t("bridge.ups_not_responding") : this.t("bridge.power_cut_v_v", { v: Math.round(v) }), c.power_in]);
     c.leaks.forEach((id) => { if (this.st(id) && this.st(id).state === "on") an.push(["red", this.t("bridge.leak_n", { n: this._short(id) }), id]); });
     if (c.internet && this.st(c.internet) && this.st(c.internet).state === "off") an.push(["red", this.t("bridge.internet_down"), c.internet]);
-    c.doors.forEach((id) => { if (this.st(id) && this.st(id).state === "on") an.push(["amber", this.t("bridge.n_open", { n: this._short(id) }), id]); });
+    if (c.internet && !this.ok(c.internet)) an.push(["amber", this.t("bridge.internet_no_data"), c.internet]);   // no data: nothing is claimed about the connection
+    c.doors.forEach((id) => { if (this.st(id) && this.st(id).state === "on") an.push(["amber", this.t("bridge.n_open", { n: this._short(id) }), id]); else if (!this.ok(id)) an.push(["amber", this.t("bridge.open_no_data", { n: this._short(id) }), id]); });
     c.leaks.forEach((id) => { if (!this.ok(id)) an.push(["amber", this.t("bridge.leak_n_no_data", { n: this._short(id) }), id]); });
     for (const k of sfChecks(c.checks)) {
       const r = sfCheckEval(this, k); if (r.lvl === "ok") continue;
@@ -123,6 +125,16 @@ class SfBridgeCard extends SfBase {
     }
     return [...an.filter((a) => a[0] === "red"), ...an.filter((a) => a[0] !== "red")];
   }
+  // Subtitle of "all normal": only what is configured AND was verified (called without any anomaly), joined with " · "; [] = nothing configured.
+  _verified() {
+    const c = this._config, id = (l) => (Array.isArray(l) ? l : []).filter((x) => typeof x === "string" && x), n = sfChecks(c.checks).length, v = [];
+    if (id(c.doors).length) v.push(this.t("bridge.doors_closed"));
+    if (id(c.leaks).length) v.push(this.t("bridge.no_leaks"));
+    if (c.power_in) v.push(this.t("bridge.mains_ok"));
+    if (c.internet) v.push(this.t("bridge.internet_ok"));
+    if (n) v.push(n === 1 ? this.t("bridge.one_check_ok") : this.t("bridge.n_checks_ok", { n }));
+    return v;
+  }
   render() {
     const c = this._config, now = new Date();
     const hh = String(now.getHours()).padStart(2, "0"), mm = String(now.getMinutes()).padStart(2, "0");
@@ -130,11 +142,14 @@ class SfBridgeCard extends SfBase {
 
     const an = this._anomalies();
     const reds = an.filter((a) => a[0] === "red").length, shown = an.slice(0, SF_BRIDGE_CHIPS);
+    const ok = an.length ? [] : this._verified();
     const status = an.length
       ? `<div class="big" style="color:${this.esc(reds ? SF_C.red : SF_C.amber)}">${this.t("bridge.s_n_issue_s", { s: this.t(reds ? "ALERTE" : "VIGILANCE"), n: an.length })}</div>
-         <div class="chips">${shown.map(([k, t, id]) => `<span class="an ${this.esc(k)} click" data-e="${this.esc(id)}">${this.esc(t)}</span>`).join("")}${an.length > shown.length ? `<span class="an more" style="color:${SF_C.dim};border-color:rgb(var(--sf-fg-rgb) / .2)">${this.esc(this.t("bridge.more", { n: an.length - shown.length }))}</span>` : ""}</div>`
-      : `<div class="big" style="color:${SF_C.green};text-shadow:0 0 12px rgb(var(--sf-green-rgb) / .6)">${this.t("bridge.all_normal")}</div>
-         <div class="lbl" style="margin-top:8px">${this.t("bridge.doors_closed_no_leaks_mains_ok")}</div>`;
+         <div class="chips">${shown.map(([k, t, id]) => `<span class="an ${this.esc(k)} click" data-e="${this.esc(id)}">${this.esc(t)}</span>`).join("")}${an.length > shown.length ? `<span class="an more">${this.esc(this.t("bridge.more", { n: an.length - shown.length }))}</span>` : ""}</div>`
+      : ok.length
+        ? `<div class="big" style="color:${SF_C.green};text-shadow:0 0 12px rgb(var(--sf-green-rgb) / .6)">${this.t("bridge.all_normal")}</div>
+         <div class="lbl" style="margin-top:8px">${this.esc(ok.join(" · "))}</div>`
+        : `<div class="big" style="color:${SF_C.dim}">${this.esc(this.t("bridge.none_configured"))}</div>`;   // nothing evaluable: no green, no claim
 
     const w = this.st(c.weather);
     const [wTxt0, wIco] = (w && SF_WEATHER[w.state]) || [w ? this.esc(this.ok(c.weather) ? w.state : this.t("common.no_data")) : "—", "mdi:weather-cloudy-alert"];

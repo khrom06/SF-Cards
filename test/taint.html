@@ -123,6 +123,11 @@ const deepS = (o, f) => Array.isArray(o) ? o.map((x) => deepS(x, f)) : o && type
       const el = document.createElement("sf-bridge-card"); try { el.setConfig(cfg); document.body.appendChild(el); el.hass = HASS(st, "en"); await wait(70); } catch (e) { fails.push(`sf-bridge-card checks [${what}]: throws: ${e.message}`); }
       need(el.shadowRoot && el.shadowRoot.querySelector(".an.more"), `sf-bridge-card checks [${what}]: the +N chip was not rendered`);
       if (el.shadowRoot) need(unsafe(el.shadowRoot) === 0, `sf-bridge-card checks [${what}]: active content`); el.remove(); } }
+  // 5b2. Bridge "nothing configured" and "all verified" states (neutral title, subtitle of verified elements), with hostile weather and names.
+  { for (const [what, cfg] of [["nothing configured", { weather: PAY, people: [{ name: PAY, entity: "person.a" }] }], ["all verified", { weather: PAY, doors: ["binary_sensor.d"], leaks: ["binary_sensor.l"], power_in: "sensor.p", internet: "binary_sensor.n", checks: [{ name: PAY, entity: "binary_sensor.d", ok: ["off"] }] }]]) {
+      const el = document.createElement("sf-bridge-card"); try { el.setConfig(cfg); document.body.appendChild(el); el.hass = HASS({ "binary_sensor.d": S("off"), "binary_sensor.l": S("off"), "sensor.p": S("230"), "binary_sensor.n": S("on") }, "en"); await wait(70); } catch (e) { fails.push(`sf-bridge-card [${what}]: throws: ${e.message}`); }
+      need(el.shadowRoot && el.shadowRoot.querySelector(".status .big") && !el.shadowRoot.querySelector(".an"), `sf-bridge-card [${what}]: neutral or all-normal title expected`);
+      if (el.shadowRoot) need(unsafe(el.shadowRoot) === 0, `sf-bridge-card [${what}]: active content`); el.remove(); } }
   // 6. The wall panel picks its screen (Nuit / Matin / Jour / Soir) from the mode entity, else from the clock, so the sites each screen owns were only
   // reached when the test happened to run in the right hour (green in the morning, red in the evening). Each screen is now forced twice: through the mode
   // entity (what FULL configures), and through the clock alone (mode_entity removed, `now()` pinned). Every world of sections 1-5 is replayed on it.
