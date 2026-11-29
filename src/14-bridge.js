@@ -41,6 +41,11 @@ const SF_WEATHER = Object.assign(Object.create(null), {
   "lightning-rainy": ["Orage", "mdi:weather-lightning-rainy"], hail: ["Grêle", "mdi:weather-hail"],
   exceptional: ["Alerte météo", "mdi:alert"],
 });
+const SF_BRIDGE_WORDS = {   // states understood as good / bad per kind of sensor; anything else is "no data"
+  door: { good: ["off", "closed"], bad: ["on", "open", "opening", "closing"] },
+  leak: { good: ["off", "dry"], bad: ["on", "wet"] },
+  net: { good: ["on", "home", "connected", "up", "online"], bad: ["off", "not_home", "disconnected", "down", "offline"] },
+};
 const SF_BRIDGE_CHIPS = 6;   // anomalies shown as chips; the rest is summed up as "+N"
 class SfBridgeCard extends SfBase {
   defaults() { return { people: [], leaks: [], doors: [], checks: [], home_states: ["home"] }; }
@@ -108,16 +113,25 @@ class SfBridgeCard extends SfBase {
     }
     return { hc, left };
   }
+  // What "configured" means for an entity or a list of entities: valid ids only (non-strings are ignored, never claimed).
+  _ids(l) { return (Array.isArray(l) ? l : [l]).filter((x) => typeof x === "string" && x); }
+  // Class of an entity state, case-insensitive: "good" (verified), "bad" (a problem) or "unknown" (no data or a word we do not know: never claimed).
+  _cls(kind, id) {
+    const st = this.st(id); if (!st || typeof st.state !== "string") return "unknown";
+    const w = SF_BRIDGE_WORDS[kind], s = st.state.toLowerCase();
+    return w.good.includes(s) ? "good" : w.bad.includes(s) ? "bad" : "unknown";
+  }
   // Anomalies, as [tone, text, entity]: the built-in ones, then the user's checks, reds first (stable sort).
   _anomalies() {
     const c = this._config, an = [];
-    const v = this.num(c.power_in);
-    if (c.power_in && (v === null || v < 200)) an.push(["red", v === null ? this.t("bridge.ups_not_responding") : this.t("bridge.power_cut_v_v", { v: Math.round(v) }), c.power_in]);
-    c.leaks.forEach((id) => { if (this.st(id) && this.st(id).state === "on") an.push(["red", this.t("bridge.leak_n", { n: this._short(id) }), id]); });
-    if (c.internet && this.st(c.internet) && this.st(c.internet).state === "off") an.push(["red", this.t("bridge.internet_down"), c.internet]);
-    if (c.internet && !this.ok(c.internet)) an.push(["amber", this.t("bridge.internet_no_data"), c.internet]);   // no data: nothing is claimed about the connection
-    c.doors.forEach((id) => { if (this.st(id) && this.st(id).state === "on") an.push(["amber", this.t("bridge.n_open", { n: this._short(id) }), id]); else if (!this.ok(id)) an.push(["amber", this.t("bridge.open_no_data", { n: this._short(id) }), id]); });
-    c.leaks.forEach((id) => { if (!this.ok(id)) an.push(["amber", this.t("bridge.leak_n_no_data", { n: this._short(id) }), id]); });
+    const pw = this._ids(c.power_in), net = this._ids(c.internet), v = this.num(pw[0]);
+    if (pw.length && (v === null || v < 200)) an.push(["red", v === null ? this.t("bridge.ups_not_responding") : this.t("bridge.power_cut_v_v", { v: Math.round(v) }), pw[0]]);
+    const leaks = this._ids(c.leaks), doors = this._ids(c.doors);
+    leaks.forEach((id) => { if (this._cls("leak", id) === "bad") an.push(["red", this.t("bridge.leak_n", { n: this._short(id) }), id]); });
+    if (net.length && this._cls("net", net[0]) === "bad") an.push(["red", this.t("bridge.internet_down"), net[0]]);
+    if (net.length && this._cls("net", net[0]) === "unknown") an.push(["amber", this.t("bridge.internet_no_data"), net[0]]);   // no data or an unknown word: nothing is claimed about the connection
+    doors.forEach((id) => { const k = this._cls("door", id); if (k === "bad") an.push(["amber", this.t("bridge.n_open", { n: this._short(id) }), id]); else if (k === "unknown") an.push(["amber", this.t("bridge.open_no_data", { n: this._short(id) }), id]); });
+    leaks.forEach((id) => { if (this._cls("leak", id) === "unknown") an.push(["amber", this.t("bridge.leak_n_no_data", { n: this._short(id) }), id]); });
     for (const k of sfChecks(c.checks)) {
       const r = sfCheckEval(this, k); if (r.lvl === "ok") continue;
       const s = this.st(k.entity), name = k.name || (s && s.attributes.friendly_name) || k.entity;
@@ -127,11 +141,11 @@ class SfBridgeCard extends SfBase {
   }
   // Subtitle of "all normal": only what is configured AND was verified (called without any anomaly), joined with " · "; [] = nothing configured.
   _verified() {
-    const c = this._config, id = (l) => (Array.isArray(l) ? l : []).filter((x) => typeof x === "string" && x), n = sfChecks(c.checks).length, v = [];
-    if (id(c.doors).length) v.push(this.t("bridge.doors_closed"));
-    if (id(c.leaks).length) v.push(this.t("bridge.no_leaks"));
-    if (c.power_in) v.push(this.t("bridge.mains_ok"));
-    if (c.internet) v.push(this.t("bridge.internet_ok"));
+    const c = this._config, n = sfChecks(c.checks).length, v = [];
+    if (this._ids(c.doors).length) v.push(this.t("bridge.doors_closed"));
+    if (this._ids(c.leaks).length) v.push(this.t("bridge.no_leaks"));
+    if (this._ids(c.power_in).length) v.push(this.t("bridge.mains_ok"));
+    if (this._ids(c.internet).length) v.push(this.t("bridge.internet_ok"));
     if (n) v.push(n === 1 ? this.t("bridge.one_check_ok") : this.t("bridge.n_checks_ok", { n }));
     return v;
   }

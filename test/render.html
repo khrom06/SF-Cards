@@ -151,6 +151,19 @@ __SF.SF_HOOK.tr = (lang, key) => {
         if (r.sub !== null || /NORMAL/i.test(r.big) || r.big !== "No check configured") fail(`bridge honest: nothing configured must say 'No check configured', no subtitle (${JSON.stringify(cfg)} -> ${r.big} / ${r.sub})`); }
       const nc2 = await mb({}, stH), bg = nc2.shadowRoot.querySelector(".status .big");
       if (!/--sf-dim|var\(--sf-/.test(bg.getAttribute("style") || "") || /green/i.test(bg.getAttribute("style") || "")) fail(`bridge honest: nothing configured must use the dim color, not green (${bg.getAttribute("style")})`); nc2.remove();
+      // State vocabularies (case-insensitive): good -> verified, bad -> existing chip, anything else -> amber 'no data', never green.
+      { const V = { door: { cfg: (id) => ({ doors: [id] }), good: ["off", "closed", "CLOSED"], bad: ["on", "open", "opening", "closing", "OPEN"], badTone: "amber", badRe: /open/i, claim: "doors closed" },
+          leak: { cfg: (id) => ({ leaks: [id] }), good: ["off", "dry", "Dry"], bad: ["on", "wet", "WET"], badTone: "red", badRe: /^Leak/, claim: "no leaks" },
+          net: { cfg: (id) => ({ internet: id }), good: ["on", "home", "connected", "up", "online", "ONLINE"], bad: ["off", "not_home", "disconnected", "down", "offline", "Offline"], badTone: "red", badRe: /^Internet down$/, claim: "Internet OK" } };
+        for (const [kind, v] of Object.entries(V)) { const id = "binary_sensor.v_x";
+          const run = async (st) => { const e = await mb(v.cfg(id), { ...stB, [id]: S(st) }), r = { c: chipsOf(e).map((x) => x.className + ":" + x.textContent), big: big(e), sub: (e.shadowRoot.querySelector(".status .lbl") || {}).textContent }; e.remove(); return r; };
+          for (const st of v.good) { const r = await run(st); if (r.c.length || r.sub !== v.claim || !/NORMAL/i.test(r.big)) fail(`bridge vocab: ${kind} '${st}' must be good and verified (${r.c.join("|")} / ${r.sub})`); }
+          for (const st of v.bad) { const r = await run(st); if (r.c.length !== 1 || !r.c[0].includes(v.badTone) || !v.badRe.test(r.c[0].split(":").slice(1).join(":")) || /no data/.test(r.c[0]) || r.sub) fail(`bridge vocab: ${kind} '${st}' must be the ${v.badTone} problem chip (${r.c.join("|")})`); }
+          for (const st of ["foo", "12", "FOO"]) { const r = await run(st); if (r.c.length !== 1 || !r.c[0].includes("amber") || !/no data/.test(r.c[0]) || /NORMAL/i.test(r.big) || r.sub) fail(`bridge vocab: ${kind} '${st}' must be amber 'no data', never claimed (${r.c.join("|")} / ${r.big} / ${r.sub})`); } }
+        // non-string entries are ignored: no crash, no chip, never claimed
+        const ns = await mb({ doors: [5, null, { a: 1 }], leaks: [7, true], power_in: 5, internet: { x: 1 } }, stH), lns = ns.shadowRoot.querySelector(".status .lbl");
+        if (chipsOf(ns).length || lns || big(ns) !== "No check configured") fail(`bridge vocab: non-string ids must be ignored and never claimed (${chipsOf(ns).length} chips / ${big(ns)} / ${lns && lns.textContent})`); ns.remove();
+        const nm2 = await mb({ doors: [5, "binary_sensor.h_door"] }, stH), ln2 = nm2.shadowRoot.querySelector(".status .lbl"); if (chipsOf(nm2).length || !ln2 || ln2.textContent !== "doors closed") fail(`bridge vocab: a valid door beside a non-string one is still verified (${ln2 && ln2.textContent})`); nm2.remove(); }
       const fr = mount("sf-bridge-card", { weather: "weather.home", checks: ck(1) }, "fr", stH); await wait(60); const f1 = fr.shadowRoot.querySelector(".status .lbl").textContent; fr.remove();
       const fr3 = mount("sf-bridge-card", { weather: "weather.home", checks: ck(3) }, "fr", stH); await wait(60); const f3 = fr3.shadowRoot.querySelector(".status .lbl").textContent; fr3.remove();
       if (f1 !== "1 contrôle OK" || f3 !== "3 contrôles OK") fail(`bridge honest: French singular/plural (${f1} / ${f3})`); }
