@@ -38,6 +38,13 @@ function sfMachineTile(t) {
 const SF_CARD_NAMES = {};   // filled in below: tag -> title
 const sfCardTag = (c) => { const t = c && typeof c.type === "string" ? c.type.replace(/^custom:/, "") : "", n = SF_ALIAS_REV[t] || t; return SF_CARD_NAMES[n] ? n : ""; };
 
+// Check list shared by the health card and the banner (same fields, same labels): `withGroup` adds the health-only `group` field.
+const SF_CHECK_LABELS = { ok: "États normaux (tout autre état = anomalie)", bad: "États anormaux", min: "Valeur minimale (en dessous = anomalie)",
+  max: "Valeur maximale (au-dessus = anomalie)", stale: "Anomalie sans mise à jour depuis (minutes)", severity: "Gravité" };
+const SF_CHECK_LIST = (title, withGroup) => ({ key: "checks", title, add: "Ajouter un contrôle", item: "Contrôle", itemTitle: (x) => x.name || x.entity, new: () => ({}),
+  schema: () => [sfE("entity"), withGroup ? sfG(sfT("name"), sfT("group")) : sfT("name"), { name: "ok", selector: { text: { multiple: true } } }, { name: "bad", selector: { text: { multiple: true } } },
+    sfG(sfN("min", -100000, 100000, 0.1), sfN("max", -100000, 100000, 0.1)), sfN("stale", 0, 100000), sfS("severity", [["warning", "Attention (orange)"], ["critical", "Critique (rouge)"]])] });
+
 const SF_SPECS = {
   "sf-alert-card": {
     title: "Alerte",
@@ -102,12 +109,9 @@ const SF_SPECS = {
   "sf-health-card": {
     title: "Santé",
     stub: { checks: [] },
-    labels: { show_ok: "Lister aussi les contrôles normaux", ok: "États normaux (tout autre état = anomalie)", bad: "États anormaux", min: "Valeur minimale (en dessous = anomalie)",
-      max: "Valeur maximale (au-dessus = anomalie)", stale: "Anomalie sans mise à jour depuis (minutes)", severity: "Gravité", group: "Groupe (réunit les anomalies d'un même sous-système)" },
+    labels: { show_ok: "Lister aussi les contrôles normaux", ...SF_CHECK_LABELS, group: "Groupe (réunit les anomalies d'un même sous-système)" },
     fields: () => [sfT("title"), sfB("show_ok")],
-    lists: [{ key: "checks", title: "Contrôles", add: "Ajouter un contrôle", item: "Contrôle", itemTitle: (x) => x.name || x.entity, new: () => ({}),
-      schema: () => [sfE("entity"), sfG(sfT("name"), sfT("group")), { name: "ok", selector: { text: { multiple: true } } }, { name: "bad", selector: { text: { multiple: true } } },
-        sfG(sfN("min", -100000, 100000, 0.1), sfN("max", -100000, 100000, 0.1)), sfN("stale", 0, 100000), sfS("severity", [["warning", "Attention (orange)"], ["critical", "Critique (rouge)"]])] }],
+    lists: [SF_CHECK_LIST("Contrôles", true)],
   },
   "sf-host-card": {
     title: "Hôte (ordinateur / serveur)",
@@ -188,13 +192,14 @@ const SF_SPECS = {
     title: "Bandeau d'accueil",
     stub: {},
     labels: { weather: "Météo", outdoor: "Température extérieure", price: "Prix du kWh en cours", hc_price: "Prix heures creuses", mode: "Mode maison", solar_left: "Production solaire restante",
-      power_in: "Tension d'entrée onduleur", internet: "Connexion internet", leaks: "Capteurs de fuite", doors: "Ouvrants", home_states: "États comptés « à la maison » (YAML, ex. home et le nom de votre zone)", hc_windows: "Plages d'heures creuses", start: "Début (hh:mm)", end: "Fin (hh:mm)" },
+      power_in: "Tension d'entrée onduleur", internet: "Connexion internet", leaks: "Capteurs de fuite", doors: "Ouvrants", home_states: "États comptés « à la maison » (YAML, ex. home et le nom de votre zone)", hc_windows: "Plages d'heures creuses", start: "Début (hh:mm)", end: "Fin (hh:mm)", ...SF_CHECK_LABELS },
     fields: () => [sfO("home_states"), sfE("weather", "weather"), sfE("outdoor", "sensor"), sfE("price", "sensor"), sfE("hc_price", "input_number"),
       sfE("mode", "input_select"), sfE("solar_left", "sensor"), sfE("power_in", "sensor"), sfE("internet", "binary_sensor"), sfEs("leaks", "binary_sensor"), sfEs("doors", "binary_sensor")],
     lists: [{ key: "hc_windows", title: "Heures creuses : une plage par période (2 ou 3 par jour possibles)", add: "Ajouter une plage", item: "Plage", itemTitle: (w) => w.start && w.end ? `${w.start} → ${w.end}` : "", new: () => ({ start: "22:00", end: "06:00" }),
       schema: () => [sfG(sfT("start"), sfT("end"))] },
       { key: "people", title: "Personnes (ligne de présence, facultatif)", add: "Ajouter une personne", item: "Personne", itemTitle: (x) => x.name, new: () => ({}),
-      schema: () => [sfG(sfT("name"), sfT("color")), sfE("entity", "person")] }],
+      schema: () => [sfG(sfT("name"), sfT("color")), sfE("entity", "person")] },
+      SF_CHECK_LIST("Contrôles supplémentaires", false)],
   },
   "sf-reactor-card": {
     title: "Énergie",

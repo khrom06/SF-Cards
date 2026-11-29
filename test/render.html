@@ -118,6 +118,8 @@ __SF.SF_HOOK.tr = (lang, key) => {
     // existing anomalies come first, then the checks; reds before ambers
     const mix = await mb({ leaks: ["binary_sensor.c_leak"], checks: [{ name: "Late", entity: "binary_sensor.c_net", ok: ["on"] }] }); const tm = chipsOf(mix).map((x) => x.className.includes("red") ? "red" : "amber");
     if (tm.join() !== "red,amber") fail(`bridge checks: leak (red) then check (amber) expected (${tm.join()})`); mix.remove();
+    // a check on an entity without data reads like the other banner chips ("no data"), never the raw Home Assistant word
+    for (const st of ["unavailable", "unknown"]) { const u = await mb({ checks: [{ name: "Probe", entity: "sensor.c_probe", min: 1 }] }, { ...stB, "sensor.c_probe": S(st) }), cu = chipsOf(u); if (cu.length !== 1 || cu[0].textContent !== "Probe · no data") fail(`bridge checks: ${st} entity must read 'Probe · no data' (${cu.map((x) => x.textContent).join(" | ")})`); u.remove(); }
     // 4. a `stale` check expiring without any new HA state: the banner updates on its own at the next minute
     let off = 0; window.Date = class extends RD { constructor(...x) { if (x.length) super(...x); else super(RD.now() + off); } static now() { return RD.now() + off; } };
     let sl = null;
@@ -151,7 +153,7 @@ __SF.SF_HOOK.tr = (lang, key) => {
         if (r.sub !== null || /NORMAL/i.test(r.big) || r.big !== "No check configured") fail(`bridge honest: nothing configured must say 'No check configured', no subtitle (${JSON.stringify(cfg)} -> ${r.big} / ${r.sub})`); }
       const nc2 = await mb({}, stH), bg = nc2.shadowRoot.querySelector(".status .big");
       if (!/--sf-dim|var\(--sf-/.test(bg.getAttribute("style") || "") || /green/i.test(bg.getAttribute("style") || "")) fail(`bridge honest: nothing configured must use the dim color, not green (${bg.getAttribute("style")})`); nc2.remove();
-      const mbf = async (cfg, states) => { const e = mount("sf-bridge-card", { weather: "weather.home", ...cfg }, "en", states); await wait(10); return e; };   // short wait: the agenda test later relies on the page's total run time
+      const mbf = async (cfg, states) => { const e = mount("sf-bridge-card", { weather: "weather.home", ...cfg }, "en", states); await new Promise((r) => requestAnimationFrame(() => r())); return e; };   // one frame, as rendering does; short: the agenda test later relies on the page's total run time
       // State vocabularies (case-insensitive): good -> verified, bad -> existing chip, anything else -> amber 'no data', never green.
       { const V = { door: { cfg: (id) => ({ doors: [id] }), good: ["off", "closed", "CLOSED"], bad: ["on", "open", "opening", "closing", "OPEN"], badTone: "amber", badRe: /open/i, claim: "doors closed" },
           leak: { cfg: (id) => ({ leaks: [id] }), good: ["off", "dry", "Dry"], bad: ["on", "wet", "WET"], badTone: "red", badRe: /^Leak/, claim: "no leaks" },

@@ -442,7 +442,17 @@ people:                                    # optional presence row
 footer: "text"                             # optional text on the right of the presence row
 # legacy off-peak syntax, only read when hc_windows is empty: hc_start: "22:00" / hc_end: "06:00"
 home_states: [home]                        # states counted as "home" — add your custom zone name if it is smaller than the Home zone
+checks:                                    # optional extra checks, up to 60 — same rules as the health card (`group` is ignored here)
+  - name: Freezer
+    entity: sensor.freezer_temperature
+    max: -15                               # above = anomaly (min: below = anomaly)
+    severity: critical                     # warning (default) | critical
+  - name: Garden sensor
+    entity: sensor.garden_temperature
+    stale: 60                              # no update for 60 min = anomaly
 ```
+
+**Additional checks.** Besides leaks, doors, internet and mains voltage, the banner can watch anything you list under `checks`, or in the visual editor under **Additional checks** (no YAML needed). A check is an entity plus what is normal for it: normal or abnormal states (`ok`, `bad`), a minimum or maximum value, or a maximum age since the last update (`stale`). Each anomaly appears as a chip "name · reason", red ones first (6 at most, then "+N"). The banner only says "all normal" about what you configured and what it could read: a banner with nothing it can evaluate shows a neutral "No check configured", and an entry it cannot read (missing `entity`, wrong format) shows an amber "Misconfigured entry" chip. Rules of a check are the same as [in the health card](#sf-health-card).
 
 ### sf-energy-flow-card
 

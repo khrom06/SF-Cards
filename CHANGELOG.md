@@ -2,6 +2,17 @@
 
 All notable changes to SF Cards. Versions follow [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+**The welcome banner can watch anything you choose.** New `checks` option on the banner, also in the visual editor under **Additional checks**: list an entity and what is normal for it (states, minimum / maximum, no update for N minutes), and anomalies appear as chips on the banner. Same rules as the health card.
+
+### Added
+- **Banner: additional checks**, in YAML (`checks`) and in the visual editor (translated in the 11 languages).
+
+### Changed
+Two visible changes for existing banners:
+- **A banner with nothing it can evaluate no longer shows green.** If no leak, door, internet or mains entity is configured (or none can be read) and there is no check, it now shows a neutral **"No check configured"** instead of "all normal". "All normal" only claims what is configured and verified.
+- **Doors and internet without data now turn amber.** A door or internet entity that is unavailable, unknown or in an unexpected state used to be ignored and the banner stayed green; it now shows an amber chip.
+
 ## [1.31.0] - 2026-11-28
 **Winter is coming: three small helpers.** The Weather card warns about frost and black ice and computes "Feels like" itself when your weather entity does not provide it, and the Fresh air card warns when heat is being lost through an open window or when a room stays damp for hours. Nothing is switched: these cards only inform. No configuration changes are needed, everything is optional.
 

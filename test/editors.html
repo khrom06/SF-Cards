@@ -56,6 +56,37 @@ async function pass(label, tag, cfg, hass, act) {
       for (const c of emitted) { try { JSON.stringify(c); } catch (e) { fails.push(`${tag} [edit]: emitted a configuration that is not JSON`); } if (c && c.__proto__ !== Object.prototype) fails.push(`${tag} [edit]: emitted a configuration with a custom prototype`); }
     });
   }
+  // Banner checks in the visual editor: same field list as the health card (without `group`), a clear title, the health labels reused, health editor unchanged.
+  {
+    const flat = (sc) => sc.flatMap((f) => f.schema ? flat(f.schema) : [f.name]);
+    const mk = async (tag, cfg, lang) => { const ed = document.createElement(tag + "-editor"); ed.hass = { ...hostileHass(), language: lang, locale: { language: lang } }; ed.setConfig(cfg); document.body.appendChild(ed); await wait(50); return ed; };
+    const itemForm = (ed) => ed.shadowRoot.querySelector("details .body ha-form");
+    const titles = (ed) => [...ed.shadowRoot.querySelectorAll("h3")].map((h) => h.textContent);
+    const labelOf = (f, n) => { let o; const find = (sc) => sc.forEach((x) => { if (x.schema) find(x.schema); else if (x.name === n) o = x; }); find(f.schema); return o && f.computeLabel(o); };
+    const want = ["entity", "name", "ok", "bad", "min", "max", "stale", "severity"];
+    const eb = await mk("sf-bridge-card", { checks: [{ entity: "sensor.x", name: "N" }] }, "en");
+    const fb = itemForm(eb), got = fb ? flat(fb.schema) : [];
+    if (JSON.stringify(got) !== JSON.stringify(want)) fails.push(`bridge checks list: fields ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`);
+    if (!titles(eb).includes("Additional checks")) fails.push(`bridge checks list: title missing (${JSON.stringify(titles(eb))})`);
+    const fr = await mk("sf-bridge-card", { checks: [] }, "fr");
+    if (!titles(fr).includes("Contrôles supplémentaires")) fails.push(`bridge checks list: French title missing (${JSON.stringify(titles(fr))})`);
+    fr.remove();
+    const eh = await mk("sf-health-card", { checks: [{ entity: "sensor.x", name: "N" }] }, "en"), fh = itemForm(eh);
+    const hgot = fh ? flat(fh.schema) : [];
+    if (JSON.stringify(hgot) !== JSON.stringify(["entity", "name", "group", "ok", "bad", "min", "max", "stale", "severity"])) fails.push(`health editor changed: fields ${JSON.stringify(hgot)}`);
+    if (!titles(eh).includes("Checks")) fails.push(`health editor changed: title ${JSON.stringify(titles(eh))}`);
+    if (fb && fh) for (const n of want.filter((x) => x !== "entity" && x !== "name")) if (!labelOf(fb, n) || labelOf(fb, n) !== labelOf(fh, n)) fails.push(`bridge checks list: label of ${n} is "${labelOf(fb, n)}", health says "${labelOf(fh, n)}"`);
+    eh.remove();
+    // adding a check emits the right configuration
+    const out = []; eb.addEventListener("config-changed", (e) => out.push(e.detail.config));
+    [...eb.shadowRoot.querySelectorAll("button.add")].pop().click();   // the checks list is the last one of the banner editor
+    await wait(30);
+    const nf = [...eb.shadowRoot.querySelectorAll("details .body ha-form")].pop();   // the new check (last open form)
+    nf.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { entity: "sensor.y", name: "Y", min: 5, severity: "critical" } }, bubbles: true })); await wait(30);
+    const last = out[out.length - 1];
+    if (!last || JSON.stringify(last.checks) !== JSON.stringify([{ entity: "sensor.x", name: "N" }, { entity: "sensor.y", name: "Y", min: 5, severity: "critical" }])) fails.push(`bridge checks list: added check emitted ${JSON.stringify(last && last.checks)}`);
+    eb.remove();
+  }
   if (window.__x) fails.push(`a payload executed ${window.__x} time(s)`);
   const pre = document.createElement("pre"); pre.id = "result"; pre.textContent = JSON.stringify({ ok: !fails.length, failures: [...new Set(fails)].slice(0, 40) }); document.body.appendChild(pre);
 })();

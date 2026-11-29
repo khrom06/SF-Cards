@@ -143,7 +143,7 @@ class SfBridgeCard extends SfBase {
     for (const k of sfChecks(c.checks)) {
       const r = sfCheckEval(this, k); if (r.lvl === "ok") continue;
       const s = this.st(k.entity), name = k.name || (s && s.attributes.friendly_name) || k.entity;
-      an.push([r.lvl === "critical" ? "red" : "amber", String(name) + " · " + (r.why ? this.t(r.why[0], r.why[1]) : ""), k.entity]);   // plain text: render() escapes it once, as the chip text
+      an.push([r.lvl === "critical" ? "red" : "amber", String(name) + " · " + (r.why ? (r.why[0] === "indisponible" ? this.t("common.no_data") : this.t(r.why[0], r.why[1])) : ""), k.entity]);   // plain text: render() escapes it once, as the chip text; an entity without data reads "no data" like the other banner chips
     }
     return [...an.filter((a) => a[0] === "red"), ...an.filter((a) => a[0] !== "red")];
   }
