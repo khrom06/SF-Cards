@@ -11,7 +11,8 @@
  * people: [{ name, entity, color }]    home_states: [home]   # states counted as "at home" (e.g. [home, "My zone"])
  * power_in: sensor.x (tension secteur, < 200 V = coupure)  internet: binary_sensor.x
  * leaks: [..]  doors: [..]
- * checks: [{ name, entity, ok, bad, min, max, stale, severity }]   # same rules as the health card (`group` is ignored here): each anomaly is a chip "name · reason"
+ * checks: [{ name, entity, ok, bad, min, max, stale, severity }]   # same engine as the health card (`group` is ignored here): each anomaly is a chip "name · reason";
+ *                                stricter than the health card: an entry that cannot be evaluated is an amber chip, never counted as OK (see _check)
  */
 /* Shared health-check engine: the health card, the launcher's health tile and the bridge all apply the same rules. `card` is any SfBase card (states + number format). */
 const SF_HEALTH_MAX = 60;   // most checks taken into account (health card, launcher tile, bridge)
@@ -41,21 +42,28 @@ const SF_WEATHER = Object.assign(Object.create(null), {
   "lightning-rainy": ["Orage", "mdi:weather-lightning-rainy"], hail: ["Grêle", "mdi:weather-hail"],
   exceptional: ["Alerte météo", "mdi:alert"],
 });
-const SF_BRIDGE_WORDS = {   // states understood as good / bad per kind of sensor; anything else is "no data"
-  door: { good: ["off", "closed"], bad: ["on", "open", "opening", "closing"] },
-  leak: { good: ["off", "dry"], bad: ["on", "wet"] },
+const SF_BRIDGE_WORDS = {   // states understood as good / bad per kind of sensor; any other readable state is shown as it is ("name · state: X"), never claimed
+  door: { good: ["off", "closed"], bad: ["on", "open", "opening", "closing", "opened", "ajar", "tilted"] },
+  leak: { good: ["off", "dry"], bad: ["on", "wet", "leak", "detected"] },
   net: { good: ["on", "home", "connected", "up", "online"], bad: ["off", "not_home", "disconnected", "down", "offline"] },
 };
-const SF_BRIDGE_CHIPS = 6;   // anomalies shown as chips; the rest is summed up as "+N"
+const SF_BRIDGE_CHIPS = 6;   // anomalies shown as chips; the rest is behind the "+N" button
+const SF_BRIDGE_CAP = 120;   // longest name or reason shown on a chip, in characters
+const sfBridgeCap = (v) => { const a = [...String(v)]; return a.length > SF_BRIDGE_CAP ? a.slice(0, SF_BRIDGE_CAP - 1).join("") + "…" : a.join(""); };
+// An entity id of the configuration, surrounding spaces removed; "" when it is not one.
+const sfBridgeId = (x) => { const s = typeof x === "string" ? x.trim() : ""; return /^[a-z0-9_]+\.[a-z0-9_]+$/i.test(s) ? s : ""; };
+// A number only when the whole value is one ("12", " -3.5 ", "1e3"); null for "4,5", "12 %", "", true, a list…
+const sfBridgeNum = (v) => { const n = typeof v === "number" ? v : typeof v === "string" && /^\s*[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?\s*$/i.test(v) ? Number(v) : NaN; return isFinite(n) ? n : null; };
 class SfBridgeCard extends SfBase {
   defaults() { return { people: [], leaks: [], doors: [], checks: [], home_states: ["home"] }; }
   connectedCallback() {
     super.connectedCallback();
-    clearInterval(this._tick);
+    clearInterval(this._tick); this._min = Math.floor(Date.now() / 60000);
     this._tick = setInterval(() => {
       const el = this.shadowRoot && this.shadowRoot.querySelector(".clock .s");
       if (el) el.textContent = String(new Date().getSeconds()).padStart(2, "0");
-      if (new Date().getSeconds() === 0) this._schedule();
+      const min = Math.floor(Date.now() / 60000);   // once per minute (clock, `stale` checks): compared, so a throttled tab that misses second 0 still updates
+      if (min !== this._min) { this._min = min; this._schedule(); }
     }, 1000);
   }
   disconnectedCallback() { super.disconnectedCallback(); clearInterval(this._tick); this._tick = null; }
@@ -71,8 +79,9 @@ class SfBridgeCard extends SfBase {
       @keyframes travel { to { background-position: 0 46px, 0 0; } }
       .horizon { position:absolute; left:0; right:0; top:58%; height:2px; pointer-events:none;
         background: linear-gradient(90deg, transparent, rgb(var(--sf-cyan-rgb) / .8), transparent); filter: blur(1px); }
-      .top { position:relative; display:grid; grid-template-columns: auto 1fr auto; gap:28px; align-items:center; }
-      @media (max-width: 900px) { .top { grid-template-columns: 1fr; gap:14px; } }
+      .top { position:relative; display:grid; grid-template-columns: auto minmax(220px,1fr) auto; gap:28px; align-items:center; }
+      .top.narrow { grid-template-columns: minmax(0,1fr); gap:14px; }
+      @media (max-width: 900px) { .top { grid-template-columns: minmax(0,1fr); gap:14px; } }
       .clock { font-family:Orbitron,sans-serif; font-weight:700; font-size:54px; line-height:1; color:var(--sf-strong);
         text-shadow: 0 0 18px rgb(var(--sf-cyan-rgb) / .75), 0 0 2px var(--sf-strong); letter-spacing:.04em; }
       .clock .s { font-size:22px; color:${SF_C.cyan}; margin-left:4px; }
@@ -80,7 +89,7 @@ class SfBridgeCard extends SfBase {
       .status { text-align:center; }
       .status .big { font-family:Orbitron,sans-serif; font-weight:700; letter-spacing:.18em; font-size:17px; }
       .status .chips { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin-top:10px; }
-      .an { padding:5px 10px; border-radius:20px; font-size:11px; border:1px solid; }
+      .an { padding:5px 10px; border-radius:20px; font-size:11px; border:1px solid; box-sizing:border-box; max-width:100%; overflow-wrap:anywhere; }
       .an.red { color:${SF_C.red}; border-color:rgb(var(--sf-red-rgb) / .6); background:rgb(var(--sf-red-rgb) / .1); animation: blink 1.2s infinite; }
       .an.more { color:${SF_C.dim}; border-color:rgb(var(--sf-fg-rgb) / .2); }
       .an.amber { color:${SF_C.amber}; border-color:rgb(var(--sf-amber-rgb) / .5); background:rgb(var(--sf-amber-rgb) / .08); }
@@ -117,15 +126,67 @@ class SfBridgeCard extends SfBase {
   // or null when malformed (not a string, empty, not "domain.object_id"). A single entity (internet, power_in) is [] when not configured
   // (undefined, null, ""), else [id] or [null] when malformed (a list included: it is never reduced to its first item).
   _ids(l, single) {
-    const blank = (x) => x === undefined || x === null || x === "", good = (x) => (typeof x === "string" && /^[a-z0-9_]+\.[a-z0-9_]+$/i.test(x) ? x : null);
+    const blank = (x) => x === undefined || x === null || x === "", good = (x) => sfBridgeId(x) || null;
     if (single) return blank(l) ? [] : [good(l)];
     return (Array.isArray(l) ? l : blank(l) ? [] : [l]).map(good);
   }
-  // Class of an entity state, case-insensitive: "good" (verified), "bad" (a problem) or "unknown" (no data or a word we do not know: never claimed).
+  // Class of an entity state, case-insensitive: "good" (verified), "bad" (a problem), "none" (missing, unavailable, unknown) or "odd" (a word we do not know: shown, never claimed).
   _cls(kind, id) {
-    const st = this.st(id); if (!st || typeof st.state !== "string") return "unknown";
+    const st = this.st(id); if (!this.ok(id) || typeof st.state !== "string" || !st.state.trim()) return "none";
     const w = SF_BRIDGE_WORDS[kind], s = st.state.toLowerCase();
-    return w.good.includes(s) ? "good" : w.bad.includes(s) ? "bad" : "unknown";
+    return w.good.includes(s) ? "good" : w.bad.includes(s) ? "bad" : "odd";
+  }
+  // Text of an unrecognised state: "name · state: X".
+  _odd(name, id) { return sfBridgeCap(name) + " · " + sfBridgeCap(this.t("common.state_s", { s: this.st(id).state })); }
+  _name(id) { const s = this.st(id), n = s && s.attributes && s.attributes.friendly_name; return typeof n === "string" && n.trim() ? n : id; }
+  /*
+   * One entry of `checks`: null when it was evaluated and is normal, else [tone, text, entity]. The verdict is the shared engine's (sfCheckEval); the banner
+   * only prepares the check for it (trimmed texts, YAML booleans, strict numbers) and never counts as OK what was not really compared: an entry without
+   * entity, without a usable rule, or with a value that cannot be used is an amber chip. A real anomaly always wins over "to fix".
+   */
+  _check(k) {
+    const row = k && typeof k === "object" && !Array.isArray(k), id = row ? sfBridgeId(k.entity) : "";
+    const label = row && (typeof k.name === "string" || typeof k.name === "number") ? String(k.name).trim() : "";
+    const chip = (tone, why) => [tone, (label || id ? sfBridgeCap(label || this._name(id)) + " · " : "") + sfBridgeCap(why), id];   // plain text: render() escapes it once
+    try {
+      const r = id ? this._verdict(k, id) : { lvl: "warning", why: this.t("bridge.bad_entry") };
+      return r ? chip(r.lvl === "critical" ? "red" : "amber", r.why) : null;
+    } catch (e) { return chip("amber", this.t("bridge.bad_entry")); }   // whatever is in the entry, the rest of the banner keeps updating
+  }
+  _verdict(k, id) {
+    const st = this.st(id), state = st && typeof st.state === "string" ? st.state : "", nv = sfBridgeNum(state), fix = [];   // fix: what keeps this check from being evaluated in full
+    const obj = (v) => v !== null && typeof v === "object", given = (v) => v !== undefined && v !== null && v !== "";
+    const toFix = (what, v) => fix.push(obj(v) ? this.t("bridge.bad_entry") : this.t("bridge.fix_" + what[0], { v: what[1] + String(v) }));
+    if (obj(k.name) || obj(k.severity)) fix.push(this.t("bridge.bad_entry"));
+    // ok / bad: texts trimmed, YAML true / false also read as on / off, numbers compared as numbers ("1" = "1.0")
+    const same = (x) => { const w = String(x).trim().toLowerCase(), s = state.trim().toLowerCase(), n = sfBridgeNum(x); return w === s || (x === true && s === "on") || (x === false && s === "off") || (n !== null && n === nv); };
+    const words = (v) => (Array.isArray(v) ? v : given(v) ? [v] : []).filter((x) => { if (obj(x)) toFix([], x); return !obj(x) && String(x ?? "").trim() !== ""; }).map((x) => (same(x) ? state : String(x).trim()));
+    const ok = words(k.ok), bad = words(k.bad);
+    const bound = (key) => { const v = k[key]; if (!given(v)) return null; const n = sfBridgeNum(v); if (n === null) toFix(["value", key + " "], v); return n; };
+    let min = bound("min"), max = bound("max"), stale = null;
+    if (min !== null && max !== null && min > max) { toFix(["value", "min " + min + " > max "], max); min = max = null; }
+    if ((min !== null || max !== null) && nv === null) {   // a state that is not a number cannot be compared, unless `ok` says it is a normal one
+      if (!ok.includes(state)) fix.push(state.trim() ? this.t("common.state_s", { s: state }) : this.t("bridge.no_data"));
+      min = max = null;
+    }
+    if (given(k.stale)) {
+      const n = sfBridgeNum(k.stale);
+      if (n === null || n <= 0) toFix(["stale", ""], k.stale);
+      else if (!st || !isFinite(Date.parse(st.last_updated || st.last_changed || ""))) fix.push(this.t("bridge.no_data"));
+      else stale = n;
+    }
+    if (!fix.length && !ok.length && !bad.length && min === null && max === null && stale === null) fix.push(this.t("bridge.no_rule"));
+    const severity = obj(k.severity) ? "" : String(k.severity ?? "").trim().toLowerCase();   // anything but "critical" is a warning
+    const r = sfCheckEval(this, { entity: id, ok, bad, min, max, stale, severity });
+    if (r.lvl === "ok") return fix.length ? { lvl: "warning", why: fix[0] } : null;
+    if (!this.ok(id)) return { lvl: r.lvl, why: this.t("bridge.no_data") };   // like the other banner chips, never the raw Home Assistant word
+    let vars = r.why[1];
+    if ("m" in vars) {   // "30.0 below minimum (30.0)": more decimals until both sides read differently
+      const m = min !== null && nv < min ? min : max, u = st.attributes.unit_of_measurement || ""; let d = 1;
+      while (d < 12 && this.nf(nv, d) === this.nf(m, d)) d++;
+      vars = { v: `${this.nf(nv, d)} ${u}`.trim(), m: this.nf(m, d) };
+    }
+    return { lvl: r.lvl, why: this.t(r.why[0], vars) };
   }
   // Anomalies, as [tone, text, entity]: the built-in ones, then the user's checks, reds first (stable sort).
   _anomalies() {
@@ -135,21 +196,34 @@ class SfBridgeCard extends SfBase {
     if (pw.length && (v === null || v < 200)) an.push(["red", v === null ? this.t("bridge.ups_not_responding") : this.t("bridge.power_cut_v_v", { v: Math.round(v) }), pw[0] || ""]);
     const leaks = this._ids(c.leaks), doors = this._ids(c.doors);
     leaks.forEach((id) => { if (id && this._cls("leak", id) === "bad") an.push(["red", this.t("bridge.leak_n", { n: this._short(id) }), id]); });
-    if (net.length && net[0] && this._cls("net", net[0]) === "bad") an.push(["red", this.t("bridge.internet_down"), net[0]]);
-    if (net.length && !net[0]) bad("amber");
-    else if (net.length && this._cls("net", net[0]) === "unknown") an.push(["amber", this.t("bridge.internet_no_data"), net[0]]);   // no data or an unknown word: nothing is claimed about the connection
-    doors.forEach((id) => { if (!id) return bad("amber"); const k = this._cls("door", id); if (k === "bad") an.push(["amber", this.t("bridge.n_open", { n: this._short(id) }), id]); else if (k === "unknown") an.push(["amber", this.t("bridge.open_no_data", { n: this._short(id) }), id]); });
-    leaks.forEach((id) => { if (!id) bad("amber"); else if (this._cls("leak", id) === "unknown") an.push(["amber", this.t("bridge.leak_n_no_data", { n: this._short(id) }), id]); });
-    for (const k of sfChecks(c.checks)) {
-      const r = sfCheckEval(this, k); if (r.lvl === "ok") continue;
-      const s = this.st(k.entity), name = k.name || (s && s.attributes.friendly_name) || k.entity;
-      an.push([r.lvl === "critical" ? "red" : "amber", String(name) + " · " + (r.why ? (r.why[0] === "indisponible" ? this.t("common.no_data") : this.t(r.why[0], r.why[1])) : ""), k.entity]);   // plain text: render() escapes it once, as the chip text; an entity without data reads "no data" like the other banner chips
+    if (net.length) {
+      const k = net[0] ? this._cls("net", net[0]) : "";
+      if (!k) bad("amber");
+      else if (k === "bad") an.push(["red", this.t("bridge.internet_down"), net[0]]);
+      else if (k === "none") an.push(["amber", this.t("bridge.internet_no_data"), net[0]]);
+      else if (k === "odd") an.push(["amber", this._odd("Internet", net[0]), net[0]]);
     }
+    doors.forEach((id) => {
+      if (!id) return bad("amber");
+      const k = this._cls("door", id);
+      if (k === "bad") an.push(["amber", this.t("bridge.n_open", { n: this._short(id) }), id]);
+      else if (k === "none") an.push(["amber", this.t("bridge.open_no_data", { n: this._short(id) }), id]);
+      else if (k === "odd") an.push(["amber", this._odd(this._name(id), id), id]);
+    });
+    leaks.forEach((id) => {
+      if (!id) return bad("amber");
+      const k = this._cls("leak", id);
+      if (k === "none") an.push(["amber", this.t("bridge.leak_n_no_data", { n: this._short(id) }), id]);
+      else if (k === "odd") an.push(["amber", this._odd(this._name(id), id), id]);
+    });
+    const checks = this.arr(c.checks);
+    for (const k of checks.slice(0, SF_HEALTH_MAX)) { const a = this._check(k); if (a) an.push(a); }
+    if (checks.length > SF_HEALTH_MAX) an.push(["amber", this.t("bridge.not_checked", { n: checks.length - SF_HEALTH_MAX, m: SF_HEALTH_MAX }), ""]);
     return [...an.filter((a) => a[0] === "red"), ...an.filter((a) => a[0] !== "red")];
   }
   // Subtitle of "all normal": only what is configured AND was verified (called without any anomaly), joined with " · "; [] = nothing configured.
   _verified() {
-    const c = this._config, n = sfChecks(c.checks).length, v = [];
+    const c = this._config, n = this.arr(c.checks).length, v = [];
     if (this._ids(c.doors).length) v.push(this.t("bridge.doors_closed"));
     if (this._ids(c.leaks).length) v.push(this.t("bridge.no_leaks"));
     if (this._ids(c.power_in, true).length) v.push(this.t("bridge.mains_ok"));
@@ -157,24 +231,37 @@ class SfBridgeCard extends SfBase {
     if (n) v.push(n === 1 ? this.t("bridge.one_check_ok") : this.t("bridge.n_checks_ok", { n }));
     return v;
   }
+  // The "+N" button: reveals every anomaly, or folds them again. The state is the card's, so it survives later renders, and so does the keyboard focus.
+  _more(n) {
+    const label = this._moreOpen ? this.t("bridge.show_less") : this.t("bridge.n_more", { n });
+    return `<span class="an more click" role="button" tabindex="0" aria-expanded="${this.esc(this._moreOpen ? "true" : "false")}" aria-label="${this.esc(label)}" title="${this.esc(label)}">${this.esc(this._moreOpen ? label : this.t("bridge.more", { n }))}</span>`;
+  }
+  afterRender() {
+    const el = this.shadowRoot.querySelector(".an.more"); if (!el) return;
+    const toggle = (ev) => { ev.stopPropagation(); this._moreOpen = !this._moreOpen; this._schedule(); };
+    el.addEventListener("click", toggle);
+    el.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); if (ev.repeat) ev.stopPropagation(); else toggle(ev); } });
+    if (this._moreFocus) el.focus({ preventScroll: true });
+  }
   render() {
     const c = this._config, now = new Date();
     const hh = String(now.getHours()).padStart(2, "0"), mm = String(now.getMinutes()).padStart(2, "0");
     const date = now.toLocaleDateString(this.locLatn, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
     const an = this._anomalies();
-    const reds = an.filter((a) => a[0] === "red").length, shown = an.slice(0, SF_BRIDGE_CHIPS);
+    const reds = an.filter((a) => a[0] === "red").length, hidden = Math.max(0, an.length - SF_BRIDGE_CHIPS), shown = this._moreOpen ? an : an.slice(0, SF_BRIDGE_CHIPS);
+    const act = this.shadowRoot && this.shadowRoot.activeElement; this._moreFocus = !!act && act.matches(".an.more");   // read before the markup is replaced (see afterRender)
     const ok = an.length ? [] : this._verified();
     const status = an.length
       ? `<div class="big" style="color:${this.esc(reds ? SF_C.red : SF_C.amber)}">${this.t("bridge.s_n_issue_s", { s: this.t(reds ? "ALERTE" : "VIGILANCE"), n: an.length })}</div>
-         <div class="chips">${shown.map(([k, t, id]) => `<span class="an ${this.esc(k)}${id ? " click" : ""}"${id ? ` data-e="${this.esc(id)}"` : ""}>${this.esc(t)}</span>`).join("")}${an.length > shown.length ? `<span class="an more">${this.esc(this.t("bridge.more", { n: an.length - shown.length }))}</span>` : ""}</div>`
+         <div class="chips">${shown.map(([k, t, id]) => `<span class="an ${this.esc(k)}${id ? " click" : ""}"${id ? ` data-e="${this.esc(id)}"` : ""}>${this.esc(t)}</span>`).join("")}${hidden ? this._more(hidden) : ""}</div>`
       : ok.length
         ? `<div class="big" style="color:${SF_C.green};text-shadow:0 0 12px rgb(var(--sf-green-rgb) / .6)">${this.t("bridge.all_normal")}</div>
          <div class="lbl" style="margin-top:8px">${this.esc(ok.join(" · "))}</div>`
         : `<div class="big" style="color:${SF_C.dim}">${this.esc(this.t("bridge.none_configured"))}</div>`;   // nothing evaluable: no green, no claim
 
     const w = this.st(c.weather);
-    const [wTxt0, wIco] = (w && SF_WEATHER[w.state]) || [w ? this.esc(this.ok(c.weather) ? w.state : this.t("common.no_data")) : "—", "mdi:weather-cloudy-alert"];
+    const [wTxt0, wIco] = (w && SF_WEATHER[w.state]) || [w ? this.esc(this.ok(c.weather) ? w.state : this.t("bridge.no_data")) : "—", "mdi:weather-cloudy-alert"];
     const wTxt = w && SF_WEATHER[w.state] ? this.t(wTxt0) : wTxt0;
     const out = this.num(c.outdoor);
     const { hc, left } = this._isHC(now);
@@ -192,7 +279,7 @@ class SfBridgeCard extends SfBase {
 
     return `<div class="hud fill bridge"><div class="floor"></div><div class="horizon"></div>
       <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
-      <div class="top">
+      <div class="top ${this.esc(this.layoutKey(this.width))}">
         <div><div class="clock">${hh}:${mm}<span class="s">${String(now.getSeconds()).padStart(2, "0")}</span></div>
           <div class="date">${this.esc(date)}</div></div>
         <div class="status">${status}</div>
@@ -205,10 +292,9 @@ class SfBridgeCard extends SfBase {
       </div>
       ${c.people.length ? `<div class="crew"><span class="lbl">${this.t("bridge.presence")}</span>${crew}<span class="right">${this.esc(c.footer || "")}</span></div>` : ""}</div>`;
   }
-  _short(id) {
-    const s = this.st(id), n = String((s && s.attributes.friendly_name) || id).slice(0, 120);
-    return this.esc(n.replace(/^(Fuite|Ouverture)\s*/i, "").replace(/\s*(Humidité|Contact|Porte|Water leak)$/i, ""));
-  }
+  // Name without what the label already says ("Leak", "open"), as plain text: render() escapes it once.
+  _short(id) { return sfBridgeCap(this._name(id).replace(/^(Fuite|Ouverture)\s*/i, "").replace(/\s*(Humidité|Contact|Porte|Water leak)$/i, "")); }
+  layoutKey(w) { return w > 0 && w < 800 ? "narrow" : ""; }   // below this the three columns leave no room for the chips (a narrow card on a wide screen)
   getCardSize() { return 4; }
 }
 
