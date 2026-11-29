@@ -86,5 +86,11 @@ lines.forEach((l, i) => { if (/subscribe(Message|Events)\(/.test(l) && !/_fcFail
     if (!names.some((n) => demo.includes(n))) bad.push(`${t}: not shown in the live demo docs/index.html`);
   }
 }
+// 10. The health-check engine is shared: sfChecks / sfCheckEval are plain top-level functions of src/14-bridge.js (the bridge, the launcher and the
+// health card all call them), and the launcher no longer builds a throw-away sf-health-card just to borrow its verdict.
+{ const br = fs.readFileSync(path.join(srcDir, "14-bridge.js"), "utf8"), la = fs.readFileSync(path.join(srcDir, "22-launcher.js"), "utf8");
+  for (const fn of ["sfChecks", "sfCheckEval"]) if (!new RegExp(`^function ${fn}\\(`, "m").test(br)) bad.push(`src/14-bridge.js: top-level function ${fn} missing (shared health-check engine)`);
+  if (/createElement\(\s*["'`]sf-health-card/.test(la)) bad.push("src/22-launcher.js: creates an sf-health-card element (use sfChecks / sfCheckEval)");
+}
 if (bad.length) { console.log("FAIL lint: " + bad.length + " problem(s)"); bad.forEach((b) => console.log(" - " + b)); process.exit(1); }
 console.log("OK: reliability rules respected");

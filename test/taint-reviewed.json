@@ -352,6 +352,26 @@
    "benignSuite": true
   },
   {
+   "key": "14-bridge.js|card.nf(n, 1)#1",
+   "ctx": "text",
+   "benignSuite": true
+  },
+  {
+   "key": "14-bridge.js|u#1",
+   "ctx": "text",
+   "benignSuite": true
+  },
+  {
+   "key": "14-bridge.js|card.nf(n, 1)#2",
+   "ctx": "text",
+   "benignSuite": true
+  },
+  {
+   "key": "14-bridge.js|u#2",
+   "ctx": "text",
+   "benignSuite": true
+  },
+  {
    "key": "14-bridge.js|this.t(\"bridge.x_in_hhm\", { x: this.t(hc ? \"HP\" : \"HC\"), h: Math.floor(left / 60), m: String(left % 60).padStart(2, \"0\") })#1",
    "ctx": "text",
    "benignSuite": true
@@ -1558,26 +1578,6 @@
   },
   {
    "key": "27-timeline.js|html#1",
-   "ctx": "text",
-   "benignSuite": true
-  },
-  {
-   "key": "28-health.js|this.nf(n, 1)#1",
-   "ctx": "text",
-   "benignSuite": true
-  },
-  {
-   "key": "28-health.js|u#1",
-   "ctx": "text",
-   "benignSuite": true
-  },
-  {
-   "key": "28-health.js|this.nf(n, 1)#2",
-   "ctx": "text",
-   "benignSuite": true
-  },
-  {
-   "key": "28-health.js|u#2",
    "ctx": "text",
    "benignSuite": true
   },

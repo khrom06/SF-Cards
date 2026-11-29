@@ -1,3 +1,20 @@
+/* Shared health-check engine: the health card, the launcher's health tile and the bridge all apply the same rules. `card` is any SfBase card (states + number format). */
+function sfChecks(list) { return (Array.isArray(list) ? list : []).filter((c) => c && typeof c.entity === "string" && /^[a-z0-9_]+\.[a-z0-9_]+$/i.test(c.entity)).slice(0, SF_HEALTH_MAX); }
+function sfCheckList(v) { return (Array.isArray(v) ? v : v === undefined || v === null || v === "" ? [] : [v]).map((x) => String(x).toLowerCase()); }
+// Verdict of a check: { lvl: "ok" | "warning" | "critical", why: [translation key, variables] | null }
+function sfCheckEval(card, c) {
+    const st = card.st(c.entity), crit = String(c.severity).toLowerCase() === "critical", bad = crit ? "critical" : "warning";
+    if (!st || ["unavailable", "unknown"].includes(st.state)) return { lvl: bad, why: ["indisponible", {}] };
+    const s = String(st.state).toLowerCase(), ok = sfCheckList(c.ok), no = sfCheckList(c.bad), n = parseFloat(st.state), u = st.attributes.unit_of_measurement || "";
+    if (no.includes(s)) return { lvl: bad, why: ["état : {s}", { s: st.state }] };
+    if (ok.length && !ok.includes(s)) return { lvl: bad, why: ["état : {s}", { s: st.state }] };
+    if (c.min !== undefined && c.min !== null && c.min !== "" && isFinite(n) && n < Number(c.min)) return { lvl: bad, why: ["{v} sous le minimum ({m})", { v: `${card.nf(n, 1)} ${u}`.trim(), m: card.nf(Number(c.min), 1) }] };
+    if (c.max !== undefined && c.max !== null && c.max !== "" && isFinite(n) && n > Number(c.max)) return { lvl: bad, why: ["{v} au-dessus du maximum ({m})", { v: `${card.nf(n, 1)} ${u}`.trim(), m: card.nf(Number(c.max), 1) }] };
+    const sm = Number(c.stale), lu = Date.parse(st.last_updated || st.last_changed || "");
+    if (isFinite(sm) && sm > 0 && isFinite(lu)) { const age = Math.round((Date.now() - lu) / 60000); if (age >= sm) return { lvl: bad, why: [age >= 120 ? "pas de mise à jour depuis {n} h" : "pas de mise à jour depuis {n} min", { n: age >= 120 ? Math.round(age / 60) : age }] }; }
+    return { lvl: "ok", why: null };
+}
+
 /* ================================================================== PONT */
 /*
  * Full-width command banner: time, weather, tariff, house mode, crew,
