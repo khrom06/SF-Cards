@@ -38,10 +38,11 @@ function sfMachineTile(t) {
 const SF_CARD_NAMES = {};   // filled in below: tag -> title
 const sfCardTag = (c) => { const t = c && typeof c.type === "string" ? c.type.replace(/^custom:/, "") : "", n = SF_ALIAS_REV[t] || t; return SF_CARD_NAMES[n] ? n : ""; };
 
-// Check list shared by the health card and the banner (same fields, same labels): `withGroup` adds the health-only `group` field.
+// Check list shared by the health card and the banner (same fields, same labels): `withGroup` adds the health-only `group` field; without it
+// (the banner) the list also keeps what the editor cannot display, because the banner reports it (`keep`, see SfEditorBase._list).
 const SF_CHECK_LABELS = { ok: "États normaux (tout autre état = anomalie)", bad: "États anormaux", min: "Valeur minimale (en dessous = anomalie)",
   max: "Valeur maximale (au-dessus = anomalie)", stale: "Anomalie sans mise à jour depuis (minutes)", severity: "Gravité" };
-const SF_CHECK_LIST = (title, withGroup) => ({ key: "checks", title, add: "Ajouter un contrôle", item: "Contrôle", itemTitle: (x) => x.name || x.entity, new: () => ({}),
+const SF_CHECK_LIST = (title, withGroup) => ({ key: "checks", title, keep: !withGroup, add: "Ajouter un contrôle", item: "Contrôle", itemTitle: (x) => x.name || x.entity, new: () => ({}),
   schema: () => [sfE("entity"), withGroup ? sfG(sfT("name"), sfT("group")) : sfT("name"), { name: "ok", selector: { text: { multiple: true } } }, { name: "bad", selector: { text: { multiple: true } } },
     sfG(sfN("min", -100000, 100000, 0.1), sfN("max", -100000, 100000, 0.1)), sfN("stale", 0, 100000), sfS("severity", [["warning", "Attention (orange)"], ["critical", "Critique (rouge)"]])] });
 
@@ -199,7 +200,7 @@ const SF_SPECS = {
       schema: () => [sfG(sfT("start"), sfT("end"))] },
       { key: "people", title: "Personnes (ligne de présence, facultatif)", add: "Ajouter une personne", item: "Personne", itemTitle: (x) => x.name, new: () => ({}),
       schema: () => [sfG(sfT("name"), sfT("color")), sfE("entity", "person")] },
-      SF_CHECK_LIST("Contrôles supplémentaires", false)],
+      SF_CHECK_LIST("common.additional_checks", false)],
   },
   "sf-reactor-card": {
     title: "Énergie",
