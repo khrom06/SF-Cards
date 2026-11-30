@@ -55,6 +55,28 @@ const unsafe = (root) => [...root.querySelectorAll("*")].filter((e) => e.localNa
   { const el = document.createElement("sf-radiators-card"); el.setConfig({ ...FULL["sf-radiators-card"], accent: CSSP }); document.body.appendChild(el); el.hass = HASS(base, "en"); await wait(80);
     need(el.shadowRoot.querySelectorAll("img, style").length === 1, "sf-radiators-card: accent broke out of the <style> element"); el.remove(); }
   need(window.__x === 0, `a payload executed ${window.__x} time(s)`);
+  // 2b. Bridge custom checks: a hostile name, friendly name, entity state and group never become markup.
+  { const st = { ...base, "binary_sensor.h1": { state: PAY, attributes: { friendly_name: PAY } }, "binary_sensor.h2": { state: "off", attributes: { friendly_name: PAY } } };
+    const el = document.createElement("sf-bridge-card"); el.setConfig({ weather: "weather.home", checks: [{ name: PAY, entity: "binary_sensor.h1", ok: ["on"], group: PAY }, { entity: "binary_sensor.h2", ok: ["on"], severity: "critical" }] });
+    document.body.appendChild(el); el.hass = HASS(st, "en"); await wait(80);
+    need(el.shadowRoot.querySelectorAll(".an").length === 2, "bridge checks: two chips expected for the hostile checks");
+    need(unsafe(el.shadowRoot) === 0 && !el.shadowRoot.querySelector("img, svg"), "bridge checks: a hostile name / state reached the markup unescaped");
+    need(window.__x === 0, `bridge checks: a payload executed ${window.__x} time(s)`); el.remove(); }
+  // 2b2. Bridge: hostile values in every rule of a check, hostile unrecognised states, and the opened "+N" list.
+  { const st = { ...base, "sensor.h3": { state: PAY, attributes: { friendly_name: PAY, unit_of_measurement: PAY } }, "sensor.h4": { state: "5", attributes: { friendly_name: PAY, unit_of_measurement: PAY } } };
+    const el = document.createElement("sf-bridge-card"); el.setConfig({ weather: "weather.home", doors: ["sensor.h3"], leaks: ["sensor.h3"], internet: "sensor.h3", checks: [{ name: PAY, entity: PAY }, { entity: "sensor.h4", min: PAY }, { entity: "sensor.h4", stale: PAY }, { entity: "sensor.h4", ok: [PAY], severity: PAY }, { entity: "sensor.h3", max: 1 }, { entity: "sensor.h4", max: 1 }, { name: { a: PAY }, entity: "sensor.h4", min: { a: PAY } }, PAY] });
+    document.body.appendChild(el); el.hass = HASS(st, "en"); await wait(80); const more = el.shadowRoot.querySelector(".an.more"); need(!!more, "bridge hostile rules: the +N button is missing"); if (more) more.click(); await wait(80);
+    need(el.shadowRoot.querySelectorAll(".an:not(.more)").length === 11, `bridge hostile rules: 11 chips expected, got ${el.shadowRoot.querySelectorAll(".an:not(.more)").length}`);
+    need(unsafe(el.shadowRoot) === 0 && !el.shadowRoot.querySelector("img, svg") && window.__x === 0, "bridge hostile rules: a hostile value reached the markup"); el.remove(); }
+  // 2c. Bridge malformed entries (hostile strings, objects with a toString, lists): amber generic chip, the raw value never printed, nothing opened on click.
+  { const ev = { toString() { return PAY; } }, infos = [];
+    for (const cfg of [{ doors: [PAY, ev, 5] }, { leaks: [PAY, { a: PAY }] }, { internet: PAY }, { internet: ev }, { power_in: ev }, { internet: [PAY] }]) {
+      const el = document.createElement("sf-bridge-card"); el.setConfig({ weather: "weather.home", ...cfg }); el.addEventListener("hass-more-info", (e) => infos.push(e.detail.entityId));
+      document.body.appendChild(el); el.hass = HASS(base, "en"); await wait(60);
+      const chips = [...el.shadowRoot.querySelectorAll(".an")]; chips.forEach((c) => c.click());
+      need(chips.length >= 1 && chips.every((c) => !c.dataset.e && !c.classList.contains("click")), `bridge malformed: chips expected, none clickable (${JSON.stringify(Object.keys(cfg))})`);
+      need(unsafe(el.shadowRoot) === 0 && !el.shadowRoot.querySelector("img, svg") && !el.shadowRoot.innerHTML.includes(PAY), `bridge malformed: a hostile entry reached the markup (${JSON.stringify(Object.keys(cfg))})`); el.remove(); }
+    need(infos.length === 0 && window.__x === 0, `bridge malformed: nothing must open or run (${infos.length} / ${window.__x})`); }
   // 3. A prototype-pollution key in the config must not reach Object.prototype.
   { const el = document.createElement("sf-health-card"); el.setConfig(JSON.parse('{"title":"T","__proto__":{"polluted":1},"checks":[{"entity":"sensor.temp","constructor":{"prototype":{"polluted":1}}}]}')); document.body.appendChild(el); el.hass = HASS(base, "en"); await wait(60);
     need(({}).polluted === undefined, "prototype pollution through the card configuration"); el.remove(); }

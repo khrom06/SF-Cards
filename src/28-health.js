@@ -15,29 +15,15 @@
  * Rules of a check: unavailable / unknown = anomaly; ok: normal states (any other = anomaly); bad: abnormal states;
  * min / max: numeric thresholds; stale: anomaly without update for N minutes; severity: warning (default) | critical.
  */
-const SF_HEALTH_MAX = 60;
 class SfHealthCard extends SfBase {
   defaults() { return { show_ok: false, checks: [] }; }
-  _checks() { return (Array.isArray(this._config.checks) ? this._config.checks : []).filter((c) => c && typeof c.entity === "string" && /^[a-z0-9_]+\.[a-z0-9_]+$/i.test(c.entity)).slice(0, SF_HEALTH_MAX); }
+  _checks() { return sfChecks(this._config.checks); }
   connectedCallback() {
     super.connectedCallback();
     clearInterval(this._tk); this._tk = setInterval(() => this._schedule(), 60000);   // the age of a sensor changes even without a hass update
   }
   disconnectedCallback() { super.disconnectedCallback(); clearInterval(this._tk); this._tk = null; }
-  _lst(v) { return (Array.isArray(v) ? v : v === undefined || v === null || v === "" ? [] : [v]).map((x) => String(x).toLowerCase()); }
-  // Verdict of a check: { lvl: "ok" | "warning" | "critical", why: [translation key, variables] | null }
-  _eval(c) {
-    const st = this.st(c.entity), crit = String(c.severity).toLowerCase() === "critical", bad = crit ? "critical" : "warning";
-    if (!st || ["unavailable", "unknown"].includes(st.state)) return { lvl: bad, why: ["indisponible", {}] };
-    const s = String(st.state).toLowerCase(), ok = this._lst(c.ok), no = this._lst(c.bad), n = parseFloat(st.state), u = st.attributes.unit_of_measurement || "";
-    if (no.includes(s)) return { lvl: bad, why: ["état : {s}", { s: st.state }] };
-    if (ok.length && !ok.includes(s)) return { lvl: bad, why: ["état : {s}", { s: st.state }] };
-    if (c.min !== undefined && c.min !== null && c.min !== "" && isFinite(n) && n < Number(c.min)) return { lvl: bad, why: ["{v} sous le minimum ({m})", { v: `${this.nf(n, 1)} ${u}`.trim(), m: this.nf(Number(c.min), 1) }] };
-    if (c.max !== undefined && c.max !== null && c.max !== "" && isFinite(n) && n > Number(c.max)) return { lvl: bad, why: ["{v} au-dessus du maximum ({m})", { v: `${this.nf(n, 1)} ${u}`.trim(), m: this.nf(Number(c.max), 1) }] };
-    const sm = Number(c.stale), lu = Date.parse(st.last_updated || st.last_changed || "");
-    if (isFinite(sm) && sm > 0 && isFinite(lu)) { const age = Math.round((Date.now() - lu) / 60000); if (age >= sm) return { lvl: bad, why: [age >= 120 ? "pas de mise à jour depuis {n} h" : "pas de mise à jour depuis {n} min", { n: age >= 120 ? Math.round(age / 60) : age }] }; }
-    return { lvl: "ok", why: null };
-  }
+  _eval(c) { return sfCheckEval(this, c); }
   css() {
     return `
       .sum { display:flex; align-items:center; gap:10px; padding:2px 2px 12px; }

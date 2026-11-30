@@ -1562,26 +1562,6 @@
    "benignSuite": true
   },
   {
-   "key": "28-health.js|this.nf(n, 1)#1",
-   "ctx": "text",
-   "benignSuite": true
-  },
-  {
-   "key": "28-health.js|u#1",
-   "ctx": "text",
-   "benignSuite": true
-  },
-  {
-   "key": "28-health.js|this.nf(n, 1)#2",
-   "ctx": "text",
-   "benignSuite": true
-  },
-  {
-   "key": "28-health.js|u#2",
-   "ctx": "text",
-   "benignSuite": true
-  },
-  {
    "key": "28-health.js|this.esc(u.g)#1",
    "ctx": "text",
    "benignSuite": true

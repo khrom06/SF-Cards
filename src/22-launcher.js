@@ -154,9 +154,8 @@ class SfLauncherCard extends SfBase {
       }
       case "health": {
         // Same verdict as the health card, from the checks of the card the tile opens (counted here, nothing is decided).
-        const h = this._hc || (this._hc = document.createElement("sf-health-card")); h._hass = this._hass;
-        const checks = (Array.isArray(c.checks) ? c.checks : []).filter((x) => x && typeof x.entity === "string" && /^[a-z0-9_]+\.[a-z0-9_]+$/i.test(x.entity)).slice(0, SF_HEALTH_MAX);
-        const ev = checks.map((x) => h._eval(x)), bad = checks.filter((x, i) => ev[i].lvl !== "ok"), crit = ev.some((x) => x.lvl === "critical");
+        const checks = sfChecks(c.checks);
+        const ev = checks.map((x) => sfCheckEval(this, x)), bad = checks.filter((x, i) => ev[i].lvl !== "ok"), crit = ev.some((x) => x.lvl === "critical");
         return { main: bad.length ? this.t(bad.length > 1 ? "{n} anomalies" : "{n} anomalie", { n: bad.length }) : this.t("common.all_good"),
           sub: bad.length ? this.esc(bad.slice(0, 2).map((x) => x.name || x.entity).join(" · ")) : this.t("launcher.n_checks_normal", { n: checks.length }), hot: bad.length > 0, crit };
       }

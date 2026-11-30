@@ -141,9 +141,17 @@ class SfEditorBase extends HTMLElement {
     return box;
   }
   _list(parent, ls, labels, onChange, rebuild, path) {
-    if (!Array.isArray(parent[ls.key])) parent[ls.key] = [];
-    else if (parent[ls.key].some((x) => !x || typeof x !== "object")) parent[ls.key] = parent[ls.key].filter((x) => x && typeof x === "object");   // a YAML typo (null, number) must not blank the editor
-    const arr = parent[ls.key], box = document.createElement("div");
+    const val = parent[ls.key], blank = (x) => x === null || x === undefined || x === "";
+    // `keep` (the banner's checks): what the editor cannot display is neither lost nor altered, it is shown as a raw row that can be deleted. A single
+    // object with an entity is wrapped into a list; any other value that is not a list stays as written until the user adds or deletes something.
+    const raw = (x) => !!ls.keep && (!x || typeof x !== "object" || Array.isArray(x));
+    if (ls.keep && !blank(val)) {
+      if (Array.isArray(val)) { if (val.some(blank)) parent[ls.key] = val.filter((x) => !blank(x)); }
+      else if (typeof val === "object" && val.entity) parent[ls.key] = [val];
+    } else if (!Array.isArray(val)) parent[ls.key] = [];
+    else if (val.some((x) => !x || typeof x !== "object")) parent[ls.key] = val.filter((x) => x && typeof x === "object");   // a YAML typo (null, number) must not blank the editor
+    const arr = Array.isArray(parent[ls.key]) ? parent[ls.key] : [parent[ls.key]], box = document.createElement("div");
+    const changed = () => { parent[ls.key] = arr; onChange(); };
     const h = document.createElement("h3"); h.textContent = this._t(ls.title); box.appendChild(h);
     arr.forEach((item, i) => {
       const p = `${path}.${i}`, d = document.createElement("details");
@@ -151,14 +159,14 @@ class SfEditorBase extends HTMLElement {
       d.addEventListener("toggle", () => { if (d.open) this._open.add(p); else this._open.delete(p); });
       const sm = document.createElement("summary");
       const t = document.createElement("span"); t.className = "t";
-      const upd = () => { t.textContent = (ls.itemTitle && ls.itemTitle(item)) || `${this._t(ls.item)} ${i + 1}`; };
+      const upd = () => { t.textContent = raw(item) ? JSON.stringify(item).slice(0, 120) : (ls.itemTitle && ls.itemTitle(item)) || `${this._t(ls.item)} ${i + 1}`; };
       upd(); sm.appendChild(t);
       const btn = (txt, cls, fn, title) => {
         const b = document.createElement("button"); b.textContent = txt; b.className = cls || ""; if (title) b.title = title;
         b.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); fn(b); });
         sm.appendChild(b); return b;
       };
-      const move = (to) => () => { const [x] = arr.splice(i, 1); arr.splice(to, 0, x); this._open.clear(); onChange(); rebuild(); };
+      const move = (to) => () => { const [x] = arr.splice(i, 1); arr.splice(to, 0, x); this._open.clear(); changed(); rebuild(); };
       if (i > 0) btn("↑", "", move(i - 1), this._t("editor.move_up"));
       if (i < arr.length - 1) btn("↓", "", move(i + 1), this._t("editor.move_down"));
       btn(this._t("editor.delete"), "del", (b) => {
@@ -167,11 +175,12 @@ class SfEditorBase extends HTMLElement {
           setTimeout(() => { if (b.isConnected) { b.classList.remove("armed"); b.textContent = this._t("editor.delete"); } }, 3000);
           return;
         }
-        arr.splice(i, 1); this._open.clear(); onChange(); rebuild();
+        arr.splice(i, 1); this._open.clear(); changed(); rebuild();
       });
       d.appendChild(sm);
+      if (raw(item)) { box.appendChild(d); return; }   // nothing to edit in a form: the raw text and the delete button
       const body = document.createElement("div"); body.className = "body";
-      const form = this._form(item, ls.schema, labels, () => { upd(); onChange(); });
+      const form = this._form(item, ls.schema, labels, () => { upd(); changed(); });
       body.appendChild(form);
       for (const nl of ls.lists || []) {
         const sub = this._list(item, nl, labels, onChange, rebuild, `${p}.${nl.key}`);
@@ -183,7 +192,7 @@ class SfEditorBase extends HTMLElement {
     });
     if (!ls.max || arr.length < ls.max) {
       const add = document.createElement("button"); add.className = "add"; add.textContent = `+ ${this._t(ls.add)}`;
-      add.addEventListener("click", () => { arr.push(ls.new ? ls.new() : {}); this._open.add(`${path}.${arr.length - 1}`); onChange(); rebuild(); });
+      add.addEventListener("click", () => { arr.push(ls.new ? ls.new() : {}); this._open.add(`${path}.${arr.length - 1}`); changed(); rebuild(); });
       box.appendChild(add);
     }
     return box;

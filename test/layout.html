@@ -124,6 +124,16 @@ const settle = () => wait(200);
         t.remove();
       }
     }
+    // 4b2. The welcome banner: one column below 850 px, three from 850, and nothing sticks out of the card at the widths around the switch.
+    // (Measured in the page: the viewport is above 900 px, so the media query does not interfere.)
+    for (const w of [800, 820, 840, 849, 850]) {
+      const c = cell(w), el = mount(c, "sf-bridge-card", FULL["sf-bridge-card"]); await settle();
+      const hud = el.shadowRoot.querySelector(".hud"), top = el.shadowRoot.querySelector(".top"), box = hud.getBoundingClientRect();
+      if (top.classList.contains("narrow") !== (w < 850)) lfail(`sf-bridge-card ${w}px: ${w < 850 ? "one column" : "three columns"} expected, class is "${top.className}"`);
+      if (top.scrollWidth > top.clientWidth + 1) lfail(`sf-bridge-card ${w}px: the grid overflows (${top.scrollWidth} > ${top.clientWidth})`);
+      for (const n of top.querySelectorAll(".clock, .status, .meta, .an, .click")) { const r = n.getBoundingClientRect(); if (r.width && (r.left < box.left - 1 || r.right > box.right + 1)) { lfail(`sf-bridge-card ${w}px: ${n.className} sticks out of the card (${Math.round(r.left - box.left)}..${Math.round(r.right - box.left)} of ${Math.round(box.width)})`); break; } }
+      c.remove();
+    }
     // 4c. v1.20 cards at every width, left-to-right and right-to-left: nothing sticks out; the room card picks its size from its width.
     for (const tag of ["sf-room-card", "sf-media-card", "sf-weather-card", "sf-agenda-card", "sf-report-card"]) for (const lang of ["en", "ar"]) for (const w of [200, 240, 300, 420, 640, 1100]) {
       const cfg = tag === "sf-room-card" ? { ...FULL[tag], size: "auto" } : FULL[tag], c = cell(w), el = mount(c, tag, cfg, lang); await settle();

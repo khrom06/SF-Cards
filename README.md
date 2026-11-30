@@ -442,7 +442,24 @@ people:                                    # optional presence row
 footer: "text"                             # optional text on the right of the presence row
 # legacy off-peak syntax, only read when hc_windows is empty: hc_start: "22:00" / hc_end: "06:00"
 home_states: [home]                        # states counted as "home" — add your custom zone name if it is smaller than the Home zone
+checks:                                    # optional extra checks, up to 60 — same keys as the health card (`group` is ignored here)
+  - name: Freezer
+    entity: sensor.freezer_temperature
+    max: -15                               # above = anomaly (min: below = anomaly)
+    severity: critical                     # warning (default) | critical
+  - name: Garden sensor
+    entity: sensor.garden_temperature
+    stale: 60                              # state not updated for 60 min = anomaly
 ```
+
+**Additional checks.** Besides leaks, doors, internet and mains voltage, the banner can watch anything you list under `checks`, or in the visual editor under **Additional checks** (no YAML needed). A check is an entity plus at least one rule: its normal states (`ok`) or abnormal states (`bad`), a minimum or maximum value (`min`, `max`), or the longest time without a state update (`stale`, in minutes). Each problem is a chip "name · reason", red (`severity: critical`) before amber; after six chips, a "+N" button reveals the others. Selecting a chip opens its entity when it has one.
+
+- The verdicts are computed [like in the health card](#sf-health-card), but the banner is stricter about what it accepts, because green must mean "checked". These are amber, never counted as OK: an entry without a valid entity ("Entry to fix in the editor"), a check without any rule ("no rule"), a `min`, `max` or `stale` that is not a number, a `min` above `max` or a `stale` of 0 ("to fix"; a list there reads "Entry to fix in the editor"), a `min` / `max` on a state that is not a number, unless that state is listed in `ok` (it then stays green and `min` / `max` are not applied to it) ("state: …"), and the checks after the 60th ("Checks not evaluated").
+- An entity that is missing, unavailable or unknown reads "no data", at the severity of its check.
+- In the banner, `ok` and `bad` ignore spaces and case, read YAML `true` / `false` as `on` / `off` too, and compare numbers as numbers (`1` = `1.0`). A single text with commas (`ok: "on, wet"`) also matches each of its parts, while the items of a list are never split; a decimal comma (`ok: "4,5"`) is not split and is a check to fix ("to fix: ok 4,5"); a text of only commas and spaces is no rule. `ok` lists **all** the normal states: with `ok`, any state that is not listed is a problem, numbers included.
+- `stale` looks at when Home Assistant last **updated the state**. A sensor that keeps reporting exactly the same value may not update it: choose a duration longer than its value can stay the same (a door contact may rest for days).
+- Doors, leaks and internet: `doors` read `on`, `open`, `opening`, `closing`, `opened`, `ajar`, `tilted` as open and `off`, `closed` as closed; `leaks` read `on`, `wet`, `leak`, `detected` as a leak and `off`, `dry` as dry; `internet` reads `off`, `not_home`, `disconnected`, `down`, `offline` as down and `on`, `home`, `connected`, `up`, `online` as up (any case). Another state is amber and shown as it is ("Back door · state: locked"): for such an entity, use `checks` with your own normal states.
+- "All normal" lists only what is configured and was checked. With nothing to check, the banner shows a neutral "No check configured" (also on the automatic dashboard of a home without leak sensor).
 
 ### sf-energy-flow-card
 
