@@ -452,6 +452,8 @@ checks:                                    # optional extra checks, up to 60 —
     stale: 60                              # state not updated for 60 min = anomaly
 ```
 
+<img src="assets/anim/banner-checks.gif" alt="Home banner card: all normal with the checks it verified, a freezer too warm in red, a solar inverter fault and a silent garden sensor in amber, then many problems with the rest behind a button" width="780">
+
 **Additional checks.** Besides leaks, doors, internet and mains voltage, the banner can watch anything you list under `checks`, or in the visual editor under **Additional checks** (no YAML needed). A check is an entity plus at least one rule: its normal states (`ok`) or abnormal states (`bad`), a minimum or maximum value (`min`, `max`), or the longest time without a state update (`stale`, in minutes). Each problem is a chip "name · reason", red (`severity: critical`) before amber; after six chips, a "+N" button reveals the others. Selecting a chip opens its entity when it has one.
 
 - The verdicts are computed [like in the health card](#sf-health-card), but the banner is stricter about what it accepts, because green must mean "checked". These are amber, never counted as OK: an entry without a valid entity ("Entry to fix in the editor"), a check without any rule ("no rule"), a `min`, `max` or `stale` that is not a number, a `min` above `max` or a `stale` of 0 ("to fix"; a list there reads "Entry to fix in the editor"), a `min` / `max` on a state that is not a number, unless that state is listed in `ok` (it then stays green and `min` / `max` are not applied to it) ("state: …"), and the checks after the 60th ("Checks not evaluated").
