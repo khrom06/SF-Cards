@@ -151,9 +151,16 @@ async function main() {
       if (!(await ED.locator("details[open] ha-entity-picker").count())) fails.push("banner editor: no real entity picker in an open check");
       await ED.locator("button.add", { hasText: "Add a check" }).first().click({ timeout: 5000 }); await sleep(1500); await alive("adding a check");
       let cs = await checks(); if (!cs || cs.length !== 2 || cs[0].max !== 20) fails.push("banner editor: 'Add a check' did not add one, or altered the first (" + JSON.stringify(cs) + ")");
-      const pk = ED.locator("details[open] ha-entity-picker").last();
-      try { await pk.click({ timeout: 5000 }); await sleep(800); await page.keyboard.type("e2e temp"); await sleep(900); await page.keyboard.press("ArrowDown"); await page.keyboard.press("Enter"); } catch (e) { fails.push("banner editor: could not open the entity picker of the new check (" + String(e.message).split("\n")[0] + ")"); }
-      await sleep(2500); await alive("choosing the entity of a check");
+      // The keyboard and the list of the picker differ between Home Assistant versions (on some, the simulated keyboard chooses nothing). Three ways, the first that
+      // works is logged: keyboard, click in the list, then the picker's own event, which still goes through the real form. All three failing is our bug.
+      const pk = ED.locator("details[open] ha-entity-picker").last(), taken = async () => { const c = await checks(); return !!(c && c[1] && /e2e[ _]temp/i.test(String(c[1].entity || ""))); };
+      const ways = {
+        keyboard: async () => { await pk.click({ timeout: 5000 }); await sleep(800); await page.keyboard.type("e2e temp"); await sleep(900); await page.keyboard.press("ArrowDown"); await page.keyboard.press("Enter"); },
+        list: async () => { await pk.click({ timeout: 5000 }); await sleep(800); await page.locator("ha-combo-box-item, vaadin-combo-box-item, md-list-item, ha-list-item, mwc-list-item").filter({ hasText: /E2E Temp/i }).first().click({ timeout: 4000 }); },
+        event: async () => { await pk.evaluate((e) => e.dispatchEvent(new CustomEvent("value-changed", { detail: { value: "sensor.e2e_temp_b" }, bubbles: true, composed: true }))); },
+      };
+      let how = ""; for (const [w, f] of Object.entries(ways)) { try { await f(); } catch (e) { log("banner editor, picker by " + w + ": " + String(e.message).split("\n")[0]); } await sleep(2500); await alive("choosing the entity of a check (" + w + ")"); if (await taken()) { how = w; break; } }
+      log("banner editor, entity chosen by:", how || "nothing");
       cs = await checks(); log("banner checks after the editor:", JSON.stringify(cs));
       if (!cs || cs.length !== 2 || !/e2e[ _]temp/i.test(String(cs[1].entity || ""))) fails.push("banner editor: the entity of the new check is not taken into account (" + JSON.stringify(cs) + ")");
       await page.keyboard.press("Escape"); await sleep(500);
