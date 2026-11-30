@@ -2,7 +2,7 @@
 
 All notable changes to SF Cards. Versions follow [semantic versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.32.0] - 2026-11-30
 **The welcome banner can watch anything you choose, and only says "all normal" about what it really checked.** New `checks` option, also in the visual editor: pick an entity, say what is normal for it (states, minimum / maximum, no state update for N minutes), and a problem appears as a chip on the banner. Some banners that were green will now show an amber chip: see *To get green back* below.
 
 ### Added
