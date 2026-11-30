@@ -158,9 +158,11 @@ class SfBridgeCard extends SfBase {
     const obj = (v) => v !== null && typeof v === "object", given = (v) => v !== undefined && v !== null && v !== "";
     const toFix = (what, v) => fix.push(obj(v) ? this.t("bridge.bad_entry") : this.t("bridge.fix_" + what[0], { v: what[1] + String(v) }));
     if (obj(k.name) || obj(k.severity)) fix.push(this.t("bridge.bad_entry"));
-    // ok / bad: texts trimmed, YAML true / false also read as on / off, numbers compared as numbers ("1" = "1.0")
+    // ok / bad: texts trimmed (a scalar with commas also read part by part), YAML true / false also read as on / off, numbers compared as numbers ("1" = "1.0")
     const same = (x) => { const w = String(x).trim().toLowerCase(), s = state.trim().toLowerCase(), n = sfBridgeNum(x); return w === s || (x === true && s === "on") || (x === false && s === "off") || (n !== null && n === nv); };
-    const words = (v) => (Array.isArray(v) ? v : given(v) ? [v] : []).filter((x) => { if (obj(x)) toFix([], x); return !obj(x) && String(x ?? "").trim() !== ""; }).map((x) => (same(x) ? state : String(x).trim()));
+    // A scalar text with commas ("on, wet") also stands for each trimmed part, besides the whole text (a state may contain a comma); a list item is never split.
+    const parts = (v) => (typeof v === "string" && v.includes(",") ? [v, ...v.split(",")] : [v]);
+    const words = (v) => (Array.isArray(v) ? v : given(v) ? parts(v) : []).filter((x) => { if (obj(x)) toFix([], x); return !obj(x) && String(x ?? "").trim() !== ""; }).map((x) => (same(x) ? state : String(x).trim()));
     const ok = words(k.ok), bad = words(k.bad);
     const bound = (key) => { const v = k[key]; if (!given(v)) return null; const n = sfBridgeNum(v); if (n === null) toFix(["value", key + " "], v); return n; };
     let min = bound("min"), max = bound("max"), stale = null;
@@ -294,7 +296,7 @@ class SfBridgeCard extends SfBase {
   }
   // Name without what the label already says ("Leak", "open"), as plain text: render() escapes it once.
   _short(id) { return sfBridgeCap(this._name(id).replace(/^(Fuite|Ouverture)\s*/i, "").replace(/\s*(Humidité|Contact|Porte|Water leak)$/i, "")); }
-  layoutKey(w) { return w > 0 && w < 800 ? "narrow" : ""; }   // below this the three columns leave no room for the chips (a narrow card on a wide screen)
+  layoutKey(w) { return w > 0 && w < 850 ? "narrow" : ""; }   // below this the three columns leave no room for the chips (a narrow card on a wide screen)
   getCardSize() { return 4; }
 }
 

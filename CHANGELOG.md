@@ -9,10 +9,11 @@ All notable changes to SF Cards. Versions follow [semantic versioning](https://s
 - **Banner: additional checks**, in YAML (`checks`) and in the visual editor, in the 11 languages. The verdict is computed like in the health card, with stricter entry rules: a check the banner cannot evaluate is an amber chip, never counted as OK.
   - *Entry to fix in the editor*: no entity or a wrong one, `checks` that is not a list of checks, an object where a text or a number is expected. The chip starts with the check's name when there is one.
   - *no rule*: none of `ok`, `bad`, `min`, `max`, `stale` is set.
-  - *to fix: …*: a `min`, `max` or `stale` that is not a number (`"4,5"`, `"-15 °C"`, `"60 min"`), a `min` above `max`, a `stale` of 0 or less.
-  - *state: …*: `min` / `max` on a state that is not a number, unless `ok` lists that state.
+  - *to fix: …*: a `min`, `max` or `stale` that is not a number (`"4,5"`, `"-15 °C"`, `"60 min"`), a `min` above `max`, a `stale` of 0 or less. A list in `min`, `max` or `stale` reads *Entry to fix in the editor*.
+  - *state: …*: `min` / `max` on a state that is not a number. `ok` lists all the normal states: with `ok`, any state that is not listed is a problem, numbers included.
   - More than 60 checks: one chip says how many are not evaluated.
-- In the banner, `ok` and `bad` ignore surrounding spaces, read YAML `true` / `false` as `on` / `off` too, and compare numbers as numbers (`1` = `1.0`); `severity` ignores spaces and case.
+- In the banner, `ok` and `bad` ignore surrounding spaces, read YAML `true` / `false` as `on` / `off` too, and compare numbers as numbers (`1` = `1.0`); a single text with commas (`ok: "on, wet"`) also matches each of its parts, while the items of a list are never split; `severity` ignores spaces and case.
+- **Banner editor:** opening it and changing another option keeps `checks` as written (empty rows and empty values are dropped), even when it is not a list of checks (a single check becomes a list of one); an entry the form cannot display is shown as text and can be deleted. The entity of a check is marked as required.
 
 ### Changed
 Visible changes for existing banners (the health card and the launcher keep their verdicts):
@@ -23,7 +24,7 @@ Visible changes for existing banners (the health card and the launcher keep thei
 - **Any other state of a door, leak or internet entity is amber**, shown as it is: "Back door · state: locked". It used to count as normal.
 - **A `doors`, `leaks` or `internet` entry that is not an entity id is amber** ("Entry to fix in the editor"). Spaces around an id are ignored.
 - **Six problems are shown, red ones first; the rest is behind a "+N" button** (mouse, touch or keyboard). All of them used to be listed.
-- Long names wrap inside the card and are cut at 120 characters; names with an apostrophe or "&" read correctly; a banner less than 800 px wide uses one column, also on a wide screen.
+- Long names wrap inside the card, and the names and reasons of checks are cut at 120 characters (door and leak names already were); door and leak names with an apostrophe or "&" no longer show escaped characters; a banner less than 850 px wide uses one column, also on a wide screen.
 - French: "sans données" replaces "muet" in the banner.
 
 **To get green back:**
@@ -33,7 +34,6 @@ Visible changes for existing banners (the health card and the launcher keep thei
 - *Entry to fix*, *to fix*, *no rule*: open the banner in the visual editor, section **Additional checks** (or **Openings**, **Leak sensors**, **Internet connection**), and correct or delete the entry.
 
 ### Fixed
-- **Banner editor:** opening it and changing another option keeps `checks` as written, even when it is not a list of checks (a single check becomes a list of one); an entry the form cannot display is shown as text and can be deleted. The entity of a check is marked as required.
 - The banner updates once a minute even when the browser skips the exact second 0 (clock, `stale` checks).
 
 ## [1.31.0] - 2026-11-28
