@@ -157,7 +157,7 @@ class SfLauncherCard extends SfBase {
         const checks = sfChecks(c.checks);
         const ev = checks.map((x) => sfCheckEval(this, x)), bad = checks.filter((x, i) => ev[i].lvl !== "ok"), crit = ev.some((x) => x.lvl === "critical");
         return { main: bad.length ? this.t(bad.length > 1 ? "{n} anomalies" : "{n} anomalie", { n: bad.length }) : this.t("common.all_good"),
-          sub: bad.length ? this.esc(bad.slice(0, 2).map((x) => x.name || x.entity).join(" · ")) : this.t("launcher.n_checks_normal", { n: checks.length }), hot: bad.length > 0, crit };
+          sub: bad.length ? this.esc(bad.slice(0, 2).map((x) => x.name || x.entity).join(" · ")) : this.t("launcher.n_checks_normal", { n: checks.length }), hot: bad.length > 0, crit, warn: bad.length > 0 && !crit };
       }
       default: return { main: "", sub: this.esc(t.sub || ""), hot: false };
     }
@@ -166,7 +166,7 @@ class SfLauncherCard extends SfBase {
     const prio = this._prio();
     const tiles = this._tiles().map((t, i) => {
       const s = this._sum(t);
-      return `<div class="tile ${this.esc(s.hot ? "hot" : "")}${prio && prio(t) ? " prio" : ""}" data-i="${this.esc(i)}" style="--tc:${this.esc(s.crit ? SF_C.red : t.color || SF_C.cyan)}">
+      return `<div class="tile ${this.esc(s.hot ? "hot" : "")}${prio && prio(t) ? " prio" : ""}" data-i="${this.esc(i)}" style="--tc:${this.esc(s.crit ? SF_C.red : s.warn ? SF_C.amber : t.color || SF_C.cyan)}">
         <div class="top">${this.icon(t.icon || "mdi:open-in-new", 16)}${this.esc(t.name)}<span class="go">${this.icon("mdi:chevron-up", 16)}</span></div>
         <div class="main">${s.main}</div><div class="sub">${s.sub}</div></div>`;
     }).join("");
