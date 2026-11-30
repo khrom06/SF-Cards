@@ -37,9 +37,10 @@ function ws(token) {
 }
 
 const tags = Object.keys(FULL);
-const EDIT_TAGS = ["sf-trend-card", "sf-timeline-card", "sf-health-card", "sf-assistant-card", "sf-launcher-card", "sf-machines-card", "sf-room-card", "sf-media-card", "sf-weather-card", "sf-agenda-card", "sf-report-card"].filter((t) => FULL[t]);
+const EDIT_TAGS = ["sf-trend-card", "sf-timeline-card", "sf-health-card", "sf-assistant-card", "sf-launcher-card", "sf-machines-card", "sf-room-card", "sf-media-card", "sf-weather-card", "sf-agenda-card", "sf-report-card", "sf-bridge-card"].filter((t) => FULL[t]);
 const dashConfig = { views: [{ title: "e2e", path: "e2e", type: "masonry", cards: tags.map((t) => ({ type: "custom:" + t, ...FULL[t] })) },
   ...EDIT_TAGS.map((t) => ({ title: "ed " + t, path: "ed-" + t, type: "masonry", cards: [{ type: "custom:" + t, ...FULL[t] }] })),
+  { title: "checks", path: "checks", type: "masonry", cards: [{ type: "custom:sf-bridge-card", checks: [{ name: "Warm", entity: "sensor.e2e_temp_a", max: 20 }] }] },
   { title: "pick", path: "pick", type: "masonry", cards: [{ type: "custom:sf-machines-card", title: "Pick", tiles: [{ label: "A", entity: "sensor.e2e_temp_a", kind: "value", digits: 1 }] }] }] };
 
 async function main() {
@@ -127,6 +128,37 @@ async function main() {
       await page.keyboard.press("Escape"); await sleep(500);
     } catch (e) { if (e.message === "freeze") throw e; fails.push(`${tag} : ${String(e.message).split("\n")[0]}`); }
   }
+  // 3b. Additional checks of the welcome banner: the anomaly shows on a real HA, and the visual editor lists, adds and fills a check with the real form.
+  try {
+    // Evaluated as an expression (no eval in the page): the function receives every element of the page, shadow roots included.
+    const deep = (fn) => page.evaluate(`((f) => { const all = (root, acc = []) => { root.querySelectorAll("*").forEach((e) => { acc.push(e); if (e.shadowRoot) all(e.shadowRoot, acc); }); return acc; }; return f(all(document)); })(${fn.toString()})`);
+    const banner = () => deep((els) => els.filter((e) => e.localName === "sf-bridge-card").map((e) => (e.shadowRoot ? e.shadowRoot.textContent : "")).join(" ").replace(/\s+/g, " "));
+    const checks = () => deep((els) => { const e = els.find((x) => x.localName === "sf-bridge-card-editor"); return e && e._config ? JSON.parse(JSON.stringify(e._config.checks || [])) : null; });
+    await page.goto(HA + "/e2e-test/checks", { waitUntil: "domcontentloaded" }); await sleep(6000); await alive("banner with a check");
+    const bt = await banner(); log("banner with a check:", bt.slice(-160));
+    if (!/Warm/.test(bt) || !/above maximum/i.test(bt)) fails.push("banner: the check above its maximum is not shown");
+    if (/ALL NORMAL/.test(bt)) fails.push("banner: 'ALL NORMAL' although a check is above its maximum");
+    await page.goto(HA + "/e2e-test/checks?edit=1", { waitUntil: "domcontentloaded" }); await sleep(5000); await alive("edit mode, banner");
+    const eb = page.getByRole("button", { name: /^edit$/i }).first();
+    let open = false; for (let k = 0; k < 3 && !open; k++) { try { await eb.click({ timeout: 8000 }); open = true; } catch { await sleep(3000); } }
+    if (!open) fails.push("banner editor: 'Edit' button not found");
+    else {
+      const ED = page.locator("sf-bridge-card-editor").first();
+      await ED.locator("h3", { hasText: /Additional checks/ }).first().waitFor({ timeout: 10000 });
+      await ED.locator("details summary", { hasText: "Warm" }).first().click({ timeout: 5000 }); await sleep(1500); await alive("opening a check");
+      const fields = await deep((els) => { const e = els.find((x) => x.localName === "sf-bridge-card-editor"), d = e && [...e.shadowRoot.querySelectorAll("details")].find((x) => /Warm/.test(x.querySelector("summary").textContent)); const f = d && d.querySelector("ha-form"); return f && f.schema ? JSON.stringify(f.schema) : ""; });
+      for (const k of ["entity", "name", "ok", "bad", "min", "max", "stale", "severity"]) if (!fields.includes(`"name":"${k}"`)) fails.push("banner editor: field '" + k + "' missing from a check");
+      if (!(await ED.locator("details[open] ha-entity-picker").count())) fails.push("banner editor: no real entity picker in an open check");
+      await ED.locator("button.add", { hasText: "Add a check" }).first().click({ timeout: 5000 }); await sleep(1500); await alive("adding a check");
+      let cs = await checks(); if (!cs || cs.length !== 2 || cs[0].max !== 20) fails.push("banner editor: 'Add a check' did not add one, or altered the first (" + JSON.stringify(cs) + ")");
+      const pk = ED.locator("details[open] ha-entity-picker").last();
+      try { await pk.click({ timeout: 5000 }); await sleep(800); await page.keyboard.type("e2e temp"); await sleep(900); await page.keyboard.press("ArrowDown"); await page.keyboard.press("Enter"); } catch (e) { fails.push("banner editor: could not open the entity picker of the new check (" + String(e.message).split("\n")[0] + ")"); }
+      await sleep(2500); await alive("choosing the entity of a check");
+      cs = await checks(); log("banner checks after the editor:", JSON.stringify(cs));
+      if (!cs || cs.length !== 2 || !/e2e[ _]temp/i.test(String(cs[1].entity || ""))) fails.push("banner editor: the entity of the new check is not taken into account (" + JSON.stringify(cs) + ")");
+      await page.keyboard.press("Escape"); await sleep(500);
+    }
+  } catch (e) { if (e.message === "freeze") throw e; fails.push("banner checks: " + String(e.message).split("\n")[0]); }
   // 4. Automatic dashboard: Home Assistant asks the strategy for the views; the home view must show the banner, and nothing freezes.
   try {
     await page.goto(HA + "/e2e-auto/home", { waitUntil: "domcontentloaded" }); await sleep(7000); await alive("automatic dashboard");
