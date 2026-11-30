@@ -10,9 +10,9 @@ All notable changes to SF Cards. Versions follow [semantic versioning](https://s
   - *Entry to fix in the editor*: no entity or a wrong one, `checks` that is not a list of checks, an object where a text or a number is expected. The chip starts with the check's name when there is one.
   - *no rule*: none of `ok`, `bad`, `min`, `max`, `stale` is set.
   - *to fix: …*: a `min`, `max` or `stale` that is not a number (`"4,5"`, `"-15 °C"`, `"60 min"`), a `min` above `max`, a `stale` of 0 or less. A list in `min`, `max` or `stale` reads *Entry to fix in the editor*.
-  - *state: …*: `min` / `max` on a state that is not a number. `ok` lists all the normal states: with `ok`, any state that is not listed is a problem, numbers included.
+  - *state: …*: `min` / `max` on a state that is not a number, unless that state is listed in `ok` (it then stays green and `min` / `max` are not applied to it). `ok` lists all the normal states: with `ok`, any state that is not listed is a problem, numbers included.
   - More than 60 checks: one chip says how many are not evaluated.
-- In the banner, `ok` and `bad` ignore surrounding spaces, read YAML `true` / `false` as `on` / `off` too, and compare numbers as numbers (`1` = `1.0`); a single text with commas (`ok: "on, wet"`) also matches each of its parts, while the items of a list are never split; `severity` ignores spaces and case.
+- In the banner, `ok` and `bad` ignore surrounding spaces, read YAML `true` / `false` as `on` / `off` too, and compare numbers as numbers (`1` = `1.0`); a single text with commas (`ok: "on, wet"`) also matches each of its parts, while the items of a list are never split; a decimal comma (`ok: "4,5"`) is not split and reads *to fix*; a text of only commas and spaces is no rule; `severity` ignores spaces and case.
 - **Banner editor:** opening it and changing another option keeps `checks` as written (empty rows and empty values are dropped), even when it is not a list of checks (a single check becomes a list of one); an entry the form cannot display is shown as text and can be deleted. The entity of a check is marked as required.
 
 ### Changed

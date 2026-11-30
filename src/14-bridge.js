@@ -161,9 +161,15 @@ class SfBridgeCard extends SfBase {
     // ok / bad: texts trimmed (a scalar with commas also read part by part), YAML true / false also read as on / off, numbers compared as numbers ("1" = "1.0")
     const same = (x) => { const w = String(x).trim().toLowerCase(), s = state.trim().toLowerCase(), n = sfBridgeNum(x); return w === s || (x === true && s === "on") || (x === false && s === "off") || (n !== null && n === nv); };
     // A scalar text with commas ("on, wet") also stands for each trimmed part, besides the whole text (a state may contain a comma); a list item is never split.
-    const parts = (v) => (typeof v === "string" && v.includes(",") ? [v, ...v.split(",")] : [v]);
-    const words = (v) => (Array.isArray(v) ? v : given(v) ? parts(v) : []).filter((x) => { if (obj(x)) toFix([], x); return !obj(x) && String(x ?? "").trim() !== ""; }).map((x) => (same(x) ? state : String(x).trim()));
-    const ok = words(k.ok), bad = words(k.bad);
+    // A decimal comma ("4,5") is not split (it would accept 4 and 5) and is no usable number: the check is to fix. Only commas and spaces: no rule.
+    const parts = (v, key) => {
+      if (typeof v !== "string" || !v.includes(",")) return [v];
+      if (/^[\s,]+$/.test(v)) return [];
+      if (/^\s*[-+]?\d+,\d+\s*$/.test(v)) { toFix(["value", key + " "], v); return []; }
+      return [v, ...v.split(",")];
+    };
+    const words = (v, key) => (Array.isArray(v) ? v : given(v) ? parts(v, key) : []).filter((x) => { if (obj(x)) toFix([], x); return !obj(x) && String(x ?? "").trim() !== ""; }).map((x) => (same(x) ? state : String(x).trim()));
+    const ok = words(k.ok, "ok"), bad = words(k.bad, "bad");
     const bound = (key) => { const v = k[key]; if (!given(v)) return null; const n = sfBridgeNum(v); if (n === null) toFix(["value", key + " "], v); return n; };
     let min = bound("min"), max = bound("max"), stale = null;
     if (min !== null && max !== null && min > max) { toFix(["value", "min " + min + " > max "], max); min = max = null; }
