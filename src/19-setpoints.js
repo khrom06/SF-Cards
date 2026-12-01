@@ -22,7 +22,18 @@ class SfSetpointsCard extends SfBase {
       .st b { font-family:Orbitron,sans-serif; font-size:14px; min-width:44px; text-align:center; color:var(--sf-strong); }
       .st b.edit { cursor:pointer; padding:6px 4px; border-radius:6px; }
       .st b.edit:hover, .st b.edit:focus-visible { background:rgb(var(--sf-cyan-rgb) / .12); outline:none; }
+      .tw { container-type:inline-size; overflow-x:auto; overscroll-behavior-x:contain; }
+      .tw.more { -webkit-mask-image:linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image:linear-gradient(to right, #000 calc(100% - 28px), transparent); }
       @media (max-width: 640px) { .st .btn { display:none; } .st b { min-width:56px; padding:10px 6px; } }
+      /* Narrow card (phone, or a narrow column): every program stays on screen, so the last one (e.g. night heating) can be reached. Icon off, name wraps, no − / +, tighter numbers. */
+      @container (max-width: 640px) {
+        .st .btn { display:none; }
+        th { font-size:8.5px; letter-spacing:.04em; padding:4px 1px; }
+        td { padding:4px 2px; }
+        td:first-child { white-space:normal; padding-left:8px; max-width:74px; font-size:11px; line-height:1.15; overflow-wrap:anywhere; }
+        td:first-child svg, td:first-child ha-icon { display:none; }
+        .st b.edit, .st b { font-size:13px; min-width:44px; padding:13px 2px; }
+      }
       .ed { display:flex; flex-direction:column; align-items:center; gap:14px; padding:6px 0 2px; }
       .ed .who { font-size:13px; color:${SF_C.dim}; text-align:center; }
       .ed .who b { font-weight:600; }
@@ -72,6 +83,7 @@ class SfSetpointsCard extends SfBase {
     const c = this._config;
     if (this._ed && !(c.rows[this._ed.r] && c.rows[this._ed.r].entities[this._ed.i])) this._ed = null;
     if (this._ed) return this._editor();
+    const tw0 = this.shadowRoot && this.shadowRoot.querySelector(".tw"); if (tw0) this._sl = tw0.scrollLeft;   // keep the scroll position across re-renders (narrow cards)
     const head = `<tr><th></th>${c.columns.map((k) => `<th style="color:${this.esc(k.color || SF_C.cyan)}">${this.esc(k.label)}</th>`).join("")}</tr>`;
     const rows = c.rows.map((r, ri) => `<tr><td>${this.icon(r.icon || "mdi:home", 15, SF_C.dim)} ${this.esc(r.name)}</td>${r.entities.map((id, i) => {
       const v = this.num(id), col = (c.columns[i] || {}).color || SF_C.cyan, sh = `text-shadow:0 0 8px ${this.esc(col)}`;
@@ -85,10 +97,16 @@ class SfSetpointsCard extends SfBase {
       const name = x.label || (s && s.attributes && s.attributes.friendly_name) || id, off = !m || (s.attributes && s.attributes.has_time === false);
       return `<label class="tm">${x.icon ? this.icon(x.icon, 15, SF_C.dim) : ""}<span>${this.esc(name)}</span><input type="time" data-time="${i}" value="${this.esc(m ? m[1] : "")}" aria-label="${this.esc(name)}"${off ? " disabled" : ""}></label>`;
     }).join("");
-    return this.frame(this.esc(c.title || this.t("setpoints.setpoints")), this.esc(c.subtitle || ""), `<table>${head}${rows}</table>${times ? `<div class="tms">${times}</div>` : ""}`);
+    return this.frame(this.esc(c.title || this.t("setpoints.setpoints")), this.esc(c.subtitle || ""), `<div class="tw"><table>${head}${rows}</table></div>${times ? `<div class="tms">${times}</div>` : ""}`);
   }
   afterRender() {
     const root = this.shadowRoot;
+    const tw = root.querySelector(".tw");
+    if (tw) {   // narrow card: hint that there is more on the right while it can still be scrolled
+      const hint = () => tw.classList.toggle("more", tw.scrollWidth > tw.clientWidth + 1 && tw.scrollLeft + tw.clientWidth < tw.scrollWidth - 1);
+      if (this._sl) tw.scrollLeft = this._sl;
+      hint(); tw.addEventListener("scroll", hint, { passive: true });
+    }
     root.querySelectorAll("[data-ed-open]").forEach((el) => {
       const open = (ev) => {
         ev.stopPropagation();

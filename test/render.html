@@ -1366,6 +1366,14 @@ __SF.SF_HOOK.tr = (lang, key) => {
     if (!/3 anomalies/.test(t1.querySelector(".main").textContent) || !/Internet · Wifi/.test(t1.querySelector(".sub").textContent)) fail(`launcher health: '3 anomalies' and the first two names expected (${t1.textContent.trim().slice(0, 80)})`);
     if (!t1.classList.contains("hot") || !/var\(--sf-red\)|ff3355|255, ?51, ?85/i.test(t1.getAttribute("style") || "")) fail("launcher health: a critical anomaly must make the tile hot and red");
     l1.remove();
+    // a warning-level anomaly must not leave the tile in its calm accent colour (a green tile that says "1 anomaly" is misleading): amber, and a critical one stays red
+    { const mine = [], mkC = async (checks, color) => { const el = document.createElement("sf-launcher-card"); mine.push(el); el.setConfig({ tiles: [{ name: "Health", color, summary: "health", card: { type: "custom:sf-health-card", checks } }] }); document.body.appendChild(el); el.hass = HASS(stH, "en"); await wait(60); return el.shadowRoot.querySelector(".tile"); };
+      const w = await mkC([{ name: "UPS", entity: "sensor.ups", min: 30 }], "#2bff88"), g = await mkC([{ name: "Ok", entity: "binary_sensor.fine", ok: ["on"] }], "#2bff88"), r = await mkC([{ name: "Internet", entity: "binary_sensor.net", ok: ["on"], severity: "critical" }], "#2bff88");
+      const col = (el) => (el.getAttribute("style") || "").replace(/\s/g, "").toLowerCase();
+      if (!w.classList.contains("hot") || !col(w).includes("var(--sf-amber)") || col(w).includes("2bff88")) fail(`launcher health: a warning anomaly must turn the tile amber, not keep its accent colour (${col(w)})`);
+      if (!col(g).includes("2bff88") || g.classList.contains("hot")) fail(`launcher health: with nothing wrong the tile keeps its own colour (${col(g)})`);
+      if (!col(r).includes("var(--sf-red)")) fail(`launcher health: a critical anomaly stays red (${col(r)})`);
+      mine.forEach((el) => el.remove()); }
     const l2 = await mkL([{ name: "Ok", entity: "binary_sensor.fine", ok: ["on"] }, { entity: "x\"><b>" }, null]);
     const t2 = l2.shadowRoot.querySelector(".tile");
     if (!/Tout va bien/.test(t2.textContent) || !/1 contrôles normaux/.test(t2.textContent) || t2.classList.contains("hot")) fail(`launcher health: 'Tout va bien' + '1 contrôles normaux' expected, invalid checks ignored (${t2.textContent.trim().slice(0, 80)})`);
