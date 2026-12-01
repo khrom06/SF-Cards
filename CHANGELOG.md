@@ -2,6 +2,13 @@
 
 All notable changes to SF Cards. Versions follow [semantic versioning](https://semver.org/).
 
+## [1.32.1] - 2026-12-01
+**Two phone-and-tile fixes: a warning no longer hides behind a green tile, and the setpoints table fits a phone.**
+
+### Fixed
+- **Launcher: a Health tile with a problem is no longer green.** The tile kept its configured colour (often green) for a warning and only turned red for a critical check, so "1 anomaly" could sit on a green tile. A warning now makes the tile amber and highlighted, a critical check keeps it red, and a tile with no problem keeps its colour.
+- **Setpoints card: every program is reachable on a phone.** With four programs (for example cooling and heating, day and night) the last column was pushed off the right edge with no way to reach it. When the card is narrow (below 640 px of card width, not of screen), the room icon is hidden, the name wraps, the numbers are tighter (still 44 px touch targets) and the − / + buttons give way to touching the value. For a card that is narrower still, the table scrolls sideways with a fade on the right edge, and keeps its position when Home Assistant refreshes the card.
+
 ## [1.32.0] - 2026-11-30
 **The welcome banner can watch anything you choose, and only says "all normal" about what it really checked.** New `checks` option, also in the visual editor: pick an entity, say what is normal for it (states, minimum / maximum, no state update for N minutes), and a problem appears as a chip on the banner. Some banners that were green will now show an amber chip: see *To get green back* below.
 
