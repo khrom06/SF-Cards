@@ -152,6 +152,24 @@ const settle = () => wait(200);
       const e = document.createElement(tag), g = e.getGridOptions && e.getGridOptions();
       if (!g || g.columns !== 12 || g.min_columns !== minCols || g.rows !== "auto") lfail(`${tag}: unexpected getGridOptions() ${JSON.stringify(g)}`);
     }
+    // 4. Setpoints card (4 programs x 5 rooms, French labels, a long room name): on a phone every column stays reachable.
+    { const SP = {}, SPROOMS = ["Salon", "Cuisine", "Bureau C", "Chambre", "Chambre bébé"], SPCOLS = ["Clim jour", "Clim nuit", "Chauffe jour", "Chauffe nuit"];
+      SPROOMS.forEach((_, r) => SPCOLS.forEach((__, k) => { SP[`input_number.sp${r}_${k}`] = { state: "19.5", attributes: { min: 15, max: 30, step: 0.5, unit_of_measurement: "°" } }; }));
+      const cfgSp = { columns: SPCOLS.map((label) => ({ label })), rows: SPROOMS.map((name, r) => ({ name, entities: SPCOLS.map((_, k) => `input_number.sp${r}_${k}`) })) };
+      for (const w of [300, 320, 360, 390, 430, 600, 1000]) {
+        const c = cell(w), el = document.createElement("sf-setpoints-card"); el.setConfig(cfgSp); c.appendChild(el); el.hass = HASS({ ...states, ...SP }, "fr"); await settle();
+        const sr = el.shadowRoot, tbl = sr.querySelector("table"), hud = sr.querySelector(".hud"), tw = sr.querySelector(".tw");
+        if (!tbl || !hud) { lfail(`setpoints ${w}px: table or frame missing`); c.remove(); continue; }
+        const hr = hud.getBoundingClientRect(), last = [...sr.querySelectorAll("tr:first-child th")].pop().getBoundingClientRect();
+        if (w >= 360 && last.right > hr.right + 1) lfail(`setpoints ${w}px: the last program column sticks out of the card (${Math.round(last.right)} > ${Math.round(hr.right)}), it cannot be reached`);
+        if (w >= 360 && tw && tw.scrollWidth > tw.clientWidth + 1) lfail(`setpoints ${w}px: the table needs horizontal scrolling (${tw.scrollWidth} > ${tw.clientWidth})`);
+        if (w < 360 && tw && tw.scrollWidth > tw.clientWidth + 1 && !tw.classList.contains("more")) lfail(`setpoints ${w}px: the table scrolls but gives no hint that there is more on the right`);
+        if (w < 360 && !tw && last.right > hr.right + 1) lfail(`setpoints ${w}px: the last column is cut off and the table cannot scroll`);
+        if (w <= 640) for (const b of sr.querySelectorAll("b.edit")) { const r = b.getBoundingClientRect(); if (r.width < 40 || r.height < 36) { lfail(`setpoints ${w}px: a value is too small to touch (${Math.round(r.width)}x${Math.round(r.height)})`); break; } }
+        if (!sr.querySelector("td").textContent.includes("Salon")) lfail(`setpoints ${w}px: the room name must stay in the text`);
+        c.remove(); }
+    }
+
     for (const e of window.__errors) lfail(`JavaScript error: ${e}`);
   } catch (e) { lfail(`the test crashed: ${e && e.stack || e}`); }
   finally { const out = document.createElement("pre"); out.id = "result"; out.textContent = JSON.stringify({ ok: problems.length === 0, failures: problems }); document.body.appendChild(out); }
