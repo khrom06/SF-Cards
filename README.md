@@ -1105,6 +1105,8 @@ cameras:
 
 On a phone the table switches to a compact layout (tap a value to edit it, no +/- buttons); if the programs still do not fit, the table scrolls sideways and the right edge fades to show there is more.
 
+<img src="assets/anim/setpoints-phone.gif" alt="Setpoints card on a phone: every program fits on screen, a tap on a value opens the editor, + raises it, Apply saves" width="260">
+
 With `times`, the hour each program starts can be changed right on the card:
 
 <img src="assets/anim/setpoints-times.gif" alt="Setpoints card: changing the hour the day and the night programs start" width="520">
