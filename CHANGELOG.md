@@ -2,6 +2,12 @@
 
 All notable changes to SF Cards. Versions follow [semantic versioning](https://semver.org/).
 
+## [1.32.2] - 2026-12-03
+**The camera card shows motion when a person is detected, not only when the generic motion sensor fires.**
+
+### Fixed
+- **Camera card: `motion` accepts a list of sensors.** Cameras with AI detection raise their person sensor without always raising the motion sensor (about half of the person detections of a day), so the card kept reading CALM while a person was in view. `motion: [binary_sensor.x_motion, binary_sensor.x_person]` shows MOTION as soon as one of them is on. A single sensor works as before.
+
 ## [1.32.1] - 2026-12-01
 **Two phone-and-tile fixes: a warning no longer hides behind a green tile, and the setpoints table fits a phone.**
 
