@@ -619,6 +619,14 @@ __SF.SF_HOOK.tr = (lang, key) => {
     if (__SF.sfSafeUrl("/api/camera_proxy/camera.x?token=1") !== "/api/camera_proxy/camera.x?token=1" || !__SF.sfSafeUrl("https://a.example/x.jpg")) fail("URL: a relative or https URL must be accepted");
     const cam = mount("sf-camera-card", { cameras: [{ entity: "camera.front" }] }, "en", { ...base, "camera.front": S("idle", { entity_picture: "javascript:alert(1)" }) }); await wait(60);
     if (/javascript:/.test(cam.shadowRoot.innerHTML)) fail("security: a javascript: entity_picture must never reach the DOM"); cam.remove();
+    { // camera `motion` may be one sensor or a list: any "on" shows MOTION (motion + person detection)
+      const cs = (m, st) => mount("sf-camera-card", { cameras: [{ entity: "camera.front", name: "F", motion: m }] }, "en", { ...base, "camera.front": S("idle"), "binary_sensor.m": S(st.m), "binary_sensor.p": S(st.p) });
+      const calm = (c) => /CALM/i.test(c.shadowRoot.innerHTML) && !/MOTION/.test(c.shadowRoot.innerHTML);
+      const c1 = cs("binary_sensor.m", { m: "off", p: "on" }); await wait(40); if (!calm(c1)) fail("camera: a single motion sensor off must read calm"); c1.remove();
+      const c2 = cs(["binary_sensor.m", "binary_sensor.p"], { m: "off", p: "on" }); await wait(40); if (calm(c2)) fail("camera: a list with one sensor on must read motion"); c2.remove();
+      const c3 = cs(["binary_sensor.m", "binary_sensor.p"], { m: "off", p: "off" }); await wait(40); if (!calm(c3)) fail("camera: a list with all sensors off must read calm"); c3.remove();
+      const c4 = cs(["binary_sensor.gone", 7, null], { m: "on", p: "on" }); await wait(40); if (!calm(c4)) fail("camera: unknown or invalid list items must be ignored, not crash"); c4.remove();
+    }
     // Text coming from an entity: never interpreted as HTML (unit, name, state).
     const evil = '<img src=x onerror="window.__xss=1">'; window.__xss = 0;
     const xs = { ...base, "sensor.rx": S(100, { unit_of_measurement: evil }), "sensor.tx": S(evil, { friendly_name: evil }) };

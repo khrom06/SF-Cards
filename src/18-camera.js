@@ -6,6 +6,7 @@
  * type: custom:sf-camera-card
  * refresh: 5
  * cameras: [{ entity, name, motion, persons, review }]
+ * motion: one binary_sensor, or a list of them (e.g. motion + person detection): any "on" shows MOTION
  */
 class SfCameraCard extends SfBase {
   defaults() { return { cameras: [], refresh: 5 }; }
@@ -55,7 +56,7 @@ class SfCameraCard extends SfBase {
     this._n = this._config.cameras.length;
     const cams = this._config.cameras.map((k) => {
       const s = this.st(k.entity);
-      const motion = k.motion && this.st(k.motion) && this.st(k.motion).state === "on";
+      const motion = (Array.isArray(k.motion) ? k.motion : [k.motion]).some((m) => typeof m === "string" && m && this.st(m) && this.st(m).state === "on");
       const pc = this.num(k.persons);
       const rv = k.review && this.ok(k.review) ? this.st(k.review).state : null;
       return `<div class="cam click" data-e="${this.esc(k.entity)}">
