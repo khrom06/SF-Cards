@@ -1093,9 +1093,17 @@ cameras:
   - { entity: camera.front, name: Front, motion: binary_sensor.front_motion, persons: sensor.front_person_count, review: sensor.front_review_status }
 ```
 
+`motion` takes one sensor, or a list: any of them being on shows **MOTION**. Cameras with AI detection often raise their *person* sensor without the generic motion one, so list both:
+
+```yaml
+  - { entity: camera.front, name: Front, motion: [binary_sensor.front_motion, binary_sensor.front_person] }
+```
+
 ### sf-setpoints-card
 
 <img src="assets/anim/setpoints.webp" alt="Target temperatures table card" width="520">
+
+On a phone the table switches to a compact layout (tap a value to edit it, no +/- buttons); if the programs still do not fit, the table scrolls sideways and the right edge fades to show there is more.
 
 With `times`, the hour each program starts can be changed right on the card:
 
