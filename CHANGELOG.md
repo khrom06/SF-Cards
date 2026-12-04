@@ -2,6 +2,12 @@
 
 All notable changes to SF Cards. Versions follow [semantic versioning](https://semver.org/).
 
+## [1.33.0] - 2026-12-04
+**A bulb cut at the wall switch can read "off" in the console card.**
+
+### Added
+- **Console card: `off_if_unavailable: true`** (on `toggle`, `christmas` and `dimmer`). An entity with no state (unavailable or unknown) reads "off" instead of dimmed "no data", for example a Zigbee bulb that is switched off at the wall. Also available in the visual editor, in 11 languages. Without the option nothing changes.
+
 ## [1.32.2] - 2026-12-03
 **The camera card shows motion when a person is detected, not only when the generic motion sensor fires.**
 
