@@ -13,7 +13,7 @@ function sfConsoleItem(it) {
     if (k === "toggle" || k === "christmas" || k === "dimmer") s.push(sfT("color"));
     const acts = (first) => [["", first], ["more-info", "Ouvrir la fiche de l'entité"], ["navigate", "Aller à une page du tableau"]];
     if (k === "toggle" || k === "christmas") s.push(sfS("tap_action", acts("Basculer (par défaut)")));
-    if (k === "toggle" || k === "christmas" || k === "dimmer") s.push(sfS("hold_action", acts("Aucune action")));
+    if (k === "toggle" || k === "christmas" || k === "dimmer") s.push(sfS("hold_action", acts("Aucune action")), sfB("off_if_unavailable"));
     if ((k === "toggle" || k === "christmas" || k === "dimmer") && (it.tap_action === "navigate" || it.hold_action === "navigate")) s.push(sfT("navigation_path"));
     if (k === "sensor" || k === "stepper") s.push(sfG(sfT("unit"), sfN("digits", 0, 4)));
     if (k === "vacuum") s.push(sfE("battery", "sensor"), sfO("shortcuts"));
