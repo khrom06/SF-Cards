@@ -627,6 +627,14 @@ __SF.SF_HOOK.tr = (lang, key) => {
       const c3 = cs(["binary_sensor.m", "binary_sensor.p"], { m: "off", p: "off" }); await wait(40); if (!calm(c3)) fail("camera: a list with all sensors off must read calm"); c3.remove();
       const c4 = cs(["binary_sensor.gone", 7, null], { m: "on", p: "on" }); await wait(40); if (!calm(c4)) fail("camera: unknown or invalid list items must be ignored, not crash"); c4.remove();
     }
+    { // console `off_if_unavailable`: an unavailable bulb reads "off" (not dimmed "no data"); without the option nothing changes
+      const ct = async (kind, opt) => { const e = mount("sf-console-card", { groups: [{ items: [{ kind, entity: "light.gone", label: "L", ...opt }] }] }, "en", { ...base, "light.gone": S("unavailable") }); await wait(30); const it = e.shadowRoot.querySelector(".it"); const r = { dead: it.classList.contains("dead"), on: it.classList.contains("on"), txt: it.textContent }; e.remove(); return r; };
+      for (const k of ["toggle", "dimmer"]) {
+        const d = await ct(k, {}); if (!d.dead || /off/i.test(d.txt)) fail("console " + k + ": an unavailable entity must stay dimmed without the option (got " + JSON.stringify(d) + ")");
+        const o = await ct(k, { off_if_unavailable: true }); if (o.dead || o.on || !/off/i.test(o.txt)) fail("console " + k + ": off_if_unavailable must read off, not dimmed (got " + JSON.stringify(o) + ")");
+        const t = await ct(k, { off_if_unavailable: "yes" }); if (!t.dead) fail("console " + k + ": off_if_unavailable accepts only true");
+      }
+    }
     // Text coming from an entity: never interpreted as HTML (unit, name, state).
     const evil = '<img src=x onerror="window.__xss=1">'; window.__xss = 0;
     const xs = { ...base, "sensor.rx": S(100, { unit_of_measurement: evil }), "sensor.tx": S(evil, { friendly_name: evil }) };

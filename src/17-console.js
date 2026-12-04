@@ -8,6 +8,7 @@
  *   - title: Lights
  *     items:
  *       - { kind: toggle, entity: light.x, label: "Living room", icon: mdi:lightbulb, hold_action: more-info }   # hold_action: more-info (entity's page) or navigate (+ navigation_path: /lovelace/0); tap_action: more-info | navigate; dimmer: hold_action only
+ *       #   off_if_unavailable: true   (toggle, christmas, dimmer) shows "off" instead of "no data" when the entity is unavailable, e.g. a bulb cut at the wall switch
  *       - { kind: christmas, entity: switch.tree, label: Lights }       # a toggle whose tile blinks like a string of fairy lights while it is on (visual only)
  *       - { kind: action, label: Dimmed, icon: mdi:..., service: scene.turn_on, data: {...}, confirm: "Sure?" }
  *       - { kind: cover, entity: cover.x, label: Volets }
@@ -50,7 +51,9 @@ class SfConsoleCard extends SfBase {
       .big { font-family:Orbitron,sans-serif; font-size:18px; color:var(--sf-strong); }`;
   }
   _item(x) {
-    const s = this.st(x.entity), dead = x.entity && !this.ok(x.entity);
+    const s = this.st(x.entity);
+    // off_if_unavailable (toggle / christmas / dimmer): an entity with no state counts as switched off (mains-cut Zigbee bulb) instead of showing dimmed "no data".
+    const dead = x.entity && !this.ok(x.entity) && !(x.off_if_unavailable === true && ["toggle", "christmas", "dimmer"].includes(x.kind));
     const ic = (n) => this.icon(x.icon || n, 20);
     switch (x.kind) {
       case "toggle": case "christmas": {

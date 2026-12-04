@@ -548,6 +548,8 @@ Press options, like Home Assistant's own tiles:
 - `tap_action: more-info` or `navigate` (on `toggle` and `christmas`): a normal tap opens the entity's page, or the dashboard page, instead of switching it.
 - `navigation_path` must start with a single `/` (same site only, no address, no `//`); anything else is ignored and the tile behaves as usual.
 
+- `off_if_unavailable: true` (on `toggle`, `christmas` and `dimmer`): an entity with no state (unavailable or unknown) reads "off" instead of dimmed "no data". For a Zigbee bulb that is cut at the wall switch.
+
 Without these options nothing changes.
 
 ```yaml
