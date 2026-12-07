@@ -14,7 +14,7 @@
  * check_entities: true    # look for entities that are unavailable / gone (one request per automation, every 15 min)
  */
 const SF_AU_MAX = 400;
-const sfGlob = (g) => (String(g).split("*").length > 5) ? /$^/ : new RegExp(`^${String(g).replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".")}$`, "i");
+const sfGlob = (g) => (String(g).split("*").length > 3) ? /$^/ : new RegExp(`^${String(g).replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".")}$`, "i");
 class SfAutomationsCard extends SfBase {
   defaults() { return { stale_days: 30, show_disabled: true, max_items: 8, check_entities: true }; }
   static getStubConfig() { return {}; }

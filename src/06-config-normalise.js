@@ -49,7 +49,7 @@ function sfRegex(src) {
   src = String(src);
   if (!(src in _sfRe)) {
     let re = null;
-    if (src.length <= 100 && (src.match(/\(/g) || []).length <= 8 && !/\)(?:[+*]|\{(?:\d{2,}|[3-9])|\{\d+,)/.test(src) && !/\((?:[^()\\]|\\.)*[+*](?:[^()\\]|\\.)*\)(?:[+*]|\{(?:\d{2,}|[3-9])|\{\d+,)/.test(src) && !/\([^()]*\|[^()]*\)(?:[+*]|\{(?:\d{2,}|[3-9])|\{\d+,)/.test(src)) { try { re = new RegExp(src); } catch (e) { re = null; } }
+    if (src.length <= 100 && (src.match(/\(/g) || []).length <= 8 && (src.replace(/\\./g, "x").replace(/\[(?:[^\]\\]|\\.)*\]/g, "c").match(/[*+]|\{\d+,\}/g) || []).length <= 3 && !/\)(?:[+*]|\{(?:\d{2,}|[3-9])|\{\d+,)/.test(src) && !/\((?:[^()\\]|\\.)*[+*](?:[^()\\]|\\.)*\)(?:[+*]|\{\d)/.test(src) && !/\([^()]*\|[^()]*\)(?:[+*]|\{(?:\d{2,}|[3-9])|\{\d+,)/.test(src)) { try { re = new RegExp(src); } catch (e) { re = null; } }
     if (!re) try { console.warn(`SF Cards: pattern ignored (too long, invalid or risky): ${src.slice(0, 60)}`); } catch (e) {}
     _sfRe[src] = re;
   }
