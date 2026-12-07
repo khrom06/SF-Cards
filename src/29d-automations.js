@@ -56,7 +56,7 @@ class SfAutomationsCard extends SfBase {
   _analyse() {
     const c = this._config, ids = this._list(), now = Date.now(), staleD = Number(c.stale_days) >= 0 ? Number(c.stale_days) : 30;
     const tr = (this._ldT.data && Array.isArray(this._ldT.data.value)) ? this._ldT.data.value : [], rel = (this._ldR.data && this._ldR.data.value) || {};
-    const byItem = {}; for (const x of tr) (byItem[x.item] = byItem[x.item] || []).push(x);
+    const byItem = Object.create(null); for (const x of tr) (byItem[x.item] = byItem[x.item] || []).push(x);
     const rows = [], count = { ok: 0, warn: 0, bad: 0, off: 0, run: 0 };
     for (const id of ids) {
       const s = this.st(id), a = (s && s.attributes) || {}, name = a.friendly_name || id;

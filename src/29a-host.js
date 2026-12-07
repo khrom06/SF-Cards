@@ -43,7 +43,7 @@ class SfHostCard extends SfBase {
   _kbps(id) {
     const n = this.num(id); if (n === null) return null;
     const u = this.unit(id).toLowerCase().replace(/\s/g, "");
-    const f = { "b/s": 1 / 1024, "kb/s": 1, "mb/s": 1024, "gb/s": 1048576, "kbit/s": 1 / 8, "mbit/s": 128, "gbit/s": 131072 }[u];
+    const f = Object.assign(Object.create(null), { "b/s": 1 / 1024, "kb/s": 1, "mb/s": 1024, "gb/s": 1048576, "kbit/s": 1 / 8, "mbit/s": 128, "gbit/s": 131072 })[u];
     return n * (f === undefined ? 1 : f);
   }
   _rate(k) { return k === null ? "—" : k >= 1024 ? `${this.nf(k / 1024, k >= 10240 ? 0 : 1)} MB/s` : `${this.nf(k, k >= 100 ? 0 : 1)} kB/s`; }

@@ -619,7 +619,7 @@ __SF.SF_HOOK.tr = (lang, key) => {
     // audit 2026-12-07: "/\\host" and "/<TAB>/host" are read by the browser as "//host" (external request)
     if (__SF.sfSafeUrl("/\\evil.example/a.png") || __SF.sfSafeUrl("/\t/evil.example/a.png") || __SF.sfSafeUrl("/\n/evil.example/a.png")) fail("URL: backslash/TAB/LF forms of // must be refused");
     // audit 2026-12-07: nested-group ReDoS and prototype-property names as patterns
-    for (const p of ["((a+))+$", "((a)*)*b"]) if (__SF.sfRegex(p)) fail("regex: nested quantified group must be refused: " + p);
+    for (const p of ["((a+))+$", "((a)*)*b", "(a+){30}b", "(a|a){30}b", "(?:a+){25}b"]) if (__SF.sfRegex(p)) fail("regex: nested quantified group must be refused: " + p);
     for (const p of ["constructor", "toString", "__proto__"]) { const r = __SF.sfRegex(p); if (!r || typeof r.test !== "function") fail("regex: prototype property name must be a plain pattern: " + p); }
     if (__SF.sfSafeUrl("/api/camera_proxy/camera.x?token=1") !== "/api/camera_proxy/camera.x?token=1" || !__SF.sfSafeUrl("https://a.example/x.jpg")) fail("URL: a relative or https URL must be accepted");
     const cam = mount("sf-camera-card", { cameras: [{ entity: "camera.front" }] }, "en", { ...base, "camera.front": S("idle", { entity_picture: "javascript:alert(1)" }) }); await wait(60);
