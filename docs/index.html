@@ -126,6 +126,12 @@ Object.assign(base,{
  "sensor.h_ram":U(67,"%"),"sensor.h_ram_gb":U(9.8,"GB"),"sensor.h_swap":U(9,"%"),"sensor.h_disk":U(21,"%"),"sensor.h_disk_free":U(417,"GB"),"sensor.h_rx":U(820,"kB/s"),"sensor.h_tx":U(95,"kB/s"),
  "sensor.h_wifi":U(-48,"dBm"),"sensor.h_ct":S(3),"sensor.h_load":S(1.2),"sensor.h_up":U(75.5,"h"),"sensor.h_pw":U(310,"W"),"sensor.h_en":U(12.4,"kWh"),
 });
+// robots (fictitious)
+Object.assign(base,{
+ "vacuum.living":S("cleaning",{friendly_name:"Living room vacuum",supported_features:4|8|16|32|512|8192,fan_speed:"Standard",fan_speed_list:["Quiet","Standard","Turbo"]}),"sensor.living_charge":U(64,"%"),
+ "vacuum.upstairs":S("docked",{friendly_name:"Upstairs vacuum",supported_features:4|8|16|32|512|8192,fan_speed:"Quiet",fan_speed_list:["Quiet","Turbo"],battery_level:100}),
+ "lawn_mower.garden":S("docked",{friendly_name:"Garden mower",supported_features:1|2|4}),"sensor.garden_charge":U(88,"%"),
+});
 // v1.20: room, media, weather + clock, agenda, energy report
 Object.assign(base,{
  "sensor.lr_t":S(20.4,{unit_of_measurement:"°C",device_class:"temperature"}),"sensor.lr_h":S(48,{unit_of_measurement:"%",device_class:"humidity"}),"sensor.lr_co2":S(610,{unit_of_measurement:"ppm",device_class:"carbon_dioxide"}),"sensor.lr_w":S(412,{unit_of_measurement:"W",device_class:"power"}),
@@ -193,6 +199,8 @@ Object.assign(FULL,{
  "sf-weather-card":{title:"Weather",weather:"weather.demo"},
  "sf-agenda-card":{title:"Agenda",timers:["timer.oven"],calendars:["calendar.family",{entity:"calendar.bins",name:"Bins",icon:"mdi:trash-can",color:"var(--sf-green)",pin:true}]},
  "sf-report-card":{grid:"sensor.rp_grid",solar:"sensor.rp_solar",cost:"sensor.rp_cost",devices:[{name:"Car",entity:"sensor.rp_car"},{name:"Heating",entity:"sensor.rp_heat"},{name:"Water heater",entity:"sensor.rp_tank"},{name:"Washing machine",entity:"sensor.rp_wash"}]},
+ "sf-robots-card":{title:"Robots",rain:"weather.demo",robots:[{entity:"vacuum.living",name:"Living room vacuum",battery:"sensor.living_charge"},{entity:"vacuum.upstairs"},{entity:"lawn_mower.garden",name:"Garden mower",battery:"sensor.garden_charge"}]},
+ "sf-robots-card@2":{title:"Robots (read-only)",read_only:true,robots:[{entity:"vacuum.living",name:"Living room vacuum",battery:"sensor.living_charge"},{entity:"lawn_mower.garden",name:"Garden mower"}]},
  "sf-cycles-card":{title:"Appliances",price:"sensor.kwh_price",appliances:[{name:"Washing machine",power:"sensor.washer",icon:"mdi:washing-machine"},{name:"Dishwasher",power:"sensor.dish",icon:"mdi:dishwasher"},{name:"Tumble dryer",power:"sensor.dryer",icon:"mdi:tumble-dryer"}]},
 });
 

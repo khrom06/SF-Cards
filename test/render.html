@@ -1985,6 +1985,115 @@ __SF.SF_HOOK.tr = (lang, key) => {
     else fail("toast: not shown for the popover check"); r11 && r11.el.remove();
     __SF.sfCallTimeout(10000, 3000);
   }
+  // 5z. sf-robots-card: plain words, per-domain buttons, two-tap mower start, rain lock, battery rule, ordering, read-only. No test calls a real service.
+  { const calls = [], mkr = (st) => ({ ...HASS(st, "en"), callService: (d, sv, data) => { calls.push([`${d}.${sv}`, data]); return Promise.resolve(); } });
+    const VAC = 4 | 8 | 16 | 32 | 512 | 8192, MOW = 1 | 2 | 4;
+    const box = (w) => { const b = document.createElement("div"); b.style.width = w + "px"; document.body.appendChild(b); return b; };
+    const card = async (cfg, st, w = 600) => { const b = box(w), el = document.createElement("sf-robots-card"); el.setConfig(cfg); b.appendChild(el); el.hass = mkr(st); await wait(80); el._box = b; return el; };
+    const done = (el) => el._box.remove();
+    const sr = (el) => el.shadowRoot, q = (el, sel) => [...sr(el).querySelectorAll(sel)], txt = (el) => (sr(el).querySelector(".hud") || sr(el)).textContent.replace(/\s+/g, " ");
+    const calling = (el) => q(el, "[data-call]").map((x) => x.dataset.call);
+    // 1. features per domain: a mower has no Stop / Locate / fan speed; a vacuum without features has no action at all
+    { const el = await card({ robots: ["lawn_mower.m1"] }, { "lawn_mower.m1": S("docked", { supported_features: MOW }) }, 400);
+      if (/Stop|Locate|Suction/.test(txt(el))) fail("robots: a mower must have no Stop, Locate or fan speed: " + txt(el)); if (!/Ready, at base/.test(txt(el))) fail("robots: docked mower should read 'Ready, at base': " + txt(el)); done(el); }
+    { const el = await card({ robots: ["vacuum.v1"] }, { "vacuum.v1": S("docked", { supported_features: 0 }) }, 400);
+      if (q(el, "button.rb:not([data-e])").length) fail("robots: a vacuum with no feature must have no action button"); done(el); }
+    // the bits are per domain: bit 1 is START_MOWING for a mower but TURN_ON for a vacuum (no start_mowing for a vacuum, no 'start' for a mower)
+    { const el = await card({ robots: ["vacuum.v1", "lawn_mower.m1"] }, { "vacuum.v1": S("docked", { supported_features: 1 }), "lawn_mower.m1": S("docked", { supported_features: 1 }) }, 400);
+      const c = calling(el); if (!c.includes("vacuum.turn_on") || !c.includes("lawn_mower.start_mowing") || c.some((x) => /^vacuum\.(start|pause|stop)$/.test(x))) fail("robots: per-domain bits expected vacuum.turn_on + lawn_mower.start_mowing, got " + c); done(el); }
+    // 2. mower start: 1 tap = 0 call, 2nd tap within 4 s = 1 call, 2nd tap after 4 s = 0 call; pause / dock = 1 tap, 1 call
+    { const mst = { "lawn_mower.m1": S("docked", { friendly_name: "Garden mower", supported_features: MOW }) };
+      const el = await card({ robots: ["lawn_mower.m1"] }, mst, 400); calls.length = 0;
+      const st = () => sr(el).querySelector('[data-call="lawn_mower.start_mowing"]');
+      if (!st() || !st().dataset.confirm || !/Garden mower/.test(st().dataset.confirm)) fail("robots: start_mowing must carry a confirmation naming the mower");
+      if (sr(el).querySelector("[data-hold], [data-hold-nav]")) fail("robots: no long press on a mower");
+      st().click(); if (calls.length) fail("robots: ONE tap on start_mowing called a service"); if (!st().classList.contains("armed")) fail("robots: first tap should arm the button");
+      st().click(); await wait(30); if (calls.filter((c) => c[0] === "lawn_mower.start_mowing").length !== 1) fail("robots: 2 taps within 4 s must call start_mowing exactly once, got " + calls.length);
+      if (calls[0] && calls[0][1].entity_id !== "lawn_mower.m1") fail("robots: start_mowing sent to the wrong entity");
+      done(el);
+      const e2 = await card({ robots: ["lawn_mower.m1"] }, mst, 400); calls.length = 0; const s2 = () => sr(e2).querySelector('[data-call="lawn_mower.start_mowing"]');
+      s2().click(); await wait(4300); s2().click(); if (calls.length) fail("robots: a 2nd tap after 4 s must only re-arm, not call"); done(e2);
+      const e3 = await card({ robots: ["lawn_mower.m1"] }, { "lawn_mower.m1": S("mowing", { supported_features: MOW }) }, 400); calls.length = 0;
+      const p = sr(e3).querySelector('[data-call="lawn_mower.pause"]'), d = sr(e3).querySelector('[data-call="lawn_mower.dock"]');
+      if (!p || !d || p.dataset.confirm || d.dataset.confirm) fail("robots: pause and return must exist without confirmation"); else { p.click(); d.click(); if (calls.length !== 2) fail("robots: pause / dock must be one tap each, got " + calls.length); }
+      if (sr(e3).querySelector('[data-call="lawn_mower.start_mowing"]')) fail("robots: no start while mowing"); done(e3); }
+    // 3. never an active Start in error / unavailable / unknown (disabled, not hidden)
+    for (const state of ["error", "unavailable", "unknown"]) for (const dom of ["vacuum", "lawn_mower"]) {
+      const f = dom === "vacuum" ? VAC : MOW, el = await card({ robots: [`${dom}.r1`] }, { [`${dom}.r1`]: S(state, { supported_features: f }) }, 400);
+      if (calling(el).some((x) => /start|turn_on/.test(x))) fail(`robots: ${dom} in ${state} has an active Start`);
+      if (!q(el, "button[disabled][aria-disabled=true]").some((b) => /Start/.test(b.textContent))) fail(`robots: ${dom} in ${state}: a disabled Start should be drawn (not hidden)`);
+      if (/unavailable|unknown|\bdocked\b|\bidle\b|cleaning|mowing|returning/.test(txt(el).replace(/Mowing|Cleaning/g, ""))) fail(`robots: raw state word shown for ${state}: ` + txt(el)); done(el); }
+    // 4. battery: configured sensor, else attribute, else "—" (never a choice between two sensors)
+    { const stt = { "vacuum.r1": S("docked", { supported_features: VAC }), "sensor.r1_bat_robot": U(61, "%"), "sensor.r1_bat_base": U(97, "%") };
+      let el = await card({ robots: ["vacuum.r1"] }, stt, 400); if (/61|97/.test(txt(el)) || !/—/.test(txt(el))) fail("robots: two battery sensors and no config must read '—': " + txt(el)); done(el);
+      el = await card({ robots: [{ entity: "vacuum.r1", battery: "sensor.r1_bat_robot" }] }, stt, 400); if (!/61 %/.test(txt(el)) || /97/.test(txt(el))) fail("robots: configured battery sensor expected (61 %): " + txt(el)); done(el);
+      el = await card({ robots: ["vacuum.r1"] }, { ...stt, "vacuum.r1": S("docked", { supported_features: VAC, battery_level: 73 }) }, 400); if (!/73 %/.test(txt(el))) fail("robots: battery_level attribute expected: " + txt(el)); done(el); }
+    // 5. rain: start disabled (mower only), no call; mowing in rain: banner + Return first; no weather: confirmation stays
+    { const base2 = { "lawn_mower.m1": S("docked", { supported_features: MOW }), "vacuum.v1": S("docked", { supported_features: VAC }) };
+      for (const wx of ["rainy", "pouring", "lightning-rainy", "snowy-rainy", "hail"]) {
+        const el = await card({ rain: "weather.w", robots: ["lawn_mower.m1", "vacuum.v1"] }, { ...base2, "weather.w": S(wx) }, 400); calls.length = 0;
+        const b = q(el, "button.rb").find((x) => /Rain: mowing blocked/.test(x.textContent));
+        if (!b || !b.disabled || b.dataset.call) fail(`robots: mower start must be disabled with the rain label (${wx})`); else { b.click(); b.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); }
+        if (sr(el).querySelector('[data-call="lawn_mower.start_mowing"]')) fail("robots: no start_mowing button in the rain");
+        if (!sr(el).querySelector('[data-call="vacuum.start"]')) fail("robots: the vacuum is not concerned by the rain"); if (calls.length) fail("robots: rain: a service was called"); done(el); }
+      let el = await card({ rain: "binary_sensor.rain", robots: ["lawn_mower.m1"] }, { ...base2, "binary_sensor.rain": S("on") }, 400); if (!/Rain: mowing blocked/.test(txt(el))) fail("robots: binary_sensor rain on should block"); done(el);
+      el = await card({ rain: "binary_sensor.rain", robots: ["lawn_mower.m1"] }, { ...base2, "binary_sensor.rain": S("off") }, 400); if (!sr(el).querySelector('[data-call="lawn_mower.start_mowing"]')) fail("robots: dry weather must allow the (confirmed) start"); done(el);
+      el = await card({ rain: "weather.w", robots: ["lawn_mower.m1"] }, { "lawn_mower.m1": S("mowing", { supported_features: MOW }), "weather.w": S("rainy") }, 400);
+      if (!/It's raining/.test(txt(el))) fail("robots: mowing in the rain should show 'It's raining'"); const prim = sr(el).querySelector(".rb.pri"); if (!prim || prim.dataset.call !== "lawn_mower.dock") fail("robots: Return to base must be the main button when it rains while mowing"); done(el);
+      for (const unavailable of ["unavailable", "unknown"]) { el = await card({ rain: "weather.w", robots: ["lawn_mower.m1"] }, { ...base2, "weather.w": S(unavailable) }, 400);
+        const sm = sr(el).querySelector('[data-call="lawn_mower.start_mowing"]'); if (!/Weather unavailable/.test(txt(el)) || !sm || !sm.dataset.confirm || sm.disabled) fail("robots: unavailable weather -> 'Weather unavailable', confirmation kept, no blind block"); done(el); } }
+    // 6. ordering: 6 robots, the error last in the config, comes first, at 360 / 480 / 1024 px, nothing cut off
+    for (const w of [360, 480, 1024]) {
+      const ids = ["vacuum.a", "vacuum.b", "vacuum.c", "vacuum.d", "vacuum.e", "vacuum.f"], stt = {}; ids.forEach((id, i) => { stt[id] = S(i === 5 ? "error" : i === 1 ? "cleaning" : "docked", { friendly_name: "Robot " + i, supported_features: VAC }); });
+      const el = await card({ robots: ids }, stt, w); await wait(80);
+      const chips = q(el, ".chip"), first = chips[0];
+      if (w >= 320 && chips.length !== 6) fail(`robots: ${w}px: 6 chips expected, got ${chips.length}`);
+      else if (!first || !/Robot 5/.test(first.textContent) || !/Stuck: needs help/.test(first.getAttribute("aria-label"))) fail(`robots: ${w}px: the robot in error must come first with its state in the aria-label: ` + (first && first.getAttribute("aria-label")));
+      const lab = first && first.getAttribute("aria-label"); if (lab && !/battery/.test(lab)) fail("robots: chip aria-label must include the battery: " + lab);
+      if (chips.some((c) => c.getAttribute("aria-pressed") === null)) fail("robots: every chip needs aria-pressed");
+      const hud = sr(el).querySelector(".hud"); if (hud.scrollWidth > hud.clientWidth + 1) fail(`robots: ${w}px: horizontal overflow of the card (${hud.scrollWidth} > ${hud.clientWidth})`);
+      const sel = q(el, ".chip")[0]; sel.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); sel.click(); await wait(40);   // keyboard on a real <button> is the browser's own click
+      done(el); }
+    { const ids = ["vacuum.a", "vacuum.b", "vacuum.c"], stt = {}; ids.forEach((id, i) => { stt[id] = S(i === 2 ? "error" : "docked", { friendly_name: "Robot " + i, supported_features: VAC }); });
+      const el = await card({ robots: ids }, stt, 300); if (q(el, ".chip").length || q(el, ".rb-row").length !== 3) fail("robots: under 320 px the robots must be listed, one line each"); if (!/Robot 2/.test(q(el, ".rb-row")[0].textContent)) fail("robots: list: the error first"); done(el);
+      const e2 = await card({ robots: ids.slice(0, 2) }, stt, 600); if (q(e2, ".chip").length) fail("robots: under 3 robots the card is a list"); done(e2);
+      const e3 = await card({ robots: [ids[0]] }, stt, 600); if (q(e3, ".chip").length || !sr(e3).querySelector(".acts")) fail("robots: a single robot: no chip strip, actions visible"); done(e3); }
+    // separator Indoor | Garden only with both kinds; selection default = error > active > first, never persisted
+    { const stt = { "vacuum.a": S("docked", { supported_features: VAC }), "vacuum.b": S("docked", { supported_features: VAC }), "lawn_mower.m": S("docked", { supported_features: MOW }) };
+      let el = await card({ robots: ["vacuum.a", "vacuum.b", "lawn_mower.m"] }, stt, 600); if (!/Indoor/.test(txt(el)) || !/Garden/.test(txt(el))) fail("robots: Indoor | Garden separator expected with both kinds"); done(el);
+      el = await card({ robots: ["vacuum.a", "vacuum.b"] }, stt, 600); if (/Indoor|Garden/.test(txt(el))) fail("robots: no separator with one kind"); done(el);
+      const before = Object.keys(localStorage).length; el = await card({ robots: ["vacuum.a", "vacuum.b", "lawn_mower.m"] }, stt, 600); q(el, ".chip")[1].click(); await wait(40);
+      if (Object.keys(localStorage).length !== before || Object.keys(sessionStorage).length) fail("robots: the selection must not be stored"); done(el); }
+    // "Sending…" at once; no response after a few seconds when the state does not change
+    { const el = await card({ robots: [{ entity: "vacuum.v1" }] }, { "vacuum.v1": S("cleaning", { supported_features: VAC }) }, 600); calls.length = 0;
+      sr(el).querySelector('[data-call="vacuum.pause"]').click(); await wait(30);
+      if (!/Sending…/.test(txt(el))) fail("robots: 'Sending…' expected right after the tap: " + txt(el)); if (calls.length !== 1) fail("robots: pause should call once");
+      await wait(8400); if (!/no response/.test(document.getElementById("sf-toast") ? document.getElementById("sf-toast").shadowRoot.textContent : "")) fail("robots: a message 'no response' expected when the state does not change");
+      const t = document.getElementById("sf-toast"); if (t) t.remove(); done(el); }
+    // fan speed: raw hostile values escaped
+    { const el = await card({ robots: ["vacuum.v1"] }, { "vacuum.v1": S("docked", { friendly_name: "<img src=x onerror=window.__pwn3=1>", supported_features: VAC, fan_speed: "<b>X</b>", fan_speed_list: ["<img src=x onerror=window.__pwn3=1>", "Turbo"] }) }, 600);
+      sr(el).querySelectorAll("details").forEach((d) => { d.open = true; }); if (sr(el).querySelector("img, b") || window.__pwn3) fail("robots: hostile name / fan speed must be escaped");
+      const fb = sr(el).querySelector('[data-call="vacuum.set_fan_speed"]'); if (!fb || JSON.parse(fb.dataset.d).fan_speed !== "<img src=x onerror=window.__pwn3=1>") fail("robots: fan speed value should be sent raw (escaped only in the attribute)"); done(el); }
+    // hostile property names and missing entities: no exception
+    { const el = await card({ robots: [{ entity: "vacuum.constructor", name: "__proto__" }, "lawn_mower.__proto__", "constructor.x", "vacuum.gone"] }, { "vacuum.constructor": S("cleaning", { friendly_name: "constructor", supported_features: VAC }) }, 600);
+      if (!/Not responding/.test(txt(el)) && !/Cleaning/.test(txt(el))) fail("robots: odd names must still render: " + txt(el)); done(el); }
+    // READ-ONLY: every control disabled, a badge, no service from a tap, a key or a confirmation
+    { const stt = { "vacuum.v1": S("docked", { supported_features: VAC, fan_speed: "Quiet", fan_speed_list: ["Quiet", "Turbo"] }), "lawn_mower.m1": S("docked", { supported_features: MOW }), "vacuum.v2": S("cleaning", { supported_features: VAC }), "lawn_mower.m2": S("mowing", { supported_features: MOW }) };
+      for (const [cfg, w] of [[{ read_only: true, robots: ["vacuum.v1", "lawn_mower.m1"] }, 600], [{ read_only: true, robots: ["vacuum.v2", "lawn_mower.m2", "vacuum.v1", "lawn_mower.m1"] }, 600], [{ read_only: true, robots: ["vacuum.v2", "lawn_mower.m2", "vacuum.v1"] }, 300]]) {
+        const el = await card(cfg, stt, w); calls.length = 0;
+        if (!/Read-only/.test(txt(el))) fail("robots: read-only badge expected");
+        if (sr(el).querySelector("[data-call], [data-confirm]")) fail("robots: read-only: a control still carries a service call");
+        for (const b of q(el, "[data-tg]")) b.click(); await wait(40);
+        sr(el).querySelectorAll("details").forEach((d) => { d.open = true; });
+        for (const b of q(el, "button.rb:not([data-e]), .seg button, .tg")) { b.click(); b.click(); b.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); b.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true })); }
+        for (const c of q(el, ".chip")) { c.click(); await wait(20); for (const b of q(el, "button.rb, .seg button")) { b.click(); b.click(); } }
+        if (calls.length) fail("robots: read-only made " + calls.length + " service call(s): " + JSON.stringify(calls.map((c) => c[0])));
+        el._onCall({ dataset: { call: "lawn_mower.start_mowing", d: '{"entity_id":"lawn_mower.m1"}', confirm: "x" }, classList: { contains: () => true, add() {}, remove() {} } }); if (calls.length) fail("robots: read-only: _onCall reached a service");
+        if (!q(el, "button.rb:not([data-e]), .seg button").every((b) => b.disabled)) fail("robots: read-only: every control must be disabled: " + q(el, "button.rb:not([data-e]), .seg button").filter((b) => !b.disabled).map((b) => b.outerHTML.slice(0, 120)).join(" | ")); done(el); } }
+    // lifecycle: no timer or message left after the card is removed
+    { const el = await card({ robots: ["vacuum.v1"] }, { "vacuum.v1": S("returning", { supported_features: VAC }) }, 600); sr(el).querySelector('[data-call="vacuum.pause"]').click(); done(el); await wait(8400);
+      if (document.getElementById("sf-toast")) fail("robots: a message appeared for a removed card"); }
+  }
   // 6. Traductions manquantes.
   for (const m of window.__missing) fail(`translation problem: ${m}`);
   for (const e of window.__errors) fail(`JavaScript error: ${e}`);
