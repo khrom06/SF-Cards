@@ -29,6 +29,9 @@ const SF_ED_CSS = `
   button:hover { border-color:var(--primary-color); }
   button.del.armed { background:var(--error-color); color:#fff; border-color:var(--error-color); }
   button.add { width:100%; padding:8px; border-style:dashed; color:var(--primary-color); }
+  button.add.prim { margin:0 0 8px; padding:12px; border-style:solid; background:var(--primary-color); color:var(--text-primary-color, #fff); font-weight:600; }
+  .pick { margin:0 0 8px; padding:8px 10px; border:1px solid var(--divider-color); border-radius:10px; }
+  .pick .pk { display:block; padding:4px 0; }
 `;
 
 // Loads HA's form components (loaded on demand by the frontend).

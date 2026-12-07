@@ -77,7 +77,10 @@ const demoHistory = (m) => Object.fromEntries((m.entity_ids || m.statistic_ids |
   const v = id === "sensor.solar" ? 2200 * bell(t) * (0.65 + 0.2 * Math.sin(i * 0.9)) : (id === "sensor.out" ? 9 : 21) + 2 * Math.sin(i / 120 * 12.5 + k * 1.3) + Math.sin(i * 1.7) * 0.25;
   return { s: String(v.toFixed(2)), lu: t / 1000 }; })]));
 const demoLogbook = () => { const n = Date.now(); return [["binary_sensor.door", "on", 8], ["binary_sensor.door", "off", 7], ["alarm_control_panel.home", "armed_away", 45], ["alarm_control_panel.home", "disarmed", 400]].map(([e, s, m]) => ({ entity_id: e, state: s, when: (n - m * 60000) / 1000 })); };
-const HASS = (states, language) => ({ states: withIds(states), locale: { language }, language, callService: () => Promise.resolve(), callWS: async (m) => m.type === "logbook/get_events" ? demoLogbook() : demoHistory(m) });
+const HASS = (states, language) => ({ states: withIds(states), locale: { language }, language, callService: (d, sv, data) => { const id = (data || {}).entity_id;   // the demo answers: a robot changes state, so no "no response" message appears
+    if ((d === "vacuum" || d === "lawn_mower") && base[id]) { const to = { start: "cleaning", turn_on: "cleaning", start_mowing: "mowing", pause: "paused", return_to_base: "returning", dock: "returning", stop: "docked" }[sv];
+      if (to) base[id] = S(to, base[id].attributes); else if (sv === "set_fan_speed") base[id] = S(base[id].state, { ...base[id].attributes, fan_speed: data.fan_speed }); }
+    return Promise.resolve(); }, callWS: async (m) => m.type === "logbook/get_events" ? demoLogbook() : demoHistory(m) });
 
 // One full configuration per card (the identifiers above are fictitious).
 const FULL = {
