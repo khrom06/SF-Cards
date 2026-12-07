@@ -9,7 +9,7 @@ function sfCleanCss(o) {
     const r = Object.create(null);
     for (const [k, v] of Object.entries(o)) {
       if (k === "__proto__") continue;
-      if ((k === "color" || k === "accent") && typeof v !== "object") { if (SF_COLOR_OK.test(String(v).trim())) r[k] = String(v).trim(); continue; }
+      if (k === "color" || k === "accent") { if ((typeof v === "string" || typeof v === "number") && SF_COLOR_OK.test(String(v).trim())) r[k] = String(v).trim(); continue; }
       if (k === "span") { const n = Math.floor(Number(v)); if (n >= 1 && n <= 4) r[k] = n; continue; }
       r[k] = sfCleanCss(v);
     }
@@ -43,13 +43,13 @@ function sfSvgVars(root) {
   });
 }
 function sfHash() { const h = location.hash.slice(1); try { return decodeURIComponent(h); } catch (e) { return h; } }
-const _sfRe = {};
+const _sfRe = Object.create(null);
 function sfRegex(src) {
   if (!src) return null;
   src = String(src);
   if (!(src in _sfRe)) {
     let re = null;
-    if (src.length <= 100 && !/\((?:[^()\\]|\\.)*[+*](?:[^()\\]|\\.)*\)(?:[+*]|\{\d+,)/.test(src) && !/\([^()]*\|[^()]*\)(?:[+*]|\{\d+,)/.test(src)) { try { re = new RegExp(src); } catch (e) { re = null; } }
+    if (src.length <= 100 && (src.match(/\(/g) || []).length <= 3 && !/\)(?:[+*]|\{\d+,)/.test(src) && !/\((?:[^()\\]|\\.)*[+*](?:[^()\\]|\\.)*\)(?:[+*]|\{\d+,)/.test(src) && !/\([^()]*\|[^()]*\)(?:[+*]|\{\d+,)/.test(src)) { try { re = new RegExp(src); } catch (e) { re = null; } }
     if (!re) try { console.warn(`SF Cards: pattern ignored (too long, invalid or risky): ${src.slice(0, 60)}`); } catch (e) {}
     _sfRe[src] = re;
   }
@@ -57,5 +57,6 @@ function sfRegex(src) {
 }
 function sfSafeUrl(u) {
   const x = String(u || "").trim();
+  if (/[\\\u0000-\u001f]/.test(x)) return "";   // backslash, TAB, CR, LF: the browser reads "/\host" or "/<TAB>/host" as "//host" (external request)
   return /^(\/(?!\/)|https?:\/\/|data:image\/(png|jpe?g|gif|webp);base64,)/i.test(x) ? x : "";
 }

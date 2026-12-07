@@ -108,7 +108,7 @@ class SfUpkeepCard extends SfBase {
       else if (rate !== null) r.rate = this.t("upkeep.stable");
       if (n <= at) r.days = 0;
       r.warnLvl = r.level <= crit ? 2 : r.level <= warn ? 1 : 0;
-    } else if (n !== null && SF_UK_UNITS[unit] !== undefined) {
+    } else if (n !== null && Object.prototype.hasOwnProperty.call(SF_UK_UNITS, unit)) {
       const f = SF_UK_UNITS[unit], hLeft = n * f, life = Number(it.life) > 0 ? Number(it.life) * f : Math.max(hLeft, ...hist.map((p) => p[1] * f));
       r.kind = "time"; r.level = life > 0 ? Math.max(0, Math.min(100, (hLeft / life) * 100)) : null; r.value = hLeft >= 48 ? `${this.nf(hLeft / 24, 0)} ${this.t("upkeep.d")}` : `${this.nf(hLeft, 0)} h`;
       const at = (Number(it.replace_at) || 0) * f, rate = sfUpkeepRate(hist.map(([t, v]) => [t, v * f]), Math.max(1, life * 0.05));

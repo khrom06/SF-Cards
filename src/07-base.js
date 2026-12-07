@@ -213,9 +213,9 @@ class SfBase extends HTMLElement {
     return String(v ?? "").replace(/[&<>"']/g, (ch) =>
       ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
   }
-  st(id) { return id && this._hass && this._hass.states ? this._hass.states[id] : undefined; }
+  st(id) { return id && this._hass && this._hass.states && Object.prototype.hasOwnProperty.call(this._hass.states, id) ? this._hass.states[id] : undefined; }
   ok(id) { const s = this.st(id); return !!s && !["unknown", "unavailable"].includes(s.state); }
-  num(id) { if (!this.ok(id)) return null; const n = parseFloat(this.st(id).state); return isNaN(n) ? null : n; }
+  num(id) { if (!this.ok(id)) return null; const n = parseFloat(this.st(id).state); return Number.isFinite(n) ? n : null; }
   // The state as a person reads it: our own words when we have them (map: state -> text id), then Home Assistant's translation of the
   // state (it knows every integration's own states: "sweeping", "charging_completed"…), and the raw state only as a last resort.
   stateText(id, map) {
