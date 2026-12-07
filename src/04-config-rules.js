@@ -39,6 +39,7 @@ const SF_REQ = {
   "sf-media-card": (c) => (c.entity || sfHas(c.entities)) ? [] : ["media.need"],
   "sf-weather-card": (c) => c.weather ? [] : ["weather.need"],
   "sf-agenda-card": (c) => (sfHas(c.calendars) || sfHas(c.timers)) ? [] : ["agenda.need"],
+  "sf-robots-card": (c) => sfRbList(c).length ? [] : ["robots.need"],
   "sf-report-card": (c) => (c.grid || c.solar) ? [] : ["report.need"],
   "sf-host-card": (c) => ["cpu", "gpu", "ram", "disk", "gpu_vram"].some((k) => c[k]) ? [] : ["host.need"],
   "sf-assistant-card": (c) => ["state", "request", "action", "result", "reply"].some((k) => c[k]) ? [] : ["Au moins une entité : état, demande, action, résultat ou réponse"],

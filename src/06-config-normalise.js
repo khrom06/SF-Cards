@@ -1,5 +1,5 @@
 const SF_LIST_KEYS = ["leaks", "doors", "people", "rooms", "cars", "chargers", "devices", "tiles", "rows", "groups", "cameras", "extras", "batteries", "radiators",
-  "exclude", "connected_states", "charging_states", "hc_windows", "home_states", "fridge", "shortcuts", "lights_off", "series", "checks"];
+  "exclude", "connected_states", "charging_states", "hc_windows", "home_states", "fridge", "shortcuts", "lights_off", "series", "checks", "robots"];
 // CSS values coming from the configuration (`color`, `accent`, `span`): only safe forms pass (hex, colour name, rgb()/hsl(), var(--x),
 // number of columns); otherwise the key is removed and the card falls back to its default (no style, tag or URL injection).
 const SF_COLOR_OK = /^(#[0-9a-f]{3,8}|[a-z]{3,20}|(?:rgb|hsl)a?\([\d\s.,%\/-]{3,40}\)|var\(--[\w-]{1,40}\))$/i;

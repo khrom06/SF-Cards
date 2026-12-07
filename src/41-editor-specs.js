@@ -345,6 +345,14 @@ const SF_SPECS = {
     lists: [{ key: "calendars", title: "Calendriers", add: "Ajouter un calendrier", item: "Calendrier", itemTitle: (x) => x.name || x.entity, new: () => ({}),
       schema: () => [sfE("entity", "calendar"), sfG(sfT("name"), sfI("icon")), sfT("color"), sfB("pin")] }],
   },
+  "sf-robots-card": {
+    title: "robots.title",
+    stub: { robots: [] },
+    labels: { rain: "robots.ed_rain", returning_alert: "robots.ed_return_min", low_battery: "robots.ed_low", read_only: "robots.ed_readonly", battery: "robots.ed_battery" },
+    fields: () => [sfT("title"), sfE("rain", ["weather", "binary_sensor"]), sfG(sfN("returning_alert", 0, 240), sfN("low_battery", 0, 100)), sfB("read_only")],
+    lists: [{ key: "robots", title: "robots.title", add: "robots.ed_add", item: "robots.ed_item", itemTitle: (x) => x.name || x.entity, max: 12, detect: sfRbDetect, new: () => ({}),
+      schema: () => [sfE("entity", ["vacuum", "lawn_mower"]), sfG(sfT("name"), sfI("icon")), sfE("battery", "sensor")] }],
+  },
   "sf-report-card": {
     title: "Bilan énergie",
     stub: {},

@@ -195,6 +195,15 @@ class SfEditorBase extends HTMLElement {
       add.addEventListener("click", () => { arr.push(ls.new ? ls.new() : {}); this._open.add(`${path}.${arr.length - 1}`); changed(); rebuild(); });
       box.appendChild(add);
     }
+    if (ls.detect) {   // "Detect": proposes what Home Assistant knows (never added silently: the user reviews the list)
+      const det = document.createElement("button"); det.className = "add"; det.textContent = this._t("robots.ed_detect");
+      det.addEventListener("click", () => {
+        const found = ls.max ? ls.detect(this._hass, arr).slice(0, Math.max(0, ls.max - arr.length)) : ls.detect(this._hass, arr);
+        if (found.length) { arr.push(...found); changed(); rebuild(); }
+        this.dispatchEvent(new CustomEvent("hass-notification", { detail: { message: found.length ? this._t("robots.ed_found").replace("{n}", found.length) : this._t("robots.ed_none") }, bubbles: true, composed: true }));
+      });
+      box.appendChild(det);
+    }
     return box;
   }
 }

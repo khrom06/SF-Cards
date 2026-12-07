@@ -25,7 +25,7 @@ function sfRedReq(form) {
 // Key fields of the list items marked `required` (ha-form's native asterisk).
 const SF_REQ_FIELDS = { "sf-climate-card": { rooms: ["climate"] }, "sf-radiators-card": { radiators: ["climate"] }, "sf-camera-card": { cameras: ["entity"] }, "sf-hangar-card": { cars: ["soc"] },
   "sf-launcher-card": { tiles: ["name"] }, "sf-machines-card": { tiles: ["entity"] }, "sf-ledger-card": { devices: ["total"] }, "sf-reactor-card": { devices: ["entity"] }, "sf-setpoints-card": { rows: ["name"] },
-  "sf-trend-card": { series: ["entity"] }, "sf-timeline-card": { entities: ["entity"] }, "sf-health-card": { checks: ["entity"] }, "sf-bridge-card": { checks: ["entity"] }, "sf-assistant-card": { actions: ["service"] }, "sf-ns-card": { rooms: ["entity"], fridge: ["entity"], cars: ["soc"], leaks: ["entity"], tiles: ["entity"], shortcuts: ["entity"] } };
+  "sf-trend-card": { series: ["entity"] }, "sf-robots-card": { robots: ["entity"] }, "sf-timeline-card": { entities: ["entity"] }, "sf-health-card": { checks: ["entity"] }, "sf-bridge-card": { checks: ["entity"] }, "sf-assistant-card": { actions: ["service"] }, "sf-ns-card": { rooms: ["entity"], fridge: ["entity"], cars: ["soc"], leaks: ["entity"], tiles: ["entity"], shortcuts: ["entity"] } };
 const sfMarkReq = (fields, names) => (fields || []).map((f) => f.schema ? { ...f, schema: sfMarkReq(f.schema, names) } : names.includes(f.name) ? { ...f, required: true } : f);
 for (const [tag, lists] of Object.entries(SF_REQ_FIELDS)) for (const [key, names] of Object.entries(lists)) {
   const l = (SF_SPECS[tag].lists || []).find((x) => x.key === key);

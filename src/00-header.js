@@ -25,6 +25,7 @@
  *   custom:sf-weather-card   — clock, current weather, next hours and days
  *   custom:sf-agenda-card    — timers, pinned reminders and calendar events
  *   custom:sf-report-card    — energy report of the week / month / year, exportable as an image
+ *   custom:sf-robots-card    — robot vacuums and lawn mowers: plain-words state, battery, supported buttons, mower confirmation and rain lock
  *
  * Automatic dashboard (no card to place): a dashboard whose YAML is only `strategy: { type: custom:sf-home }` builds itself from your areas.
  * Every card also accepts `look: calm` (no glow) and `accent: amber | green | pink | red | #rrggbb`.

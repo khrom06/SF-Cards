@@ -27,6 +27,7 @@ const SF_DEFS = [
   ["sf-weather-card", SfWeatherCard, "SF · Weather and clock", "Large clock and date, current conditions, the next hours and the next days."],
   ["sf-agenda-card", SfAgendaCard, "SF · Agenda", "Running timers, pinned reminders (waste collection…) and the next calendar events, grouped by day."],
   ["sf-report-card", SfReportCard, "SF · Energy report", "The week, month or year in review: consumption, solar, cost, who consumes, and an image to share."],
+  ["sf-robots-card", SfRobotsCard, "SF · Robots", "Robot vacuums and lawn mowers: what each is doing in plain words, its battery and the buttons it supports. A mower always asks twice before it starts."],
   ["sf-timeline-card", SfTimelineCard, "SF · Timeline", "Latest state changes of the chosen entities, grouped by day, in plain words (read-only)."],
 ];
 // Cards cheap enough to draw a live preview in the card picker: they read hass.states only (no history, logbook or statistics request;
