@@ -80,6 +80,7 @@ const deepS = (o, f) => Array.isArray(o) ? o.map((x) => deepS(x, f)) : o && type
     for (const [rain, ro, ids, w] of [["weather.r", false, names, 600], ["weather.d", false, names, 600], ["binary_sensor.rb", false, names, 300], ["weather.none", false, names, 600], ["weather.r", true, names.slice(0, 2), 600], ["weather.r", false, ["vacuum.b", "lawn_mower.a"], 600], ["weather.r", false, ["vacuum.a"], 600], [undefined, false, ["vacuum.c", "lawn_mower.b"], 600], [undefined, false, [], 600], ["sensor.bad", false, ["vacuum.a", "lawn_mower.b"], 600]]) {
       const box = document.createElement("div"); box.style.width = w + "px"; document.body.appendChild(box);
       const el = document.createElement("sf-robots-card"); el.setConfig({ rain, read_only: ro, robots: ids.map((entity) => ({ entity, name: PAY, battery: "sensor.zz" })) }); box.appendChild(el); el.hass = HASS(stt, "en"); await wait(80);
+      { const pb = el.shadowRoot.querySelector("button.pri[data-call]"); if (pb) { pb.click(); await wait(20); el.hass = HASS(stt, "en"); await wait(60); } }   // a pending command shows "Sending…"
       for (const b of [...el.shadowRoot.querySelectorAll("[data-tg]")]) { b.click(); await wait(30); }
       for (const b of [...el.shadowRoot.querySelectorAll("[data-r]")]) { b.click(); await wait(40); need(unsafe(el.shadowRoot) === 0, "sf-robots-card: active content after selecting a hostile chip"); }
       el.shadowRoot.querySelectorAll("details").forEach((d) => { d.open = true; });

@@ -91,7 +91,8 @@ class SfBase extends HTMLElement {
     el.classList.add("armed");
     el.dataset.label = el.innerHTML; el.dataset.aria = el.getAttribute("aria-label") || "";
     el.innerHTML = this.esc(el.dataset.confirm); el.setAttribute("aria-label", el.dataset.confirm);
-    setTimeout(() => {
+    clearTimeout(el._armT);   // re-arming the same button: a stale timer must not disarm it early
+    el._armT = setTimeout(() => {
       if (el.isConnected && el.classList.contains("armed")) { el.classList.remove("armed"); el.innerHTML = el.dataset.label; el.setAttribute("aria-label", el.dataset.aria); }
       if (this._armed && this._armed.until <= Date.now()) this._armed = null;
     }, ms);

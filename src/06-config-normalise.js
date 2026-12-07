@@ -19,7 +19,7 @@ function sfCleanCss(o) {
 }
 function sfNormConfig(tag, c) {
   c = sfCleanCss(c);
-  if ("title" in c && typeof c.title !== "string" && typeof c.title !== "number") delete c.title;   // an object / list as a title would throw when printed: the card falls back to its own title
+  if ("title" in c && !(typeof c.title === "string" || (typeof c.title === "number" && isFinite(c.title) && c.title !== 0))) delete c.title;   // an object / list as a title would throw when printed: the card falls back to its own title
   if (tag === "sf-climate-card") {   // dial range bounded (otherwise millions of SVG ticks would freeze the tab)
     const lo = Number(c.min), hi = Number(c.max);
     if (!isFinite(lo) || !isFinite(hi) || hi <= lo || hi - lo > 100 || Math.abs(lo) > 1000) { c.min = 15; c.max = 30; }

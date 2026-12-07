@@ -29,14 +29,14 @@ const SF_RB_STATES = {
     idle: { c: "rest", l: "robots.ready", k: "idle" }, paused: { c: "warn", l: "robots.paused", k: "hold" }, error: { c: "err", l: "robots.stuck", k: "err" } }),
   lawn_mower: SF_RB_ST({
     mowing: { c: "work", l: "robots.mowing", k: "run" }, returning: { c: "go", l: "robots.m_returning", k: "back" }, docked: { c: "rest", l: "robots.m_ready_base", k: "home" },
-    paused: { c: "warn", l: "robots.paused", k: "hold" }, error: { c: "err", l: "robots.stuck", k: "err" } }),
+    paused: { c: "warn", l: "robots.m_paused", k: "hold" }, error: { c: "err", l: "robots.stuck", k: "err" } }),
 };
 // Weather conditions that block the mower (exact list, documented in the README). Anything else, including "cloudy" or "windy", does not.
 const SF_RB_RAIN = new Set(["rainy", "pouring", "lightning-rainy", "snowy-rainy", "snowy", "lightning", "hail", "exceptional"]);
-// read_only fails closed: anything that is not clearly "off" (absent, false, 0, "", "false", "no", "off", "0") turns the card read-only.
+// read_only fails closed: only an absent option, false, 0, "false", "no", "off" and "0" leave the card active. Everything else, including `read_only:` left empty (null) or "", is read-only.
 function sfRbRO(c) {
   const v = c && c.read_only;
-  if (v === undefined || v === null || v === false || v === 0 || v === "") return false;
+  if (v === undefined || v === false || v === 0) return false;
   return !(typeof v === "string" && /^(false|no|off|0)$/i.test(v.trim()));
 }
 const sfRbNum = (v, d) => (typeof v === "number" && isFinite(v) ? v : typeof v === "string" && v.trim() !== "" && isFinite(Number(v)) ? Number(v) : d);
@@ -61,13 +61,17 @@ function sfRbDetect(hass, arr) {
   const st = (hass && hass.states && typeof hass.states === "object") ? hass.states : {};
   return Object.keys(st).filter((id) => SF_EID.test(id) && SF_RB_DOMAINS.includes(id.split(".")[0]) && !have.has(id)).sort().slice(0, 40).map((entity) => {
     const f = st[entity] && st[entity].attributes && st[entity].attributes.friendly_name;
-    return { entity, label: typeof f === "string" && f.trim() ? f.trim().slice(0, 60) : entity };
+    return { entity, label: typeof f === "string" && f.trim() ? f.trim().slice(0, 60) : sfRbHuman(entity) };
   });
 }
 // The name Home Assistant gives a robot, for the editor's rows (the entity id when it has none).
+function sfRbHuman(id) {   // vacuum.living_room_vacuum -> "Living room vacuum"
+  const t = String(id).split(".").slice(1).join(" ").replace(/_+/g, " ").trim();
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : String(id);
+}
 function sfRbFriendly(hass, id) {
   const st = hass && hass.states && typeof hass.states === "object" && typeof id === "string" && Object.prototype.hasOwnProperty.call(hass.states, id) ? hass.states[id] : null, f = st && st.attributes && st.attributes.friendly_name;
-  return typeof f === "string" && f.trim() ? f.trim().slice(0, 60) : id;
+  return typeof f === "string" && f.trim() ? f.trim().slice(0, 60) : sfRbHuman(id);
 }
 class SfRobotsCard extends SfBase {
   defaults() { return { returning_alert: 30, low_battery: 15 }; }
@@ -108,7 +112,7 @@ class SfRobotsCard extends SfBase {
     const s = this.st(r.id), a = (s && s.attributes && typeof s.attributes === "object") ? s.attributes : {}, c = this._config;
     const st = s ? String(s.state) : "unavailable", off = !s || st === "unavailable" || st === "unknown";
     const tbl = SF_RB_STATES[r.dom], row = !off && Object.prototype.hasOwnProperty.call(tbl, st) ? tbl[st] : null;
-    const name = r.name || (typeof a.friendly_name === "string" && a.friendly_name.trim() ? a.friendly_name.trim().slice(0, 60) : r.id.split(".")[1].replace(/_/g, " "));
+    const name = r.name || (typeof a.friendly_name === "string" && a.friendly_name.trim() ? a.friendly_name.trim().slice(0, 60) : sfRbHuman(r.id));
     let bat = null;
     if (r.battery) bat = this.num(r.battery); else { const v = typeof a.battery_level === "number" || typeof a.battery_level === "string" ? parseFloat(a.battery_level) : NaN; bat = Number.isFinite(v) ? v : null; }
     if (bat !== null) bat = Math.max(0, Math.min(100, bat));
@@ -120,22 +124,22 @@ class SfRobotsCard extends SfBase {
     if (i.kind === "err") { const m = typeof a.error === "string" ? a.error.trim().slice(0, 80) : ""; if (m) i.label = this.t("robots.problem", { msg: m }); else i.hint = this.t("robots.err_hint"); }
     if (i.low && i.kind === "idle") { i.label = this.t("robots.low_battery"); i.cls = "warn"; }
     const done = this._done && this._done.get(r.id);
-    if (i.kind === "home" && done && Date.now() - done < 3600000) { i.label = this.t("robots.done"); this._wake(3600000 - (Date.now() - done)); }
+    if (i.kind === "home" && done && Date.now() - done < 3600000) { i.label = this.t(i.dom === "lawn_mower" ? "robots.m_done" : "robots.done"); this._wake(3600000 - (Date.now() - done)); }
     if (i.kind === "back") {
       const t0 = Date.parse(s.last_changed), min = Number.isFinite(t0) ? (Date.now() - t0) / 60000 : 0;
       if (thr > 0 && min >= thr) { i.cls = "warn"; i.label = `${i.label} · ${this.t("robots.n_min", { n: Math.round(min) })}`; } else if (thr > 0) this._wake((thr - min) * 60000);
     }
     const rec = this._sent && this._sent.get(r.id);
-    if (rec) { if (rec.st !== st) { clearTimeout(this._sentT.get(r.id)); this._sent.delete(r.id); this._sentT.delete(r.id); } else i.wait = true; }
+    if (rec) { if (rec.st !== st) { clearTimeout(this._sentT.get(r.id)); this._sent.delete(r.id); this._sentT.delete(r.id); } else { i.wait = true; i.waitSvc = rec.svc; } }
     return i;
   }
   // The buttons a robot offers right now: a primary one and the others. A button that cannot be used is `off`: drawn disabled, with no service at all.
   _acts(i, rain) {
     const D = i.dom, B = SF_RB_BITS[D], f = Number(i.a.supported_features) || 0, has = (k) => B[k] !== undefined && (f & B[k]) !== 0;
     const mower = D === "lawn_mower", k = i.kind, ro = sfRbRO(this._config), hold = !!i.wait, A = {};
-    const mk = (key, lbl, icon, svc, extra) => ({ key, label: this.t(lbl), icon, svc: `${D}.${svc}`, data: { entity_id: i.id }, off: ro, ...extra });
+    const mk = (key, lbl, icon, svc, extra) => ({ key, label: this.t(lbl), icon, svc: `${D}.${svc}`, data: { entity_id: i.id }, off: ro || i.waitSvc === `${D}.${svc}`, ...extra });
     const startSvc = mower ? (has("start") ? "start_mowing" : "") : has("start") ? "start" : has("turn_on") ? "turn_on" : "";
-    if (["idle", "home", "hold", "err", "off", "unk"].includes(k) && (startSvc || k === "off")) {
+    if (["idle", "home", "hold", "off", "unk"].includes(k) && (startSvc || k === "off")) {   // no Start at all in error: the robot needs a look first
       const blocked = k === "err" || k === "off" || k === "unk", rainOff = mower && rain === "rain" && !blocked;
       A.start = mk("start", k === "hold" ? "robots.resume" : "robots.start", "mdi:play", startSvc || (mower ? "start_mowing" : "start"), { off: ro || hold || blocked || rainOff,
         ...(mower ? { confirm: this.t("robots.confirm_start", { name: i.name }) } : {}), ...(rainOff ? { label: this.t("robots.rain_blocked"), icon: "mdi:weather-pouring" } : {}) });
@@ -147,10 +151,10 @@ class SfRobotsCard extends SfBase {
     const order = { run: rain === "rain" && mower ? ["home", "pause"] : ["pause", "home"], back: ["pause", "stop"], hold: ["start", "home"] }[k] || ["start"];
     const primary = order.find((x) => A[x]) || "";
     // a short sentence says why a button is greyed (read-only, rain, error, offline)
-    const why = ro ? "robots.why_ro" : A.start && A.start.off && !hold ? (k === "off" ? "robots.why_off" : k === "err" ? "robots.why_err" : k === "unk" ? "robots.why_state" : "robots.why_rain") : "";
+    const why = ro ? "" : A.start && A.start.off && !hold ? (k === "off" ? "robots.why_off" : k === "err" ? "robots.why_err" : k === "unk" ? "robots.why_state" : "robots.why_rain") : "";
     // in error the main button is a visible "Details" (opens the robot's page); Start stays greyed among the others
     const more = k === "err" ? { key: "details", label: this.t("robots.details"), icon: "mdi:information-outline", more: true, data: { entity_id: i.id } } : null;
-    return { why, primary: more || (primary ? A[primary] : null), others: ["start", "pause", "home", "stop", "locate"].filter((x) => A[x] && (more || x !== primary)).map((x) => A[x]), has };
+    return { why, primary: more || (primary ? A[primary] : null), others: more ? [] : ["start", "pause", "home", "stop", "locate"].filter((x) => A[x] && x !== primary).map((x) => A[x]), direct: !more && primary !== "home" && (k === "run" || k === "back") ? A.home || null : null, has };
   }
   _btn(b, cls) {
     const body = `${this.icon(b.icon, 18)}<span>${this.esc(b.label)}</span>`;
@@ -173,11 +177,14 @@ class SfRobotsCard extends SfBase {
   // whose arrow shows the other actions and the details.
   _row(i, rain, big, open) {
     const acts = this._acts(i, rain);
-    const status = `<span class="stt">${this.esc(i.wait ? this.t("robots.sending") : i.label)}</span><span class="bt${i.low ? " lowb" : ""}"> · ${this._batH(i)}</span>`;
+    // the real state stays visible; "Sending…" is a small suffix
+    const snd = i.wait ? `<span class="snd"> · ${this.esc(this.t("robots.sending"))}</span>` : "";
+    const status = `<span class="stt">${this.esc(i.label)}</span><span class="bt${i.low ? " lowb" : ""}"> · ${this._batH(i)}</span>${snd}`;
     const ic = `<button type="button" class="ic" data-e="${this.esc(i.id)}" aria-label="${this.esc(`${i.name}: ${this.t("robots.open_ha")}`)}">${this.icon(i.kind === "err" ? "mdi:alert-circle" : i.icon, big ? 28 : 24)}</button>`;
     const banner = i.dom === "lawn_mower" && rain === "rain" && i.kind === "run" ? `<div class="bn warn" role="status">${this.icon("mdi:weather-pouring", 18)}<span>${this.esc(this.t("robots.raining"))}</span></div>`
       : i.dom === "lawn_mower" && rain === "na" ? `<div class="bn" role="status">${this.icon("mdi:weather-cloudy-alert", 18)}<span>${this.esc(this.t("robots.weather_na"))}</span></div>` : "";
-    const sec = acts.others.map((b) => this._btn(b, "")).join("");
+    const shown = acts.direct, rest = acts.others.filter((b) => b !== shown);
+    const sec = rest.map((b) => this._btn(b, "")).join("");
     const note = (i.hint ? `<div class="why">${this.esc(i.hint)}</div>` : "") + (acts.why ? `<div class="why">${this.esc(this.t(acts.why))}</div>` : "");
     const dr = `<details class="dr" data-dr="${this.esc(i.id)}"${this._dro && this._dro.has(i.id) ? " open" : ""}><summary>${this.esc(this.t("robots.details"))}</summary>${this._fan(i, acts)}
       <div class="dl"><span>${this.esc(this.ago(i.id))}</span></div><button type="button" class="btn rb" data-e="${this.esc(i.id)}">${this.icon("mdi:open-in-new", 16)}<span>${this.esc(this.t("robots.open_ha"))}</span></button></details>`;
@@ -189,15 +196,16 @@ class SfRobotsCard extends SfBase {
         <circle cx="32" cy="32" r="${R}" fill="none" stroke="${this.esc(i.low ? SF_C.amber : SF_C.cyan)}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${this.esc(dash.toFixed(1))} ${this.esc(C.toFixed(1))}" transform="rotate(-90 32 32)"></circle>
         <text x="32" y="37" text-anchor="middle" font-size="14" fill="${this.esc(SF_C.text)}" font-family="Orbitron,sans-serif">${this.esc(i.bat === null ? "—" : this.nf(i.bat, 0))}</text></svg>`;
       return `<div class="${this.esc(cls)} big" data-row="${this.esc(i.id)}"><div class="top">${ic}<div class="mid"><div class="nm">${this.esc(i.name)}</div></div></div>
-        <div class="hero">${ring}<div class="hv"><div class="stbig"><span class="stt">${this.esc(i.wait ? this.t("robots.sending") : i.label)}</span></div><div class="sv"><span class="bt${i.low ? " lowb" : ""}">${this._batH(i)}</span></div></div></div>
+        <div class="hero">${ring}<div class="hv"><div class="stbig"><span class="stt">${this.esc(i.label)}</span></div><div class="sv"><span class="bt${i.low ? " lowb" : ""}">${this._batH(i)}</span>${snd}</div></div></div>
         ${banner}<div class="acts">${acts.primary ? this._btn(acts.primary, "pri") : ""}${sec}</div>${note}${dr}</div>`;
     }
-    return `<div class="${this.esc(cls)}" data-row="${this.esc(i.id)}"><div class="top">${ic}<div class="mid"><div class="nm">${this.esc(i.name)}</div><div class="sv">${status}</div></div>
-      ${acts.primary ? this._btn(acts.primary, "pri") : ""}<button type="button" class="btn tg" data-tg="${this.esc(i.id)}" aria-expanded="${open ? "true" : "false"}" aria-label="${this.esc(`${i.name}: ${this.t("robots.more")}`)}">${this.icon(open ? "mdi:chevron-up" : "mdi:chevron-down", 18)}</button></div>
+    // the main button, the direct "Return to base" of a working robot and the "More" button share one line (they never wrap apart)
+    return `<div class="${this.esc(cls)}" data-row="${this.esc(i.id)}"><div class="top">${ic}<div class="mid"><div class="nm">${this.esc(i.name)}</div><div class="sv">${status}</div></div></div>
+      <div class="line2">${acts.primary ? this._btn(acts.primary, "pri") : ""}${shown ? this._btn(shown, "") : ""}<button type="button" class="btn tg" data-tg="${this.esc(i.id)}" aria-expanded="${open ? "true" : "false"}" aria-label="${this.esc(`${i.name}: ${this.t("robots.more")}`)}">${this.icon(open ? "mdi:chevron-up" : "mdi:chevron-down", 18)}<span>${this.esc(this.t("robots.more_short"))}</span></button></div>
       ${banner}${note}${open ? `<div class="acts">${sec}</div>${dr}` : ""}</div>`;
   }
   _chip(i, sel) {
-    const state = i.wait ? this.t("robots.sending") : i.label, bat = i.bat === null ? this.t("robots.battery_na") : this.t("robots.battery_n", { n: this.nf(i.bat, 0) });
+    const state = i.label, bat = i.bat === null ? this.t("robots.battery_na") : this.t("robots.battery_n", { n: this.nf(i.bat, 0) });
     return `<button type="button" class="chip s-${this.esc(i.cls)}${sel ? " sel" : ""}" data-r="${this.esc(i.id)}" aria-pressed="${sel ? "true" : "false"}" title="${this.esc(`${i.name}: ${state}`)}" aria-label="${this.esc(`${i.name}, ${state}, ${bat}`)}">
       ${i.kind === "err" ? this.icon("mdi:alert-circle", 16) : `<i class="pt"></i>`}${this.icon(i.icon, 18)}<span class="cm"><span class="cn">${this.esc(i.name)}</span><span class="cs">${this.esc(state)}</span></span><span class="cb${i.low ? " lowb" : ""}">${this._batH(i)}</span></button>`;
   }
@@ -208,13 +216,13 @@ class SfRobotsCard extends SfBase {
       .band { display:flex; align-items:center; gap:8px; overflow-x:auto; scroll-snap-type:x proximity; padding-bottom:4px; scrollbar-width:thin; }
       .glab { flex:none; font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:${SF_C.text}; }
       .gsep { flex:none; color:${SF_C.dim}; }
-      .chip { flex:none; display:inline-flex; align-items:center; gap:6px; min-height:40px; max-width:240px; padding:4px 10px; text-align:start; border-radius:20px; scroll-snap-align:start; cursor:pointer;
+      .chip { flex:none; display:inline-flex; align-items:center; gap:6px; min-height:44px; max-width:240px; padding:4px 10px; text-align:start; border-radius:20px; scroll-snap-align:start; cursor:pointer;
         font-family:'B612 Mono',monospace; font-size:11px; color:${SF_C.text}; background:rgb(var(--sf-cyan-rgb) / .05); border:1px solid var(--ac, rgb(var(--sf-cyan-rgb) / .3)); }
       .chip.sel { background:rgb(var(--sf-cyan-rgb) / .18); color:var(--sf-strong); box-shadow:inset 0 0 0 1px var(--ac, ${SF_C.cyan}); }
       .chip .cb { white-space:nowrap; }
       .chip .cm { display:flex; flex-direction:column; min-width:0; }
-      .chip .cn { font-size:12px; overflow-wrap:anywhere; }
-      .chip .cs { font-size:11px; color:var(--ac, ${SF_C.dim}); }
+      .chip .cn { font-size:14px; overflow-wrap:anywhere; }
+      .chip .cs { font-size:13px; color:var(--ac, ${SF_C.dim}); }
       .s-rest.chip .cs, .s-off.chip .cs, .s-unk.chip .cs { color:${SF_C.text}; }
       .chip .pt, .lbl .pt { width:8px; height:8px; border-radius:50%; background:var(--ac, ${SF_C.grey}); flex:none; }
       .chip ha-icon { color:var(--ac, ${SF_C.dim}); }
@@ -224,18 +232,25 @@ class SfRobotsCard extends SfBase {
       .rb-row.s-off .top > .ic, .rb-row.s-off .mid { opacity:.6; }
       .top { display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0; }
       .top .mid { flex:1 1 120px; min-width:0; }
-      .ic { display:inline-flex; align-items:center; justify-content:center; width:40px; height:40px; flex:none; border:0; border-radius:10px; background:transparent; color:var(--ac); cursor:pointer; padding:0; }
-      .nm { font-size:13px; color:${SF_C.text}; overflow-wrap:anywhere; }
-      .sv { font-size:12px; color:${SF_C.text}; overflow-wrap:anywhere; }
+      .line2 { display:flex; flex-wrap:nowrap; gap:8px; align-items:stretch; }
+      .line2 .pri { flex:1 1 auto; min-width:0; }
+      .line2 .btn { min-width:0; }
+      .snd { color:${SF_C.dim}; font-size:12px; }
+      .ic { display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; flex:none; border:0; border-radius:10px; background:transparent; color:var(--ac); cursor:pointer; padding:0; }
+      .nm { font-size:14px; color:${SF_C.text}; overflow-wrap:anywhere; }
+      .sv { font-size:14px; color:${SF_C.text}; overflow-wrap:anywhere; }
       .stt { color:var(--ac); font-weight:600; }
       .s-rest .stt, .s-off .stt, .s-unk .stt { color:${SF_C.text}; }
       .lowb { color:${SF_C.amber}; }
-      .rb { gap:6px; min-height:40px; font-family:'B612 Mono',monospace; cursor:pointer; text-align:center; }
+      .rb { gap:6px; min-height:44px; font-size:14px; font-family:'B612 Mono',monospace; cursor:pointer; text-align:center; }
       .rb.pri { background:rgb(var(--sf-cyan-rgb) / .16); border-color:${SF_C.cyan}; color:var(--sf-strong); font-size:12px; }
-      .rb:disabled, .tg:disabled { cursor:not-allowed; background:transparent; border-style:dashed; color:${SF_C.dim}; }
-      .why { font-size:12px; color:${SF_C.text}; }
-      .arm { flex:1 1 100%; display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:12px; color:${SF_C.amber}; }
-      .tg { width:40px; padding:0; }
+      .rb:disabled, .tg:disabled { cursor:not-allowed; background:transparent; border-style:dashed; color:${SF_C.text}; }
+      .rb:disabled span { opacity:.8; }
+      .why { font-size:13px; color:${SF_C.text}; }
+      .arm { flex:1 1 100%; display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:14px; color:${SF_C.amber}; }
+      .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+      .ronote { font-size:13px; color:${SF_C.text}; }
+      .tg { min-height:44px; padding:0 10px; gap:4px; flex:none; }
       .acts { display:flex; flex-wrap:wrap; gap:8px; }
       .big .acts .pri { flex:1 1 160px; min-height:48px; font-size:13px; }
       .hero { display:flex; align-items:center; gap:14px; }
@@ -275,7 +290,7 @@ class SfRobotsCard extends SfBase {
       body = `<div class="band" role="group" aria-label="${this.esc(this.t("robots.title"))}">${gs.map(([k, items], n) => `${both ? `${n ? `<span class="gsep" aria-hidden="true">|</span>` : ""}<span class="glab">${lab(k)}</span>` : ""}${items.map((i) => this._chip(i, i.id === sel.id)).join("")}`).join("")}</div>${this._row(sel, rain, true, true)}`;
     }
     if (this.isConnected) { clearTimeout(this._wkT); this._wkT = isFinite(this._wk) ? setTimeout(() => { this._lastHtml = null; this._schedule(); }, Math.min(this._wk, 2147000000) + 250) : null; }
-    return this.frame(title, sub, `<div class="rb-card ${this.esc(mode)}">${rain === "bad" ? `<div class="bn warn" role="alert">${this.icon("mdi:weather-cloudy-alert", 18)}<span>${this.esc(this.t("robots.rain_bad"))}</span></div>` : ""}${body}</div>`);
+    return this.frame(title, sub, `<div class="rb-card ${this.esc(mode)}">${ro ? `<div class="ronote">${this.esc(this.t("robots.why_ro"))}</div>` : ""}${rain === "bad" ? `<div class="bn warn" role="alert">${this.icon("mdi:weather-cloudy-alert", 18)}<span>${this.esc(this.t("robots.rain_bad"))}</span></div>` : ""}${body}</div>`);
   }
   // A read-only card never calls a service, whatever the path (tap, keyboard, confirmation).
   _onCall(el) {
@@ -287,23 +302,32 @@ class SfRobotsCard extends SfBase {
     if (arming) this._armedAt = Date.now(); else this._sentMark(el);
     this._rbArmUI();
   }
-  // While a mower start is armed: a visible countdown and a Cancel button next to it (DOM only; rebuilt after every re-render).
+  // While a mower start is armed: a countdown and a Cancel button next to it (DOM only; built once, only the number changes, so a click or the
+  // keyboard focus on Cancel is never lost; rebuilt only after a re-render of the card). A polite live region announces the sentence once.
   _rbArmUI() {
     const r = this.shadowRoot; if (!r) return;
-    r.querySelectorAll(".arm").forEach((x) => x.remove()); clearTimeout(this._cdT); this._cdT = null;
+    clearTimeout(this._cdT); this._cdT = null;
     const a = this._armed, el = a && Date.now() < a.until ? r.querySelector("[data-confirm].armed") : null;
-    if (!el) return;
-    const box = document.createElement("div"); box.className = "arm";
-    const cd = document.createElement("span"); cd.textContent = this.t("robots.confirm_in", { n: Math.max(1, Math.ceil((a.until - Date.now()) / 1000)) });
-    const cn = document.createElement("button"); cn.type = "button"; cn.className = "btn rb"; cn.textContent = this.t("robots.cancel");
-    cn.addEventListener("click", () => this._rbDisarm());
-    box.append(cd, cn); el.after(box);
+    let box = r.querySelector(".arm");
+    if (!el) { if (box) box.remove(); return; }
+    const n = Math.max(1, Math.ceil((a.until - Date.now()) / 1000));
+    if (!box || box.previousElementSibling !== el) {
+      if (box) box.remove();
+      box = document.createElement("div"); box.className = "arm";
+      const live = document.createElement("span"); live.className = "sr"; live.setAttribute("aria-live", "polite"); live.textContent = this.t("robots.confirm_live");
+      const cd = document.createElement("span"); cd.className = "cd"; cd.setAttribute("aria-hidden", "true");
+      const cn = document.createElement("button"); cn.type = "button"; cn.className = "btn rb"; cn.textContent = this.t("robots.cancel");
+      cn.addEventListener("click", () => this._rbDisarm());
+      box.append(live, cd, cn); el.after(box);
+    }
+    const cd = box.querySelector(".cd"), txt = this.t("robots.confirm_in", { n });
+    if (cd.textContent !== txt) cd.textContent = txt;
     if (this.isConnected) this._cdT = setTimeout(() => this._rbArmUI(), 500);
   }
   _rbDisarm() {
     this._armed = null;
     const r = this.shadowRoot; if (!r) return;
-    r.querySelectorAll("[data-confirm].armed").forEach((o) => { o.classList.remove("armed"); o.innerHTML = o.dataset.label; o.setAttribute("aria-label", o.dataset.aria || ""); });
+    r.querySelectorAll("[data-confirm].armed").forEach((o) => { clearTimeout(o._armT); o.classList.remove("armed"); o.innerHTML = o.dataset.label; o.setAttribute("aria-label", o.dataset.aria || ""); });
     this._rbArmUI();
   }
   // Immediate feedback: the row says "Sending…" at once; if the state has not changed after a few seconds, a message says so (never a false success).
@@ -311,14 +335,15 @@ class SfRobotsCard extends SfBase {
     const id = el.dataset.rb, r = sfRbList(this._config).find((x) => x.id === id), s = id && this.st(id);
     if (!r || !s) return;
     const sent = this._sent || (this._sent = new Map()), tm = this._sentT || (this._sentT = new Map());
-    clearTimeout(tm.get(id)); sent.set(id, { st: String(s.state), el });
+    clearTimeout(tm.get(id)); sent.set(id, { st: String(s.state), el, svc: el.dataset.call });
     const row = el.closest(".rb-row");
-    if (row) { row.classList.add("wait"); const t = row.querySelector(".stt"); if (t) t.textContent = this.t("robots.sending"); }
+    el.disabled = true;   // the pressed button is greyed at once; the state text stays, "Sending…" is a small suffix
+    if (row) { row.classList.add("wait"); const sv = row.querySelector(".sv"); if (sv && !sv.querySelector(".snd")) { const x = document.createElement("span"); x.className = "snd"; x.textContent = " · " + this.t("robots.sending"); sv.appendChild(x); } }
     tm.set(id, setTimeout(() => {
       tm.delete(id); const rec = sent.get(id); sent.delete(id);
       if (!rec || !this.isConnected) return;
       const now = this.st(id);
-      if (now && String(now.state) === rec.st && !(rec.el && rec.el.title)) sfToast(this, this.t("robots.no_response", { name: this._info(r).name }), this.t("robots.no_response_hint"));
+      if (now && String(now.state) === rec.st && !(rec.el && rec.el.title)) sfToast(this, this.t("robots.no_response", { name: this._info(r).name }), this.t("robots.no_response_hint"), "warn");
       this._lastHtml = null; this._schedule();
     }, 8000));
   }
@@ -326,6 +351,7 @@ class SfRobotsCard extends SfBase {
     const root = this.shadowRoot;
     // a held key must never confirm a start: the repeat of Enter on a button would click it again and again
     root.querySelectorAll("[data-confirm]").forEach((el) => el.addEventListener("keydown", (ev) => { if (ev.repeat) ev.preventDefault(); }));
+    if (!this._escOn) { this._escOn = true; root.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && this._armed) this._rbDisarm(); }); }   // Escape cancels a pending confirmation
     queueMicrotask(() => this._rbArmUI());   // after the base class re-armed the button
     root.querySelectorAll("[data-r]").forEach((el) => el.addEventListener("click", () => { this._sel = el.dataset.r; this._selUser = true; this._lastHtml = null; this._schedule(); }));
     root.querySelectorAll("[data-tg]").forEach((el) => el.addEventListener("click", () => {

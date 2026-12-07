@@ -14,7 +14,7 @@ node test/layout.mjs || exit 1   # cards that adapt to the room they get: column
 # Headless-Chrome pages that write their verdict (JSON) into <pre id="result">: render test, then security test.
 page() {   # page <file> <label>
   local OUT RES
-  OUT="$(timeout 150 "$CHROME" --headless=new --no-sandbox --disable-gpu --allow-file-access-from-files --virtual-time-budget=120000 --dump-dom "file://$PWD/test/$1" 2>/dev/null)"
+  OUT="$(timeout 150 "$CHROME" --headless=new --no-sandbox --disable-gpu --allow-file-access-from-files --virtual-time-budget=400000 --dump-dom "file://$PWD/test/$1" 2>/dev/null)"
   RES="$(printf '%s' "$OUT" | grep -o '<pre id="result">[^<]*' | sed 's/<pre id="result">//' | sed 's/&quot;/"/g;s/&amp;/\&/g;s/&lt;/</g;s/&gt;/>/g')"
   [ -n "$RES" ] || { echo "FAIL: the $2 produced no verdict (loading error?)"; exit 1; }
   printf '%s' "$RES" | node -e '

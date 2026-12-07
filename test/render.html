@@ -2021,7 +2021,8 @@ __SF.SF_HOOK.tr = (lang, key) => {
     for (const state of ["error", "unavailable", "unknown"]) for (const dom of ["vacuum", "lawn_mower"]) {
       const f = dom === "vacuum" ? VAC : MOW, el = await card({ robots: [`${dom}.r1`] }, { [`${dom}.r1`]: S(state, { supported_features: f }) }, 400);
       if (calling(el).some((x) => /start|turn_on/.test(x))) fail(`robots: ${dom} in ${state} has an active Start`);
-      if (!q(el, "button[disabled][aria-disabled=true]").some((b) => /Start/.test(b.textContent))) fail(`robots: ${dom} in ${state}: a disabled Start should be drawn (not hidden)`);
+      const dis = q(el, "button[disabled][aria-disabled=true]").some((b) => /Start/.test(b.textContent));
+      if (state === "error" ? dis : !dis) fail(`robots: ${dom} in ${state}: ${state === "error" ? "no Start at all is expected (cause + Details only)" : "a disabled Start should be drawn (not hidden)"}`);
       if (/unavailable|unknown|\bdocked\b|\bidle\b|cleaning|mowing|returning/.test(txt(el).replace(/Mowing|Cleaning/g, ""))) fail(`robots: raw state word shown for ${state}: ` + txt(el)); done(el); }
     // 4. battery: configured sensor, else attribute, else "—" (never a choice between two sensors)
     { const stt = { "vacuum.r1": S("docked", { supported_features: VAC }), "sensor.r1_bat_robot": U(61, "%"), "sensor.r1_bat_base": U(97, "%") };
@@ -2070,7 +2071,8 @@ __SF.SF_HOOK.tr = (lang, key) => {
     { const el = await card({ robots: [{ entity: "vacuum.v1" }] }, { "vacuum.v1": S("cleaning", { supported_features: VAC }) }, 600); calls.length = 0;
       sr(el).querySelector('[data-call="vacuum.pause"]').click(); await wait(30);
       if (!/Sending…/.test(txt(el))) fail("robots: 'Sending…' expected right after the tap: " + txt(el)); if (calls.length !== 1) fail("robots: pause should call once");
-      await wait(8400); if (!/no response/.test(document.getElementById("sf-toast") ? document.getElementById("sf-toast").shadowRoot.textContent : "")) fail("robots: a message 'no response' expected when the state does not change");
+      await wait(8400); if (!/hasn't answered yet/.test(document.getElementById("sf-toast") ? document.getElementById("sf-toast").shadowRoot.textContent : "")) fail("robots: a calm message expected when the state does not change");
+      { const tb = document.getElementById("sf-toast"); if (tb && (tb.shadowRoot.querySelector(".t").getAttribute("role") !== "status" || !/amber/.test(tb.shadowRoot.querySelector(".t").style.borderColor))) fail("robots: the no-response message must be amber and calm (role=status)"); }
       const t = document.getElementById("sf-toast"); if (t) t.remove(); done(el); }
     // fan speed: raw hostile values escaped
     { const el = await card({ robots: ["vacuum.v1"] }, { "vacuum.v1": S("docked", { friendly_name: "<img src=x onerror=window.__pwn3=1>", supported_features: VAC, fan_speed: "<b>X</b>", fan_speed_list: ["<img src=x onerror=window.__pwn3=1>", "Turbo"] }) }, 600);
@@ -2102,9 +2104,9 @@ __SF.SF_HOOK.tr = (lang, key) => {
       sr(el).querySelector(".arm button").click(); await wait(30); if (b().classList.contains("armed") || sr(el).querySelector(".arm")) fail("robots: Cancel must disarm the button");
       b().click(); if (calls.length || !b().classList.contains("armed")) fail("robots: after Cancel one tap must only arm again"); await wait(700); b().click(); await wait(30); if (calls.length !== 1) fail("robots: a deliberate second tap after 600 ms must call once, got " + calls.length); done(el); }
     // (3) read_only fails closed
-    for (const v of ["true", "yes", 1, "True", "on", "maybe", {}, [1]]) { const el = await card({ read_only: v, robots: ["lawn_mower.m1", "vacuum.v1"] }, { "lawn_mower.m1": S("docked", { supported_features: MOW }), "vacuum.v1": S("docked", { supported_features: VAC }) }, 400); calls.length = 0;
+    for (const v of ["true", "yes", 1, "True", "on", "maybe", {}, [1], null, ""]) { const el = await card({ read_only: v, robots: ["lawn_mower.m1", "vacuum.v1"] }, { "lawn_mower.m1": S("docked", { supported_features: MOW }), "vacuum.v1": S("docked", { supported_features: VAC }) }, 400); calls.length = 0;
       if (!/Read-only/.test(txt(el)) || sr(el).querySelector("[data-call]")) fail("robots: read_only " + JSON.stringify(v) + " must be read-only (fail closed)"); done(el); }
-    for (const v of [false, "false", "no", 0, undefined, null]) { const el = await card({ read_only: v, robots: ["vacuum.v1"] }, { "vacuum.v1": S("docked", { supported_features: VAC }) }, 400); if (/Read-only/.test(txt(el)) || !sr(el).querySelector("[data-call]")) fail("robots: read_only " + JSON.stringify(v) + " must not be read-only"); done(el); }
+    for (const v of [false, "false", "no", 0, undefined]) { const el = await card({ read_only: v, robots: ["vacuum.v1"] }, { "vacuum.v1": S("docked", { supported_features: VAC }) }, 400); if (/Read-only/.test(txt(el)) || !sr(el).querySelector("[data-call]")) fail("robots: read_only " + JSON.stringify(v) + " must not be read-only"); done(el); }
     // (4) a stale confirmation: arm, the state changes, it comes back: one tap must only arm again
     { const m = (st, wx) => ({ "lawn_mower.m1": S(st, { supported_features: MOW }), "weather.w": S(wx || "sunny") });
       const el = await card({ rain: "weather.w", robots: ["lawn_mower.m1"] }, m("docked"), 400); calls.length = 0; const b = () => sr(el).querySelector('[data-call="lawn_mower.start_mowing"]');
@@ -2157,6 +2159,51 @@ __SF.SF_HOOK.tr = (lang, key) => {
     { const el = await card({ robots: [] }, {}, 400); if (!/Detect my robots/.test(txt(el)) || !/README/.test(txt(el))) fail("robots: the 'card to complete' message must say how: " + txt(el)); done(el);
       const b = box(400), e2 = document.createElement("sf-robots-card"); e2.setConfig({ robots: ["lawn_mower.m1", "vacuum.v1"] }); b.appendChild(e2); e2.hass = { ...mkr({ "lawn_mower.m1": S("returning", { supported_features: MOW }), "vacuum.v1": S("returning", { supported_features: VAC }) }), locale: { language: "fr" }, language: "fr" }; await wait(80);
       const w = q(e2, ".stt").map((x) => x.textContent); if (!w.includes("Elle rentre à sa base") || !w.includes("Il rentre à sa base")) fail("robots: French agreement for the mower: " + w.join(" | ")); b.remove(); }
+    // --- fix round 2: regression tests ---
+    // (1)(3) the Cancel button is built once (same element, focus kept, a click always lands); Escape cancels; the live region is static
+    { const el = await card({ robots: ["lawn_mower.m1"] }, { "lawn_mower.m1": S("docked", { friendly_name: "Garden mower", supported_features: MOW }) }, 400); calls.length = 0;
+      const b = () => sr(el).querySelector('[data-call="lawn_mower.start_mowing"]'); b().click();
+      const cn = sr(el).querySelector(".arm button"); cn.focus(); const live = sr(el).querySelector(".arm [aria-live=polite]"); const liveTxt = live && live.textContent;
+      await wait(1300); if (sr(el).querySelector(".arm button") !== cn) fail("robots: the Cancel button must not be rebuilt while armed"); if (sr(el).activeElement !== cn) fail("robots: keyboard focus on Cancel was lost");
+      if (!live || live.textContent !== liveTxt || /\d+ s/.test(liveTxt.replace(/4 seconds|4 secondes/, ""))) fail("robots: the live region must hold one static sentence");
+      const kids = sr(el).querySelectorAll(".arm > *").length; if (kids > 3) fail("robots: armed UI has too many elements: " + kids);
+      if (/Tap again|Press again/i.test(txt(el))) fail("robots: the armed state must not repeat 'press again': " + txt(el));
+      cn.click(); await wait(20); if (b().classList.contains("armed")) fail("robots: Cancel must disarm");
+      b().click(); sr(el).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await wait(20); if (b().classList.contains("armed") || sr(el).querySelector(".arm")) fail("robots: Escape must cancel the confirmation"); done(el); }
+    // (2) a stale disarm timer must not cancel a new confirmation early
+    { const el = await card({ robots: ["lawn_mower.m1"] }, { "lawn_mower.m1": S("docked", { supported_features: MOW }) }, 400); const b = () => sr(el).querySelector('[data-call="lawn_mower.start_mowing"]');
+      b().click(); sr(el).querySelector(".arm button").click(); await wait(20); b().click(); await wait(3930); if (!b().classList.contains("armed")) fail("robots: the old timer disarmed the new confirmation early"); done(el); }
+    // (4) title: 0 / NaN never print
+    for (const t of [0, NaN, "", null, Infinity]) { const el = await card({ title: t, robots: ["vacuum.v1"] }, { "vacuum.v1": S("docked", { supported_features: VAC }) }, 400); const h = sr(el).querySelector(".head").textContent;
+      if (!/Robots/.test(h) || /NaN|Infinity|\b0\b/.test(h)) fail("robots: title " + String(t) + " must fall back to the default title: " + h); done(el); }
+    // (5) feminine agreement for the mower (pl, fr), neutral Locate label in French
+    { const b = box(400), e = document.createElement("sf-robots-card"); e.setConfig({ robots: ["lawn_mower.m1", "vacuum.v1"] });
+      b.appendChild(e); e.hass = { ...mkr({ "lawn_mower.m1": S("paused", { supported_features: MOW }), "vacuum.v1": S("cleaning", { supported_features: VAC }) }), locale: { language: "pl" }, language: "pl" }; await wait(80);
+      if (!/Wstrzymana/.test(txt(e))) fail("robots: Polish feminine for the mower expected: " + txt(e));
+      e.hass = { ...mkr({ "lawn_mower.m1": S("returning", { supported_features: MOW }), "vacuum.v1": S("cleaning", { supported_features: VAC }) }), locale: { language: "fr" }, language: "fr" }; await wait(60);
+      e.hass = { ...mkr({ "lawn_mower.m1": S("docked", { supported_features: MOW }), "vacuum.v1": S("cleaning", { supported_features: VAC }) }), locale: { language: "fr" }, language: "fr" }; await wait(60);
+      if (!/Terminée/.test(txt(e))) fail("robots: French 'Terminée' for the mower expected: " + txt(e));
+      if (e.t("robots.locate") !== "Localiser") fail("robots: neutral Locate label expected in French: " + e.t("robots.locate")); b.remove(); }
+    // (6) while "Sending…": the pressed button is disabled, the real state text stays, the suffix is small
+    { const el = await card({ robots: ["vacuum.v1"] }, { "vacuum.v1": S("cleaning", { supported_features: VAC }) }, 600); calls.length = 0;
+      const pb = sr(el).querySelector('[data-call="vacuum.pause"]'); pb.click(); await wait(30);
+      if (!pb.disabled) fail("robots: the pressed button must be disabled while sending"); if (!/Cleaning/.test(txt(el)) || !sr(el).querySelector(".snd")) fail("robots: the real state stays visible with a 'Sending…' suffix: " + txt(el));
+      el.hass = mkr({ "vacuum.v1": S("cleaning", { supported_features: VAC }) }); await wait(60); if (sr(el).querySelector('[data-call="vacuum.pause"]')) fail("robots: after a re-render the pending button stays disabled"); done(el); }
+    // (7) declutter: error = cause + one Details only; the read-only sentence once per card
+    { const el = await card({ robots: ["vacuum.v1", "vacuum.v2"] }, { "vacuum.v1": S("error", { supported_features: VAC, error: "Wheel stuck" }), "vacuum.v2": S("docked", { supported_features: VAC }) }, 600);
+      const row = q(el, ".rb-row")[0]; if (row.querySelectorAll("button.rb").length !== 1 || !/Details/.test(row.querySelector("button.rb").textContent)) fail("robots: an error row has the cause and one Details button only"); done(el);
+      const e2 = await card({ robots: ["vacuum.v1", "vacuum.v2"], read_only: true }, { "vacuum.v1": S("docked", { supported_features: VAC }), "vacuum.v2": S("docked", { supported_features: VAC }) }, 600);
+      if ((txt(e2).match(/turned off on purpose/g) || []).length !== 1) fail("robots: the read-only sentence must appear once per card"); done(e2); }
+    // (8)(9) "More" has a word and stays on the line of the main button at 360 px; a working robot shows Return directly; sizes
+    { const el = await card({ robots: [{ entity: "vacuum.v1", name: "A very long robot name that wraps over several lines" }, "vacuum.v2"] }, { "vacuum.v1": S("cleaning", { supported_features: VAC }), "vacuum.v2": S("docked", { supported_features: VAC }) }, 360);
+      const tg = q(el, ".tg")[0], pri = q(el, ".rb.pri")[0]; if (!/More/.test(tg.textContent)) fail("robots: the arrow needs a word");
+      if (Math.abs(tg.getBoundingClientRect().top - pri.getBoundingClientRect().top) > 4) fail("robots: 'More' wrapped away from the main button at 360 px");
+      if (!q(el, ".rb-row")[0].querySelector('[data-call="vacuum.return_to_base"]')) fail("robots: a working robot shows Return to base directly");
+      if (parseFloat(getComputedStyle(pri).minHeight) < 44 || parseFloat(getComputedStyle(q(el, ".nm")[0]).fontSize) < 14) fail("robots: 14 px text and 44 px buttons expected by default"); done(el); }
+    // (10) names: never a raw entity id as the only name
+    { const el = await card({ robots: ["vacuum.living_room_vacuum"] }, { "vacuum.living_room_vacuum": S("docked", { supported_features: VAC }) }, 400); if (!/Living room vacuum/.test(txt(el)) || /living_room_vacuum/.test(txt(el))) fail("robots: a robot without friendly_name reads 'Living room vacuum': " + txt(el)); done(el);
+      const ed = document.createElement("sf-robots-card-editor"); ed.hass = { states: { "vacuum.hall_robot": S("docked") }, locale: { language: "en" } }; ed.setConfig({ robots: [] }); document.body.appendChild(ed); await wait(30);
+      ed.shadowRoot.querySelector("button.add.prim").click(); await wait(20); if (!/Hall robot/.test(ed.shadowRoot.querySelector(".pick").textContent)) fail("robots: Detect must humanise the id: " + ed.shadowRoot.querySelector(".pick").textContent); ed.remove(); }
     // lifecycle: no timer or message left after the card is removed
     { const el = await card({ robots: ["vacuum.v1"] }, { "vacuum.v1": S("returning", { supported_features: VAC }) }, 600); sr(el).querySelector('[data-call="vacuum.pause"]').click(); done(el); await wait(8400);
       if (document.getElementById("sf-toast")) fail("robots: a message appeared for a removed card"); }
