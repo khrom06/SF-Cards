@@ -422,38 +422,42 @@ Without solar the card shows consumption and cost only. The automatic dashboard 
 
 ### sf-robots-card
 
-**"What is the robot doing, and can I send it home?"** One card for your robot vacuums and lawn mowers. Each robot is a line (or a chip, with six robots) saying what it does in plain words (*Cleaning · 42 %*, *Mowing · 42 %*, *Paused*, *Heading back to base*, *Stuck: needs help*, *Low battery*, *Not responding*, *Charging*, *Ready, at base*), with its battery and one big button with a **word** on it (*Start*, *Pause*, *Resume*, *Return to base*). Only the buttons the robot really supports are shown; the others are hidden, never faked.
+**"What is the robot doing, and can I send it home?"** One card for your robot vacuums and lawn mowers. Each robot says what it does in plain words (*Cleaning · 42 %*, *Mowing · 42 %*, *Paused*, *Heading back to base*, *Needs help*, *Low battery*, *Not responding*, *Charging*, *Ready, at base*), shows its battery, and has one big button with a **word** on it (*Start*, *Pause*, *Resume*, *Return to base*). Only the buttons the robot really supports are offered. When a button cannot be used right now (rain, error, offline, read-only) it is drawn greyed and a short sentence under it says why.
 
-> **This card is not a safety device.** It sends the same commands as any button in Home Assistant, it cannot see the garden, the weather it was not given, a child or a pet, and a command can fail or be ignored. The emergency stop of a lawn mower is the physical button on the machine.
+> **This card is not a safety device.** It sends the same commands as any button in Home Assistant. It cannot see the garden, the weather it was not given, a child or a pet, and a command can fail or be ignored. The emergency stop of a lawn mower is the physical button on the machine.
 
 **Set it up in 2 minutes**
 
-*Visual editor:* add the card (**SF · Robots**), press **Detect my robots** (it proposes every vacuum and lawn mower Home Assistant knows; nothing is added without you seeing it), give each robot a short name, optionally pick its **battery sensor**, and pick a **rain** entity if you have a lawn mower. Done.
+1. **Where to add it.** On your dashboard press the pencil (**Edit dashboard**), then **+ Add card**, and search for **SF · Robots**. If you added it from this picker it **arrives pre-filled** with the vacuums and lawn mowers Home Assistant already knows.
+2. **Visual editor (no YAML).** The robots list is at the top. Press the big **Detect my robots** button: it lists every vacuum and lawn mower found, with a checkbox each (nothing is added until you press *Add selected*). Rename them if you like (empty name = the name Home Assistant gives the device). The settings below (rain, limits, look) are folded under *Advanced settings*.
+3. **Rain protection (lawn mowers).** In *Advanced settings* pick a **weather** entity (for example `weather.home`) or a rain `binary_sensor`. The mower then cannot be started while it rains.
+4. **Battery.** Most robots already report their level, nothing to do. If a robot shows "—", pick its battery sensor in the robot's row (a `sensor` whose name ends in `battery`).
 
-*YAML:*
+*YAML (the same thing):* the entities below are **examples, replace them with yours**. To find an entity id: **Settings → Devices & services → Entities**, search "vacuum" or "mower", and copy the **Entity ID** column (for example `vacuum.roborock_s7`). The robots can also be written as plain ids (`robots: [vacuum.living_room, lawn_mower.garden]`).
 
 ```yaml
 type: custom:sf-robots-card
 robots:
   - { entity: vacuum.living_room, name: Living room, battery: sensor.living_room_vacuum_battery }
-  - { entity: vacuum.upstairs, name: Upstairs }
+  - { entity: vacuum.upstairs, name: Upstairs, icon: mdi:robot-vacuum-variant }
   - { entity: lawn_mower.garden, name: Garden mower, battery: sensor.garden_mower_battery }
 rain: weather.home                # optional: a weather.* or binary_sensor.* entity
-# returning_alert: 30             # minutes of "heading back" before the status turns amber (default 30)
+# returning_alert: 30             # minutes of "heading back" before the status turns amber (default 30, 0 = never)
 # low_battery: 15                 # % below which a waiting robot reads "Low battery" (default 15)
-# read_only: true                 # display only: every button is disabled and no command is ever sent (handy for demos and wall tablets)
+# read_only: true                 # display only: every button is disabled and no command is ever sent (useful for demos and wall tablets)
 ```
 
-How it behaves:
+**How it behaves, in plain words**
 
-- **Layout.** Fewer than three robots, or a card narrower than 320 px: one line per robot (the arrow shows more actions and a collapsed *Details* drawer). Otherwise a strip of chips (icon, short name, state colour, battery) and a panel for the chosen robot. Errors come first, then robots at work. With both kinds, an *Indoor | Garden* separator groups them (it never hides one kind). The chosen robot is not remembered between visits.
-- **Colours** (always with words too): green = working, cyan = heading back, amber = needs attention, red = problem, grey = at rest or offline. Charging is never green.
-- **Lawn mowers.** *Start* (and *Resume*) always needs **two taps within 4 seconds**; the first one shows the mower's name. There is no long press. *Pause* and *Return to base* are one tap. A mower has no Stop button, because Home Assistant does not offer one.
-- **Rain.** With `rain:` set, a mower cannot be started while it rains (*Rain: mowing blocked*; no manual override), a mower that is mowing shows *It's raining* and offers *Return to base* first (the card never sends anything by itself), and an unavailable weather entity shows *Weather unavailable* and keeps the two-tap confirmation, without blocking blindly. Vacuums are not affected.
-- **Never an active Start** when a robot is in error, unavailable or unknown (the button is greyed, not hidden).
-- **Battery.** The sensor you give in `battery:`, otherwise the robot's own `battery_level` attribute, otherwise "—". The card never guesses between two sensors.
-- **After a tap** the line says *Sending…*; if the robot's state has not changed a few seconds later, a message says there was no response (the card never shows a false success).
-- **Robot-specific texts** (a fan speed such as "Turbo", an error message) are shown exactly as the robot reports them, untranslated. The *Done* label appears for an hour only when this page saw the robot go from heading back to docked.
+- **How many robots, how they are shown.** Up to **12** robots (more are ignored, and so is a repeated one). With **1 to 4** robots, or on a narrow card (under 320 px), you get **one line per robot**: tap the arrow for the other actions and the *Details* drawer. With **5 or more** robots on a wide card you get a **strip of chips** (the name in full, the state in words, the battery) and the chosen robot's panel under it. Problems come first, then robots at work. If you have both vacuums and mowers, an *Indoor | Garden* heading groups them (nothing is hidden). The card never remembers which robot you looked at.
+- **Colours** (always with words too): green = working, cyan = heading back, amber = needs attention, red = problem, grey = at rest or offline. Charging is never green. A robot that has been heading back to base for more than `returning_alert` minutes turns amber.
+- **A lawn mower never starts with one tap.** *Start* and *Resume* ask you to **press the amber button a second time** (a countdown of 4 seconds and a *Cancel* button are shown, and the robot's name is in the message). Two taps that come too fast, or a key held down, do not count. If the robot or the rain changes while you wait, the question is cancelled. There is no long press. *Pause* and *Return to base* work with one tap. A mower has no *Stop*, because Home Assistant does not offer one.
+- **Rain.** With `rain:` set, the mower cannot be started while the weather entity says `rainy`, `pouring`, `lightning-rainy`, `lightning`, `snowy-rainy`, `snowy`, `hail` or `exceptional`, or while the rain `binary_sensor` is `on` (the exact list; `cloudy`, `fog`, `windy`… do not block). There is no manual override. A mower that is mowing when it starts to rain shows *It's raining* with *Return to base* as the first button (the card never sends anything by itself). If the weather entity is unavailable the card says *Weather unavailable* and still asks twice, without blocking blindly. If `rain` is not a `weather.*` or `binary_sensor.*` entity, a red warning is shown in the card (and in the editor): the mower is then **not** protected. Vacuums are not affected by rain.
+- **Error.** The main button is **Details** (opens the robot's page in Home Assistant) and the card shows the robot's own message when it gives one (*Problem: …*), otherwise *Needs help* and a hint to open the robot's app. *Start* stays greyed.
+- **Battery.** The sensor you give in `battery:`, otherwise the robot's own `battery_level`, otherwise "—". The card never guesses between two sensors.
+- **After a tap** the line says *Sending…*; if the robot's state has not changed a few seconds later, a message says there was no response (never a false success).
+- **Read-only** (`read_only: true`): a *Read-only* badge, every button disabled, **no command can be sent** (tap, keyboard or confirmation). It fails closed: any value other than `false`, `no`, `off` or `0` turns it on.
+- **Texts that come from the robot** (a fan speed such as "Turbo", an error message, an unusual state) are shown as the robot reports them, untranslated. *Done* is shown for an hour only when this page saw the robot go from heading back to docked.
 
 Not in this version: rooms and zones, consumables, maps, next run, and an error text for every brand.
 
