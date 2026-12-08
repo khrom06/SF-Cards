@@ -35,6 +35,7 @@ const SF_ED_CSS = `
   .detmsg { margin:0 0 8px; padding:8px 10px; border-radius:10px; font-weight:600; background:color-mix(in srgb, var(--primary-color) 14%, transparent); border:1px solid var(--primary-color); }
   .pick { margin:0 0 8px; padding:8px 10px; border:1px solid var(--divider-color); border-radius:10px; }
   .pick .pk { display:block; padding:4px 0; }
+  .pick .add { display:block; margin:6px 0 0; }
 `;
 
 // Loads HA's form components (loaded on demand by the frontend).

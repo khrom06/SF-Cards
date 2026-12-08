@@ -19,6 +19,28 @@
  * devices: [{ entity: switch.tv, name: TV, icon: mdi:television }]    # rows of the large size (default: found in the area)
  */
 const SF_ROOM_OPEN = ["window", "door", "opening", "garage_door"], SF_ROOM_OCC = ["occupancy", "motion", "presence"], SF_EID = /^[a-z0-9_]+\.[a-z0-9_]+$/i;
+// Several sensors of an area share the device class "temperature" without being the air temperature of the room: dew point, feels-like,
+// heat index, set points, probes… `sfTempRank` keeps the real thermometers, best first; `ambiguous` lists the ones it cannot tell apart.
+const SF_TEMP_NOT = /dew|frost|feel|apparent|heat_?index|humidex|wet_?bulb|wind_?chill|set_?point|consigne|target|threshold|limit|alarm|offset|delta|(^|_)(min|max|avg|average)(_|$)|cpu|soil|water|pool|probe|freez|fridge|congel|frigo|battery|boiler/;
+function sfTempRank(ids, states) {
+  const txt = (id) => (id.split(".")[1] + " " + String((states[id] && states[id].attributes && states[id].attributes.friendly_name) || "")).toLowerCase().replace(/[\s-]+/g, "_");
+  const plaus = (id) => { const s = states[id], v = s ? parseFloat(s.state) : NaN, f = /F/.test(String((s && s.attributes.unit_of_measurement) || "")); return isFinite(v) && v >= (f ? 41 : 5) && v <= (f ? 104 : 40) ? 2 : 0; };
+  const sc = (id) => plaus(id) + (/(^|_)(temperature|temp)$/.test(id.split(".")[1]) ? 1 : 0);
+  const ok = ids.filter((id) => !SF_TEMP_NOT.test(txt(id))).map((id, i) => ({ id, i, s: sc(id) })).sort((p, q) => q.s - p.s || p.i - q.i);
+  const top = ok.length ? ok[0].s : 0, best = ok.filter((x) => x.s === top).map((x) => x.id);
+  return { id: ok.length ? ok[0].id : "", ambiguous: best.length > 1 ? best : [] };
+}
+// The temperature sensors of an area (same rules as the card: visible, not diagnostic, in the area or on a device of the area).
+function sfAreaTemps(hass, area) {
+  if (!area || !hass || !hass.entities || !hass.states) return [];
+  const out = [];
+  for (const id of Object.keys(hass.entities).sort()) {
+    const e = hass.entities[id]; if (!e || e.hidden || e.entity_category || !SF_EID.test(id) || id.split(".")[0] !== "sensor") continue;
+    const dev = e.device_id && hass.devices ? hass.devices[e.device_id] : null, s = hass.states[id];
+    if ((e.area_id || (dev && dev.area_id)) === area && s && s.attributes && s.attributes.device_class === "temperature") out.push(id);
+  }
+  return out;
+}
 const SF_ROOM_ACT = { heating: "heat", cooling: "cool", drying: "dry", fan: "fan_only" };
 class SfRoomCard extends SfBase {
   defaults() { return { size: "auto" }; }
@@ -48,8 +70,8 @@ class SfRoomCard extends SfBase {
         : ["light", "cover", "climate", "media_player", "switch", "fan"].includes(d) ? d : "";
       if (k) (by[k] || (by[k] = [])).push(id);
     }
-    const roomLike = (id) => { const s = h.states[id], v = s ? parseFloat(s.state) : NaN, f = /F/.test(String((s && s.attributes.unit_of_measurement) || "")); return isFinite(v) && v >= (f ? 41 : 5) && v <= (f ? 104 : 40); };
-    if (by.temperature && by.temperature.length > 1) by.temperature.sort((p, q) => Number(roomLike(q)) - Number(roomLike(p)));
+    const tr = sfTempRank(by.temperature || [], h.states);   // not the dew point, not a probe; several real thermometers: the editor asks (_tempAsk)
+    by.temperature = tr.id ? [tr.id] : [];
     const one = (k) => (by[k] || [])[0] || "", reg = (id) => (typeof id === "string" && SF_EID.test(id) && !ex.has(id) ? id : "");
     this._ae = h.entities; this._ad = h.devices; this._aa = h.areas;
     const temp = reg(a.temperature_entity_id) || one("temperature"), td = temp && h.entities[temp] ? h.entities[temp].device_id : "";

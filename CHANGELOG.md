@@ -2,6 +2,18 @@
 
 All notable changes to SF Cards. Versions follow [semantic versioning](https://semver.org/).
 
+## [1.35.1] - 2026-12-09
+**Room card and generated dashboard: the dew point is no longer mistaken for the room temperature.**
+
+### Fixed
+- **Wrong temperature picked from an area.** Dew point, feels-like, heat index, wet bulb, set points and probes all report the "temperature" device class, so the first sensor found in the area (alphabetical order) could be one of them, e.g. `sensor.office_dew_point` before `sensor.office_temperature`. The room card and the generated dashboard (rooms and air quality) now leave those out and prefer a plausible value from a sensor named `…_temperature` / `…_temp`.
+
+### Added
+- **The editor asks instead of guessing.** When the area still has several real thermometers and no temperature is chosen, the room card editor lists them (name, entity, value) and writes your choice into `temperature`. A sensor you choose, or the one set in the Home Assistant area settings, always wins.
+
+#### For developers
+- `sfTempRank` (shared by the room card and the dashboard strategy) and `sfAreaTemps` in `src/29f-room.js`; tests for the dew point, probes, set points, °F, hostile names and the editor question.
+
 ## [1.35.0] - 2026-12-08
 **Built-in help, starting with the robots card: a sentence under every option, and a help page in your language.**
 

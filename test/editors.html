@@ -122,6 +122,21 @@ async function pass(label, tag, cfg, hass, act) {
     for (const [what, cfg, want] of [["health texts", { checks: ["sensor.f", one] }, { checks: [one] }], ["health map", { checks: map }, {}]]) { const r = await change("sf-health-card", cfg), g = { ...r.cfg }; delete g.theme; if (J(g) !== J(want)) fails.push(`sf-health-card: ${what}: emitted ${J(g)}`); }
   }
   if (window.__x) fails.push(`a payload executed ${window.__x} time(s)`);
+  // Room card: two real thermometers in the area and none chosen = the editor asks (the dew point is not offered); choosing writes `temperature`.
+  {
+    const T = (v, o) => ({ state: String(v), attributes: { device_class: "temperature", unit_of_measurement: "°C", ...o } });
+    const ids = ["sensor.o_dew_point", "sensor.o_temp", "sensor.o_hostile_temp"];
+    const h = { states: { "sensor.o_dew_point": T(9), "sensor.o_temp": T(21, { friendly_name: "Office" }), "sensor.o_hostile_temp": T(22, { friendly_name: "<img src=x onerror=window.__x=1>" }) }, areas: { office: { area_id: "office", name: "Office" } }, devices: {},
+      entities: Object.fromEntries(ids.map((id) => [id, { entity_id: id, area_id: "office" }])), locale: { language: "en" }, language: "en", callWS: () => Promise.resolve([]) };
+    const ed = document.createElement("sf-room-card-editor"); ed.hass = h; const out = []; ed.addEventListener("config-changed", (e) => out.push(e.detail.config)); ed.setConfig({ area: "office" }); document.body.appendChild(ed); await wait(50);
+    const bs = [...ed.shadowRoot.querySelectorAll(".pick button")];
+    if (bs.length !== 2 || bs.some((b) => /dew/.test(b.textContent))) fails.push("room editor: expected the 2 thermometers (not the dew point), got " + bs.map((b) => b.textContent).join(" | "));
+    if (ed.shadowRoot.querySelector(".pick img") || window.__x) fails.push("room editor: a hostile name must stay text");
+    if (bs[0]) { bs[0].click(); await wait(50); if (!out.length || out[out.length - 1].temperature !== "sensor.o_hostile_temp" && out[out.length - 1].temperature !== "sensor.o_temp") fails.push("room editor: choosing a sensor must write `temperature`"); if (ed.shadowRoot.querySelector(".pick")) fails.push("room editor: once chosen, the question goes away"); }
+    ed.remove();
+    const e2 = document.createElement("sf-room-card-editor"); e2.hass = { ...h, states: { ...h.states, "sensor.o_hostile_temp": T(22, { friendly_name: "Feels like" }) } }; e2.setConfig({ area: "office" }); document.body.appendChild(e2); await wait(50);
+    if (e2.shadowRoot.querySelector(".pick")) fails.push("room editor: one real thermometer = nothing to ask"); e2.remove();
+  }
   // Help (pilot: the robots card): a "? Help" link that only carries the card name and the language, and one sentence of help under every option, in the 11 languages.
   {
     const langs = ["fr", "en", "es", "de", "nl", "it", "pt", "pl", "ru", "zh", "ar"], T = __SF.SF_T, flat = (sc) => sc.flatMap((f) => f.schema ? flat(f.schema) : [f.name]);
