@@ -43,7 +43,10 @@ const sfRbNum = (v, d) => (typeof v === "number" && isFinite(v) ? v : typeof v =
 const SF_RB_MAPDOM = ["camera", "image"];
 // The map picture: only a same-origin path ("/api/camera_proxy/...", "/api/image_proxy/...") or an inline image. An absolute URL is refused here even though
 // sfSafeUrl accepts http(s) for other cards: the browser must never contact another host because of a robot's attribute.
-function sfRbMapUrl(u) { const x = sfSafeUrl(u); return /^https?:/i.test(x) ? "" : x; }
+// Only strings; a path is capped at 8 KB and an inline image at 300 KB.
+function sfRbMapUrl(u) { if (typeof u !== "string") return ""; const x = sfSafeUrl(u); if (/^https?:/i.test(x)) return ""; return x.length > (/^data:/i.test(x) ? 300000 : 8192) ? "" : x; }
+// The one rule for a robot's `map` (the card and sfValidate use it): a trimmed string, camera.* or image.*.
+function sfRbMapOk(m) { return typeof m === "string" && SF_EID.test(m.trim()) && SF_RB_MAPDOM.includes(m.trim().split(".")[0]); }
 const SF_RB_WORK = new Set(["cleaning", "sweeping", "mopping", "mowing", "returning"]);
 // The configured robots: strings or objects, a valid vacuum / lawn_mower entity id each, no duplicate, at most 12.
 function sfRbList(c) {
@@ -55,8 +58,7 @@ function sfRbList(c) {
     seen.add(id);
     out.push({ id, dom: id.split(".")[0], name: typeof o.name === "string" ? o.name.slice(0, 60) : "", battery: typeof o.battery === "string" && SF_EID.test(o.battery) ? o.battery : "",
       icon: typeof o.icon === "string" && /^[a-z0-9_-]+:[a-z0-9_-]+$/i.test(o.icon) ? o.icon : "",
-      map: typeof o.map === "string" && SF_EID.test(o.map.trim()) && SF_RB_MAPDOM.includes(o.map.trim().split(".")[0]) ? o.map.trim() : "",
-      mapBad: o.map !== undefined && o.map !== null && o.map !== "" && !(typeof o.map === "string" && SF_EID.test(o.map.trim()) && SF_RB_MAPDOM.includes(o.map.trim().split(".")[0])) });
+      map: sfRbMapOk(o.map) ? o.map.trim() : "", mapBad: o.map !== undefined && o.map !== null && o.map !== "" && !sfRbMapOk(o.map) });
     if (out.length >= 12) break;
   }
   return out;
@@ -170,7 +172,8 @@ class SfRobotsCard extends SfBase {
     if (!i.mapId) return "";
     const s = this.st(i.mapId); if (!s || s.state === "unavailable" || s.state === "unknown") return "";
     const url = sfRbMapUrl(s.attributes && s.attributes.entity_picture); if (!url) return "";
-    return `<div class="mp"><img src="${this.esc(url)}" alt="${this.esc(this.t("robots.map_alt", { name: i.name }))}" loading="lazy" decoding="async" referrerpolicy="no-referrer"></div>`;
+    const ago = this.ago(i.mapId);
+    return `<div class="mp"><div class="mt">${this.esc(this.t("robots.map_title"))}</div><img src="${this.esc(url)}" alt="${this.esc(this.t("robots.map_alt", { name: i.name }))}" loading="lazy" decoding="async" referrerpolicy="no-referrer">${ago ? `<div class="mu">${this.esc(this.t("robots.updated", { t: ago }))}</div>` : ""}</div>`;
   }
   _btn(b, cls) {
     const body = `${this.icon(b.icon, 18)}<span>${this.esc(b.label)}</span>`;
@@ -202,8 +205,8 @@ class SfRobotsCard extends SfBase {
     const shown = acts.direct, rest = acts.others.filter((b) => b !== shown);
     const sec = rest.map((b) => this._btn(b, "")).join("");
     const note = (i.hint ? `<div class="why">${this.esc(i.hint)}</div>` : "") + (acts.why ? `<div class="why">${this.esc(this.t(acts.why))}</div>` : "");
-    const dr = `<details class="dr" data-dr="${this.esc(i.id)}"${this._dro && this._dro.has(i.id) ? " open" : ""}><summary>${this.esc(this.t("robots.details"))}</summary>${this._fan(i, acts)}${this._map(i)}
-      <div class="dl"><span>${this.esc(this.ago(i.id))}</span></div><button type="button" class="btn rb" data-e="${this.esc(i.id)}">${this.icon("mdi:open-in-new", 16)}<span>${this.esc(this.t("robots.open_ha"))}</span></button></details>`;
+    const dr = `<details class="dr" data-dr="${this.esc(i.id)}"${(i.mapId && this._map(i) ? !(this._drc && this._drc.has(i.id)) : this._dro && this._dro.has(i.id)) ? " open" : ""}><summary>${this.esc(this.t("robots.details"))}</summary>${this._fan(i, acts)}${this._map(i)}
+      ${this.ago(i.id) ? `<div class="dl"><span>${this.esc(this.ago(i.id))}</span></div>` : ""}<button type="button" class="btn rb" data-e="${this.esc(i.id)}">${this.icon("mdi:open-in-new", 16)}<span>${this.esc(this.t("robots.open_ha"))}</span></button></details>`;
     const cls = `rb-row s-${i.cls}${i.wait ? " wait" : ""}`;
     if (big) {
       const R = 26, C = 2 * Math.PI * R, dash = i.bat === null ? 0 : (C * i.bat) / 100;
@@ -252,6 +255,8 @@ class SfRobotsCard extends SfBase {
       .line2 .pri { flex:1 1 auto; min-width:0; }
       .line2 .btn { min-width:0; }
       .mp { margin:8px 0; border-radius:10px; overflow:hidden; border:1px solid rgb(var(--sf-cyan-rgb) / .25); background:rgb(var(--sf-fg-rgb) / .05); }
+      .mp .mt { padding:6px 10px 0; font-size:13px; color:${SF_C.text}; font-weight:700; }
+      .mp .mu { padding:0 10px 6px; font-size:12px; color:${SF_C.dim}; }
       .mp img { display:block; width:100%; max-height:260px; object-fit:contain; }
       .snd { color:${SF_C.dim}; font-size:12px; }
       .ic { display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; flex:none; border:0; border-radius:10px; background:transparent; color:var(--ac); cursor:pointer; padding:0; }
@@ -266,6 +271,7 @@ class SfRobotsCard extends SfBase {
       .rb:disabled span { opacity:.8; }
       .why { font-size:13px; color:${SF_C.text}; }
       .arm { flex:1 1 100%; display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:14px; color:${SF_C.amber}; }
+      [data-call].armed { animation:none; color:var(--sf-strong) !important; background:rgb(var(--sf-amber-rgb) / .2) !important; border-width:2px; font-weight:700; }   /* steady (no pulsing): readable at every moment and for reduced motion */
       .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
       .ronote { font-size:13px; color:${SF_C.text}; }
       .tg { min-height:44px; padding:0 10px; gap:4px; flex:none; }
@@ -376,7 +382,9 @@ class SfRobotsCard extends SfBase {
       const t = this._tog || (this._tog = new Set()), id = el.dataset.tg; if (t.has(id)) t.delete(id); else t.add(id);
       this._lastHtml = null; this._schedule(); }));
     root.querySelectorAll("details[data-dr]").forEach((el) => el.addEventListener("toggle", () => {
-      const s = this._dro || (this._dro = new Set()); if (el.open) s.add(el.dataset.dr); else s.delete(el.dataset.dr); }));
+      const s = this._dro || (this._dro = new Set()), c = this._drc || (this._drc = new Set()); if (el.open) { s.add(el.dataset.dr); c.delete(el.dataset.dr); } else { s.delete(el.dataset.dr); c.add(el.dataset.dr); } }));
+    // a map that cannot be loaded (expired token, 404, Home Assistant restarting): the whole box goes away; the next render tries again
+    root.querySelectorAll(".mp img").forEach((im) => im.addEventListener("error", () => { const m = im.closest(".mp"); if (m) m.remove(); }, { once: true }));
   }
   getCardSize() { return 4; }
   getGridOptions() { return { columns: 12, rows: "auto", min_columns: 4 }; }

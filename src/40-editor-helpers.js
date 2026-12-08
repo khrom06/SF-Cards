@@ -30,6 +30,7 @@ const SF_ED_CSS = `
   button.del.armed { background:var(--error-color); color:#fff; border-color:var(--error-color); }
   button.add { width:100%; padding:8px; border-style:dashed; color:var(--primary-color); }
   button.add.prim { margin:0 0 8px; padding:12px; border-style:solid; background:var(--primary-color); color:var(--text-primary-color, #fff); font-weight:600; }
+  .detmsg { margin:0 0 8px; padding:8px 10px; border-radius:10px; font-weight:600; background:color-mix(in srgb, var(--primary-color) 14%, transparent); border:1px solid var(--primary-color); }
   .pick { margin:0 0 8px; padding:8px 10px; border:1px solid var(--divider-color); border-radius:10px; }
   .pick .pk { display:block; padding:4px 0; }
 `;

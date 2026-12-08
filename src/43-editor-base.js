@@ -36,7 +36,8 @@ class SfEditorBase extends HTMLElement {
     let b = root.querySelector(".req");
     if (!b) { b = document.createElement("div"); b.className = "req"; const w = root.querySelector("div"); if (w) w.prepend(b); }
     b.hidden = !miss.length;
-    b.textContent = miss.length ? `${this._t("editor.missing_required_fields")} : ${miss.map((m) => this._t(m)).join(" · ")}` : "";
+    const soft = miss.length === 1 && miss[0] === "robots.need";   // the robots card asks gently: no scary prefix
+    b.textContent = !miss.length ? "" : (soft ? "" : this._t("editor.missing_required_fields") + " : ") + miss.map((m) => this._t(m)).join(" · ");
     // probable mistakes (typos, wrong types / ranges): informative only, never blocks saving
     const warns = sfValidate(sfCanon(this.localName.replace(/-editor$/, "")), this._config || {}, this._hass && this._hass.states, this._hass && this._hass.entities);
     let w = root.querySelector(".warnings");
@@ -214,15 +215,16 @@ class SfEditorBase extends HTMLElement {
         if (!found.length) { panel.textContent = this._t("robots.ed_none"); return; }
         const hd = document.createElement("div"); hd.textContent = this._t("robots.ed_pick"); panel.appendChild(hd);
         const boxes = found.map((f, k) => { const l = document.createElement("label"); l.className = "pk"; const c = document.createElement("input"); c.type = "checkbox"; c.checked = k < room; l.append(c, " " + f.label + (f.label === f.entity ? "" : " (" + f.entity + ")")); panel.appendChild(l); return c; });
-        const ok = document.createElement("button"); ok.className = "add"; ok.textContent = this._t("robots.ed_add_sel");
+        const ok = document.createElement("button"); ok.className = "add prim"; ok.textContent = this._t("robots.ed_add_sel");
         ok.addEventListener("click", () => {
           const have = new Set(arr.map((x) => x && x.entity)), left = ls.max ? Math.max(0, ls.max - arr.length) : room;   // evaluated at click time: a second click can never exceed the cap or duplicate
           const pick = found.filter((f, k) => boxes[k].checked && !have.has(f.entity)).slice(0, left).map((f) => (f.map ? { entity: f.entity, map: f.map } : { entity: f.entity }));
-          if (pick.length) { arr.push(...pick); changed(); rebuild(); msg("robots.ed_found", pick.length); } else panel.hidden = true;
+          if (pick.length) { arr.push(...pick); this._detMsg = this._t("robots.ed_found").replace("{n}", pick.length) + (pick.some((p) => p.map) ? " " + this._t("robots.ed_map_auto") : ""); changed(); rebuild(); msg("robots.ed_found", pick.length); } else panel.hidden = true;
         });
         panel.appendChild(ok);
       });
       box.insertBefore(det, h.nextSibling); box.insertBefore(panel, det.nextSibling);
+      if (this._detMsg) { const nt = document.createElement("div"); nt.className = "detmsg"; nt.setAttribute("role", "status"); nt.textContent = this._detMsg; box.insertBefore(nt, panel.nextSibling); this._detMsg = ""; }   // visible, not only a toast
     }
     return box;
   }

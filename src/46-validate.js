@@ -98,7 +98,7 @@ function sfValidate(tag, cfg, states, registry) {
     sfCheckLists(spec, cfg, "", out);
     if (tag === "sf-robots-card") {
       const r = cfg.rain; if (r !== undefined && r !== null && r !== "" && !(typeof r === "string" && /^(weather|binary_sensor)\.[a-z0-9_]+$/i.test(r))) out.push({ path: "rain", msg: "must be a weather.* or binary_sensor.* entity, otherwise the rain lock does not work (the mower is NOT protected)" });
-      (Array.isArray(cfg.robots) ? cfg.robots : []).forEach((x, n) => { if (x && typeof x === "object" && x.map !== undefined && x.map !== null && x.map !== "" && !(typeof x.map === "string" && /^(camera|image)\.[a-z0-9_]+$/i.test(x.map))) out.push({ path: "robots." + n + ".map", msg: "must be a camera.* or image.* entity, otherwise no map is shown" }); });
+      (Array.isArray(cfg.robots) ? cfg.robots : []).forEach((x, n) => { if (x && typeof x === "object" && x.map !== undefined && x.map !== null && x.map !== "" && !sfRbMapOk(x.map)) out.push({ path: "robots." + n + ".map", msg: "must be a camera.* or image.* entity, otherwise no map is shown" }); });
       const ro = cfg.read_only; if (ro !== undefined && ro !== true && ro !== false) out.push({ path: "read_only", msg: "use true or false; any other value except false, no, off and 0 turns the card read-only" });
     }
   } catch (e) { /* validation must never break a card */ } finally { sfValidateStates = null; sfValidateReg = null; }

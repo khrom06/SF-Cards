@@ -1991,6 +1991,7 @@ __SF.SF_HOOK.tr = (lang, key) => {
     const box = (w) => { const b = document.createElement("div"); b.style.width = w + "px"; document.body.appendChild(b); return b; };
     const card = async (cfg, st, w = 600) => { const b = box(w), el = document.createElement("sf-robots-card"); el.setConfig(cfg); b.appendChild(el); el.hass = mkr(st); await wait(80); el._box = b; return el; };
     const done = (el) => el._box.remove();
+    const cardW = async (cfg, st, w = 600) => { const b = box(w), el = document.createElement("sf-robots-card"); el._imgs = []; new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.querySelectorAll) n.querySelectorAll(".mp img").forEach((i) => el._imgs.push(i.getAttribute("src"))); }))).observe(el.attachShadow ? (el.shadowRoot || el.attachShadow({ mode: "open" })) : el, { childList: true, subtree: true }); el.setConfig(cfg); b.appendChild(el); el.hass = mkr(st); await wait(80); el._box = b; return el; };
     const sr = (el) => el.shadowRoot, q = (el, sel) => [...sr(el).querySelectorAll(sel)], txt = (el) => (sr(el).querySelector(".hud") || sr(el)).textContent.replace(/\s+/g, " ");
     const calling = (el) => q(el, "[data-call]").map((x) => x.dataset.call);
     // 1. features per domain: a mower has no Stop / Locate / fan speed; a vacuum without features has no action at all
@@ -2156,7 +2157,7 @@ __SF.SF_HOOK.tr = (lang, key) => {
       const e2 = await card({ robots: ["lawn_mower.m1"], read_only: true }, { "lawn_mower.m1": S("docked", { supported_features: MOW }) }, 400); if (!/turned off on purpose/.test(txt(e2))) fail("robots: read-only explains why the buttons are off"); done(e2);
       const e3 = await card({ robots: ["vacuum.v1"] }, { "vacuum.v1": S("unavailable", {}) }, 400); if (!/check that it is on/.test(txt(e3))) fail("robots: an offline robot explains why"); done(e3); }
     // (19) "card to complete" says how; (21) gender in French
-    { const el = await card({ robots: [] }, {}, 400); if (!/Detect my robots/.test(txt(el)) || !/README/.test(txt(el))) fail("robots: the 'card to complete' message must say how: " + txt(el)); done(el);
+    { const el = await card({ robots: [] }, {}, 400); if (!/Detect my robots/.test(txt(el)) || /README|YAML/.test(txt(el))) fail("robots: the 'card to complete' message must say how, in plain words: " + txt(el)); done(el);
       const b = box(400), e2 = document.createElement("sf-robots-card"); e2.setConfig({ robots: ["lawn_mower.m1", "vacuum.v1"] }); b.appendChild(e2); e2.hass = { ...mkr({ "lawn_mower.m1": S("returning", { supported_features: MOW }), "vacuum.v1": S("returning", { supported_features: VAC }) }), locale: { language: "fr" }, language: "fr" }; await wait(80);
       const w = q(e2, ".stt").map((x) => x.textContent); if (!w.includes("Elle rentre à sa base") || !w.includes("Il rentre à sa base")) fail("robots: French agreement for the mower: " + w.join(" | ")); b.remove(); }
     // --- fix round 2: regression tests ---
@@ -2218,13 +2219,55 @@ __SF.SF_HOOK.tr = (lang, key) => {
       el = await card({ robots: [{ entity: "vacuum.v1", map: "camera.gone" }] }, { "vacuum.v1": S("docked", { supported_features: VAC }) }, 600); await open(el); if (q(el, ".mp").length || /must be/.test(txt(el))) fail("robots map: a missing entity is silent"); done(el);
       for (const bad of ["javascript:alert(1)", "//evil.example/m.png", "/\\evil.example/m.png", "https://evil.example/m.png", "http://evil.example/m.png", "\t//evil.example/x", "data:text/html;base64,PHA+", " javascript:1", 5, {}, ["x"]]) {
         el = await card(cfg, states(bad, bad), 600); await open(el); if (q(el, ".mp img").length) fail("robots map: hostile entity_picture accepted: " + JSON.stringify(bad)); if (/evil\.example|javascript:/i.test(sr(el).innerHTML.replace(/<style[\s\S]*?<\/style>/g, ""))) fail("robots map: hostile url leaked into the page: " + JSON.stringify(bad)); done(el); }
-      el = await card(cfg, states("/api/camera_proxy/camera.m1?token=abc", "/api/image_proxy/image.m2?token=def"), 600); await open(el); if (q(el, ".mp img").length !== 2) fail("robots map: a same-origin proxy path must be shown"); done(el);
+      el = await cardW(cfg, states("/api/camera_proxy/camera.m1?token=abc", "/api/image_proxy/image.m2?token=def"), 600); await open(el); if (new Set(el._imgs).size !== 2) fail("robots map: a same-origin proxy path must be shown"); done(el);
       el = await card({ robots: [{ entity: "vacuum.v1", map: "sensor.m1" }, { entity: "vacuum.v2", map: 5 }] }, { "vacuum.v1": S("docked", { supported_features: VAC }), "vacuum.v2": S("docked", { supported_features: VAC }), "sensor.m1": S("1", { entity_picture: PX }) }, 600); await open(el);
       if (q(el, ".mp").length || q(el, ".bn.warn").length < 2 || !/camera\.\* or image\.\*/.test(txt(el))) fail("robots map: a wrong domain must warn visibly and show no map: " + txt(el)); done(el);
       { const w = __SF.sfValidate("sf-robots-card", { robots: [{ entity: "vacuum.v1", map: "sensor.m1" }] }, {}); if (!JSON.stringify(w).includes("robots.0.map")) fail("robots map: validation must flag a wrong domain: " + JSON.stringify(w)); }
       el = await card({ ...cfg, read_only: true }, states(PX, PX), 600); await open(el); if (q(el, ".mp img").length !== 2) fail("robots map: the map must show in read-only"); calls.length = 0; q(el, "button, [data-call]").forEach((b) => b.click()); q(el, ".mp img").forEach((b) => b.click()); await wait(700); if (calls.length) fail("robots map: read-only made a service call: " + JSON.stringify(calls)); done(el);
-      el = await card(cfg, states("/api/camera_proxy/camera.m1?token=a", PX), 600); await open(el); const h1 = q(el, ".mp img")[0].getAttribute("src"); el.hass = mkr(states("/api/camera_proxy/camera.m1?token=b", PX)); await wait(80); if (q(el, ".mp img")[0].getAttribute("src") === h1) fail("robots map: a new entity_picture must refresh the map"); done(el);
+      el = await cardW(cfg, states("/api/camera_proxy/camera.m1?token=a", PX), 600); await open(el); el.hass = mkr(states("/api/camera_proxy/camera.m1?token=b", PX)); await wait(80); if (!el._imgs.some((u) => /token=a/.test(u)) || !el._imgs.some((u) => /token=b/.test(u))) fail("robots map: a new entity_picture must refresh the map: " + JSON.stringify(el._imgs)); done(el);
       el = await card({ robots: [cfg.robots[0], "vacuum.v2", "vacuum.v3", "vacuum.v4", "vacuum.v5"] }, { ...states(PX, PX), "vacuum.v3": S("docked", { supported_features: VAC }), "vacuum.v4": S("docked", { supported_features: VAC }), "vacuum.v5": S("docked", { supported_features: VAC }) }, 700); await open(el); if (q(el, ".mp img").length !== 1) fail("robots map: the panel shows the selected robot's map"); done(el); }
+    // --- pre-PR round: map robustness, map UX, editor wording, armed contrast ---
+    { const PX = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+      const cfg = { robots: [{ entity: "vacuum.v1", map: "camera.m1" }] };
+      const st = (pic, extra) => ({ "vacuum.v1": S("docked", { friendly_name: "Living room vacuum", supported_features: VAC }), "camera.m1": { ...S("idle", { entity_picture: pic }), ...extra } });
+      const expand = async (el) => { if (!q(el, "details.dr").length) q(el, ".tg").forEach((b) => b.click()); await wait(60); };   // a single robot is already expanded
+      // a broken picture removes the whole map box
+      let el = await card(cfg, st(PX)); await expand(el); if (q(el, ".mp").length !== 1) fail("robots map: the map box is expected before the error");
+      q(el, ".mp img")[0].dispatchEvent(new Event("error")); await wait(20); if (q(el, ".mp").length) fail("robots map: a broken picture must remove the whole box"); done(el);
+      // caps and types
+      for (const bad of [["/api/x.png"], "/" + "a".repeat(9000), "data:image/png;base64," + "A".repeat(300100)]) { el = await card(cfg, st(bad)); await expand(el); if (q(el, ".mp img").length) fail("robots map: oversized or non-string picture accepted: " + String(bad).slice(0, 30)); done(el); }
+      el = await cardW(cfg, st("/" + "a".repeat(8000))); await expand(el); if (el._imgs.length < 1) fail("robots map: a normal long path must work"); done(el);
+      // validation and card agree (trim yes, case no)
+      for (const [m, warn] of [[" camera.m1 ", false], ["CAMERA.M1", true], ["image.x", false], ["sensor.x", true], [["camera.a"], true]]) {
+        const w = JSON.stringify(__SF.sfValidate("sf-robots-card", { robots: [{ entity: "vacuum.v1", map: m }] }, {})).includes("robots.0.map");
+        if (w !== warn) fail("robots map: validation for " + JSON.stringify(m) + " should " + (warn ? "" : "not ") + "warn");
+        const e2 = await card({ robots: [{ entity: "vacuum.v1", map: m }] }, st(PX)); const bad = q(e2, ".bn.warn").length > 0; if (bad !== warn) fail("robots map: the card disagrees with validation for " + JSON.stringify(m)); done(e2); }
+      // title, updated line, default-open, user can close
+      el = await card(cfg, st(PX)); await expand(el);
+      if (!/Map/.test(q(el, ".mp .mt")[0].textContent) || !/Updated/.test(q(el, ".mp .mu")[0].textContent)) fail("robots map: a title and an 'Updated ...' line are expected: " + txt(el));
+      if (!q(el, "details.dr")[0].open) fail("robots map: the Details panel opens by itself when there is a map");
+      q(el, "details.dr")[0].open = false; q(el, "details.dr")[0].dispatchEvent(new Event("toggle")); el.hass = mkr(st(PX)); el._lastHtml = null; el._schedule(); await wait(60);
+      if (q(el, "details.dr")[0].open) fail("robots map: a panel the user closed stays closed"); done(el);
+      for (const lc of ["garbage", null]) { const s2 = st(PX); delete s2["camera.m1"].last_changed; if (lc !== undefined) s2["camera.m1"].last_changed = lc; delete s2["vacuum.v1"].last_changed; if (lc !== undefined) s2["vacuum.v1"].last_changed = lc;
+        el = await card(cfg, s2); await expand(el); if (/NaN|Invalid/.test(txt(el)) || q(el, ".mp .mu").length) fail("robots map: no usable time: the line must be hidden, never NaN: " + txt(el)); done(el); }
+      // a robot without a map keeps its Details closed
+      el = await card({ robots: ["vacuum.v1"] }, st(PX)); await expand(el); if (q(el, "details.dr")[0].open) fail("robots map: no map, Details stays closed"); done(el);
+      // armed button: steady (no pulsing) and AA contrast in both themes
+      const lum = (h) => { const c = [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+      const mix = (a, b, t) => "#" + [1, 3, 5].map((k) => Math.round(parseInt(a.slice(k, k + 2), 16) * t + parseInt(b.slice(k, k + 2), 16) * (1 - t)).toString(16).padStart(2, "0")).join("");
+      for (const [theme, bg] of [["dark", "#07121c"], ["light", "#ffffff"]]) {
+        const e3 = await card({ theme, robots: ["lawn_mower.g1"] }, { "lawn_mower.g1": S("docked", { supported_features: MOW }) }); e3._config.theme = theme; e3._lastHtml = null; e3._schedule(); await wait(60);
+        const b = q(e3, '[data-call="lawn_mower.start_mowing"]')[0]; b.click(); await wait(100);
+        const cs = getComputedStyle(b), am = getComputedStyle(e3).getPropertyValue("--sf-strong").trim().replace(/^#(.)(.)(.)$/, "#$1$1$2$2$3$3"), amb = getComputedStyle(e3).getPropertyValue("--sf-amber").trim();
+        if (cs.animationName !== "none") fail("robots: the armed button must not pulse (" + theme + ")");
+        if (/^#[0-9a-f]{6}$/i.test(am)) { const tint = mix(amb, bg, 0.2), L1 = lum(am), L2 = lum(tint), r = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05); if (r < 4.5) fail(`robots: armed label contrast ${r.toFixed(2)} < 4.5 (${theme})`); } else fail("robots: could not read --sf-strong in " + theme + ": " + am);
+        done(e3); }
+      // editor: friendly empty state, primary Add selected, visible confirmation, card title label, auto map note
+      const ed = document.createElement("sf-robots-card-editor"); ed.hass = { states: { "vacuum.hall_robot": S("docked"), "camera.hall_map": S("idle") }, entities: { "vacuum.hall_robot": { device_id: "d1" }, "camera.hall_map": { device_id: "d1" } }, locale: { language: "en" } }; ed.setConfig({ robots: [] }); document.body.appendChild(ed); await wait(60);
+      const edt = ed.shadowRoot.textContent; if (/Missing required|YAML|README/.test(edt) || !/Add your first robot: press .Detect my robots., or add one by hand\./.test(edt)) fail("robots editor: friendly empty-state text expected: " + edt.slice(0, 200));
+      if (!/Advanced settings \(rain, read-only/.test(edt)) { /* the label lives in the fold summary */ if (!/read-only/.test(ed.shadowRoot.innerHTML)) fail("robots editor: Advanced settings must mention read-only"); }
+      ed.shadowRoot.querySelector("button.add.prim").click(); await wait(20); const addSel = [...ed.shadowRoot.querySelectorAll(".pick button.add")][0]; if (!addSel || !addSel.classList.contains("prim")) fail("robots editor: Add selected must be a filled primary button");
+      addSel.click(); await wait(40); const dm = ed.shadowRoot.querySelector(".detmsg"); if (!dm || !/Robots added: 1/.test(dm.textContent) || !/Map picked automatically, change it if wrong/.test(dm.textContent)) fail("robots editor: a visible 'Robots added' + auto-map note expected: " + (dm && dm.textContent)); ed.remove(); }
     // lifecycle: no timer or message left after the card is removed
     { const el = await card({ robots: ["vacuum.v1"] }, { "vacuum.v1": S("returning", { supported_features: VAC }) }, 600); sr(el).querySelector('[data-call="vacuum.pause"]').click(); done(el); await wait(8400);
       if (document.getElementById("sf-toast")) fail("robots: a message appeared for a removed card"); }

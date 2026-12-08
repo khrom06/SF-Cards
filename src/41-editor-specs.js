@@ -349,7 +349,7 @@ const SF_SPECS = {
     title: "robots.title",
     stub: { robots: [] },
     norm: (c) => { if (Array.isArray(c.robots)) c.robots = c.robots.map((e) => (typeof e === "string" ? { entity: e } : e)).filter((e) => e && typeof e === "object"); },
-    labels: { rain: "robots.ed_rain", returning_alert: "robots.ed_return_min", low_battery: "robots.ed_low", read_only: "robots.ed_readonly", battery: "robots.ed_battery", map: "robots.ed_map", name: "robots.ed_name" },
+    labels: { title: "robots.ed_title", rain: "robots.ed_rain", returning_alert: "robots.ed_return_min", low_battery: "robots.ed_low", read_only: "robots.ed_readonly", battery: "robots.ed_battery", map: "robots.ed_map", name: "robots.ed_name" },
     listsFirst: true,   // the robots and "Detect my robots" come first, the settings are folded below
     fields: () => [sfT("title")],
     advanced: () => [sfE("rain", ["weather", "binary_sensor"]), sfG(sfN("returning_alert", 0, 240), sfN("low_battery", 0, 100)), sfB("read_only")],
