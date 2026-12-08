@@ -2,6 +2,11 @@
 
 All notable changes to SF Cards. Versions follow [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+- **Automations card:** the decorative sweep over the "last 24 h" strip is gone. It restarted from the left every time the card redrew (each automation run, every minute), so it looked random and carried no information.
+
 ## [1.35.1] - 2026-12-09
 **Room card and generated dashboard: the dew point is no longer mistaken for the room temperature.**
 
