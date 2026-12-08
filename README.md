@@ -438,7 +438,7 @@ Without solar the card shows consumption and cost only. The automatic dashboard 
 ```yaml
 type: custom:sf-robots-card
 robots:
-  - { entity: vacuum.living_room, name: Living room, battery: sensor.living_room_vacuum_battery }
+  - { entity: vacuum.living_room, name: Living room, battery: sensor.living_room_vacuum_battery, map: camera.living_room_vacuum_map }
   - { entity: vacuum.upstairs, name: Upstairs, icon: mdi:robot-vacuum-variant }
   - { entity: lawn_mower.garden, name: Garden mower, battery: sensor.garden_mower_battery }
 rain: weather.home                # optional: a weather.* or binary_sensor.* entity
@@ -446,6 +446,8 @@ rain: weather.home                # optional: a weather.* or binary_sensor.* ent
 # low_battery: 15                 # % below which a waiting robot reads "Low battery" (default 15)
 # read_only: true                 # display only: every button is disabled and no command is ever sent (useful for demos and wall tablets)
 ```
+
+**The map (optional, display only).** Give a robot a `map:` (a `camera.*` or `image.*` entity) and its picture appears inside the robot's *Details* drawer, for vacuums and for lawn mowers. It needs the map entity your robot integration provides (not every integration has one). The card only shows the picture Home Assistant already serves for that entity; it has no tap zones, sends no command, and works in `read_only`. If the entity has no picture right now, nothing is shown (no error, nothing moves). A `map:` that is not a `camera.*` or `image.*` entity shows an amber warning in the card and in the editor. Only pictures served by your own Home Assistant (or inline images) are used: an external address is never loaded. In the editor, *Detect my robots* fills the map only when exactly one camera or image belongs to the same device as the robot.
 
 **How it behaves, in plain words**
 

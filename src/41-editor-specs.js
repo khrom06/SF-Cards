@@ -349,12 +349,12 @@ const SF_SPECS = {
     title: "robots.title",
     stub: { robots: [] },
     norm: (c) => { if (Array.isArray(c.robots)) c.robots = c.robots.map((e) => (typeof e === "string" ? { entity: e } : e)).filter((e) => e && typeof e === "object"); },
-    labels: { rain: "robots.ed_rain", returning_alert: "robots.ed_return_min", low_battery: "robots.ed_low", read_only: "robots.ed_readonly", battery: "robots.ed_battery", name: "robots.ed_name" },
+    labels: { rain: "robots.ed_rain", returning_alert: "robots.ed_return_min", low_battery: "robots.ed_low", read_only: "robots.ed_readonly", battery: "robots.ed_battery", map: "robots.ed_map", name: "robots.ed_name" },
     listsFirst: true,   // the robots and "Detect my robots" come first, the settings are folded below
     fields: () => [sfT("title")],
     advanced: () => [sfE("rain", ["weather", "binary_sensor"]), sfG(sfN("returning_alert", 0, 240), sfN("low_battery", 0, 100)), sfB("read_only")],
     lists: [{ key: "robots", title: "robots.title", add: "robots.ed_add", item: "robots.ed_item", itemTitle: (x, h) => x.name || sfRbFriendly(h, x.entity), max: 12, detect: sfRbDetect, new: () => ({}),
-      schema: () => [sfE("entity", ["vacuum", "lawn_mower"]), sfG(sfT("name"), sfI("icon")), sfE("battery", "sensor")] }],
+      schema: () => [sfE("entity", ["vacuum", "lawn_mower"]), sfG(sfT("name"), sfI("icon")), sfE("battery", "sensor"), sfE("map", ["camera", "image"])] }],
   },
   "sf-report-card": {
     title: "Bilan énergie",

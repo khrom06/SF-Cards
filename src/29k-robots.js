@@ -40,6 +40,10 @@ function sfRbRO(c) {
   return !(typeof v === "string" && /^(false|no|off|0)$/i.test(v.trim()));
 }
 const sfRbNum = (v, d) => (typeof v === "number" && isFinite(v) ? v : typeof v === "string" && v.trim() !== "" && isFinite(Number(v)) ? Number(v) : d);
+const SF_RB_MAPDOM = ["camera", "image"];
+// The map picture: only a same-origin path ("/api/camera_proxy/...", "/api/image_proxy/...") or an inline image. An absolute URL is refused here even though
+// sfSafeUrl accepts http(s) for other cards: the browser must never contact another host because of a robot's attribute.
+function sfRbMapUrl(u) { const x = sfSafeUrl(u); return /^https?:/i.test(x) ? "" : x; }
 const SF_RB_WORK = new Set(["cleaning", "sweeping", "mopping", "mowing", "returning"]);
 // The configured robots: strings or objects, a valid vacuum / lawn_mower entity id each, no duplicate, at most 12.
 function sfRbList(c) {
@@ -50,7 +54,9 @@ function sfRbList(c) {
     if (!SF_EID.test(id) || !SF_RB_DOMAINS.includes(id.split(".")[0]) || seen.has(id)) continue;
     seen.add(id);
     out.push({ id, dom: id.split(".")[0], name: typeof o.name === "string" ? o.name.slice(0, 60) : "", battery: typeof o.battery === "string" && SF_EID.test(o.battery) ? o.battery : "",
-      icon: typeof o.icon === "string" && /^[a-z0-9_-]+:[a-z0-9_-]+$/i.test(o.icon) ? o.icon : "" });
+      icon: typeof o.icon === "string" && /^[a-z0-9_-]+:[a-z0-9_-]+$/i.test(o.icon) ? o.icon : "",
+      map: typeof o.map === "string" && SF_EID.test(o.map.trim()) && SF_RB_MAPDOM.includes(o.map.trim().split(".")[0]) ? o.map.trim() : "",
+      mapBad: o.map !== undefined && o.map !== null && o.map !== "" && !(typeof o.map === "string" && SF_EID.test(o.map.trim()) && SF_RB_MAPDOM.includes(o.map.trim().split(".")[0])) });
     if (out.length >= 12) break;
   }
   return out;
@@ -61,7 +67,10 @@ function sfRbDetect(hass, arr) {
   const st = (hass && hass.states && typeof hass.states === "object") ? hass.states : {};
   return Object.keys(st).filter((id) => SF_EID.test(id) && SF_RB_DOMAINS.includes(id.split(".")[0]) && !have.has(id)).sort().slice(0, 40).map((entity) => {
     const f = st[entity] && st[entity].attributes && st[entity].attributes.friendly_name;
-    return { entity, label: typeof f === "string" && f.trim() ? f.trim().slice(0, 60) : sfRbHuman(entity) };
+    // a map is pre-filled only when exactly one camera / image entity belongs to the same device (hass.entities registry); otherwise none, never a guess
+    const dev = hass && hass.entities && hass.entities[entity] && typeof hass.entities[entity].device_id === "string" ? hass.entities[entity].device_id : "";
+    const maps = dev ? Object.keys(st).filter((k) => SF_EID.test(k) && SF_RB_MAPDOM.includes(k.split(".")[0]) && hass.entities[k] && hass.entities[k].device_id === dev) : [];
+    return { entity, label: typeof f === "string" && f.trim() ? f.trim().slice(0, 60) : sfRbHuman(entity), map: maps.length === 1 ? maps[0] : "" };
   });
 }
 // The name Home Assistant gives a robot, for the editor's rows (the entity id when it has none).
@@ -117,7 +126,7 @@ class SfRobotsCard extends SfBase {
     if (r.battery) bat = this.num(r.battery); else { const v = typeof a.battery_level === "number" || typeof a.battery_level === "string" ? parseFloat(a.battery_level) : NaN; bat = Number.isFinite(v) ? v : null; }
     if (bat !== null) bat = Math.max(0, Math.min(100, bat));
     const low = sfRbNum(c.low_battery, 15), thr = sfRbNum(c.returning_alert, 30);
-    const i = { id: r.id, dom: r.dom, a, st, name, bat, low: bat !== null && bat < low, kind: off ? "off" : row ? row.k : "unk", cls: off ? "off" : row ? row.c : "unk", icon: r.icon || (r.dom === "lawn_mower" ? "mdi:robot-mower" : "mdi:robot-vacuum") };
+    const i = { id: r.id, dom: r.dom, mapId: r.map, mapBad: r.mapBad, a, st, name, bat, low: bat !== null && bat < low, kind: off ? "off" : row ? row.k : "unk", cls: off ? "off" : row ? row.c : "unk", icon: r.icon || (r.dom === "lawn_mower" ? "mdi:robot-mower" : "mdi:robot-vacuum") };
     // a vendor state is shown as readable text (underscores removed, first letter up); an empty one reads like "not responding", never blank
     let raw = ""; if (!off && !row) { raw = String(this.stateText(r.id) || "").replace(/_/g, " ").trim(); raw = raw.charAt(0).toUpperCase() + raw.slice(1); }
     i.label = off ? this.t("robots.offline") : row ? this.t(row.l) : raw || this.t("robots.offline");
@@ -156,6 +165,13 @@ class SfRobotsCard extends SfBase {
     const more = k === "err" ? { key: "details", label: this.t("robots.details"), icon: "mdi:information-outline", more: true, data: { entity_id: i.id } } : null;
     return { why, primary: more || (primary ? A[primary] : null), others: more ? [] : ["start", "pause", "home", "stop", "locate"].filter((x) => A[x] && x !== primary).map((x) => A[x]), direct: !more && primary !== "home" && (k === "run" || k === "back") ? A.home || null : null, has };
   }
+  // The robot's map (display only): the picture of its camera / image entity, if it has one right now. Nothing at all otherwise (no error, no empty frame).
+  _map(i) {
+    if (!i.mapId) return "";
+    const s = this.st(i.mapId); if (!s || s.state === "unavailable" || s.state === "unknown") return "";
+    const url = sfRbMapUrl(s.attributes && s.attributes.entity_picture); if (!url) return "";
+    return `<div class="mp"><img src="${this.esc(url)}" alt="${this.esc(this.t("robots.map_alt", { name: i.name }))}" loading="lazy" decoding="async" referrerpolicy="no-referrer"></div>`;
+  }
   _btn(b, cls) {
     const body = `${this.icon(b.icon, 18)}<span>${this.esc(b.label)}</span>`;
     if (b.more) return `<button type="button" class="btn rb ${this.esc(cls)}" data-e="${this.esc(b.data.entity_id)}">${body}</button>`;
@@ -186,7 +202,7 @@ class SfRobotsCard extends SfBase {
     const shown = acts.direct, rest = acts.others.filter((b) => b !== shown);
     const sec = rest.map((b) => this._btn(b, "")).join("");
     const note = (i.hint ? `<div class="why">${this.esc(i.hint)}</div>` : "") + (acts.why ? `<div class="why">${this.esc(this.t(acts.why))}</div>` : "");
-    const dr = `<details class="dr" data-dr="${this.esc(i.id)}"${this._dro && this._dro.has(i.id) ? " open" : ""}><summary>${this.esc(this.t("robots.details"))}</summary>${this._fan(i, acts)}
+    const dr = `<details class="dr" data-dr="${this.esc(i.id)}"${this._dro && this._dro.has(i.id) ? " open" : ""}><summary>${this.esc(this.t("robots.details"))}</summary>${this._fan(i, acts)}${this._map(i)}
       <div class="dl"><span>${this.esc(this.ago(i.id))}</span></div><button type="button" class="btn rb" data-e="${this.esc(i.id)}">${this.icon("mdi:open-in-new", 16)}<span>${this.esc(this.t("robots.open_ha"))}</span></button></details>`;
     const cls = `rb-row s-${i.cls}${i.wait ? " wait" : ""}`;
     if (big) {
@@ -235,6 +251,8 @@ class SfRobotsCard extends SfBase {
       .line2 { display:flex; flex-wrap:nowrap; gap:8px; align-items:stretch; }
       .line2 .pri { flex:1 1 auto; min-width:0; }
       .line2 .btn { min-width:0; }
+      .mp { margin:8px 0; border-radius:10px; overflow:hidden; border:1px solid rgb(var(--sf-cyan-rgb) / .25); background:rgb(var(--sf-fg-rgb) / .05); }
+      .mp img { display:block; width:100%; max-height:260px; object-fit:contain; }
       .snd { color:${SF_C.dim}; font-size:12px; }
       .ic { display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; flex:none; border:0; border-radius:10px; background:transparent; color:var(--ac); cursor:pointer; padding:0; }
       .nm { font-size:14px; color:${SF_C.text}; overflow-wrap:anywhere; }
@@ -290,7 +308,7 @@ class SfRobotsCard extends SfBase {
       body = `<div class="band" role="group" aria-label="${this.esc(this.t("robots.title"))}">${gs.map(([k, items], n) => `${both ? `${n ? `<span class="gsep" aria-hidden="true">|</span>` : ""}<span class="glab">${lab(k)}</span>` : ""}${items.map((i) => this._chip(i, i.id === sel.id)).join("")}`).join("")}</div>${this._row(sel, rain, true, true)}`;
     }
     if (this.isConnected) { clearTimeout(this._wkT); this._wkT = isFinite(this._wk) ? setTimeout(() => { this._lastHtml = null; this._schedule(); }, Math.min(this._wk, 2147000000) + 250) : null; }
-    return this.frame(title, sub, `<div class="rb-card ${this.esc(mode)}">${ro ? `<div class="ronote">${this.esc(this.t("robots.why_ro"))}</div>` : ""}${rain === "bad" ? `<div class="bn warn" role="alert">${this.icon("mdi:weather-cloudy-alert", 18)}<span>${this.esc(this.t("robots.rain_bad"))}</span></div>` : ""}${body}</div>`);
+    return this.frame(title, sub, `<div class="rb-card ${this.esc(mode)}">${ro ? `<div class="ronote">${this.esc(this.t("robots.why_ro"))}</div>` : ""}${infos.filter((i) => i.mapBad).map((i) => `<div class="bn warn" role="alert">${this.icon("mdi:map-marker-alert", 18)}<span>${this.esc(this.t("robots.map_bad", { name: i.name }))}</span></div>`).join("")}${rain === "bad" ? `<div class="bn warn" role="alert">${this.icon("mdi:weather-cloudy-alert", 18)}<span>${this.esc(this.t("robots.rain_bad"))}</span></div>` : ""}${body}</div>`);
   }
   // A read-only card never calls a service, whatever the path (tap, keyboard, confirmation).
   _onCall(el) {

@@ -44,6 +44,7 @@ const base = {
   "vacuum.rb_living": S("cleaning", { friendly_name: "Living room vacuum", supported_features: 4 | 8 | 16 | 32 | 512 | 8192, fan_speed: "Standard", fan_speed_list: ["Quiet", "Standard", "Turbo"] }), "sensor.rb_living_charge": U(64, "%"),
   "vacuum.rb_upstairs": S("docked", { friendly_name: "Upstairs vacuum", supported_features: 4 | 8 | 16 | 32 | 512 | 8192, fan_speed: "Quiet", fan_speed_list: ["Quiet", "Turbo"], battery_level: 100 }),
   "lawn_mower.rb_garden": S("docked", { friendly_name: "Garden mower", supported_features: 1 | 2 | 4 }), "sensor.rb_garden_charge": U(88, "%"),
+  "camera.rb_living_map": S("idle", { friendly_name: "Living room vacuum map", entity_picture: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==" }), "image.rb_garden_map": S("2026-01-01T10:00:00+00:00", { friendly_name: "Garden mower map", entity_picture: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==" }),
   "sensor.rp_grid": U(5200, "kWh"), "sensor.rp_solar": U(1800, "kWh"), "sensor.rp_cost": U(940, "EUR"), "sensor.rp_car": U(900, "kWh"),
 };
 // As in HA, every state carries its entity_id.
@@ -58,7 +59,7 @@ const FULL = {
   "sf-weather-card": { title: "Weather", weather: "weather.wx", temperature: "sensor.out" },
   "sf-agenda-card": { title: "Agenda", days: 7, timers: ["timer.ag_oven"], calendars: ["calendar.ag_family", { entity: "calendar.ag_bins", name: "Bins", icon: "mdi:trash-can", pin: true }] },
   "sf-report-card": { title: "Energy report", grid: "sensor.rp_grid", solar: "sensor.rp_solar", cost: "sensor.rp_cost", devices: [{ name: "Car", entity: "sensor.rp_car" }] },
-  "sf-robots-card": { title: "Robots", rain: "weather.wx", robots: [{ entity: "vacuum.rb_living", name: "Living room vacuum", battery: "sensor.rb_living_charge" }, { entity: "vacuum.rb_upstairs" }, { entity: "lawn_mower.rb_garden", name: "Garden mower", battery: "sensor.rb_garden_charge" }] },
+  "sf-robots-card": { title: "Robots", rain: "weather.wx", robots: [{ entity: "vacuum.rb_living", name: "Living room vacuum", battery: "sensor.rb_living_charge", map: "camera.rb_living_map" }, { entity: "vacuum.rb_upstairs" }, { entity: "lawn_mower.rb_garden", name: "Garden mower", battery: "sensor.rb_garden_charge", map: "image.rb_garden_map" }] },
   "sf-assistant-card": { name: "Assistant", state: "assist_satellite.kitchen", request: "sensor.as_req", action: "sensor.as_act", result: "sensor.as_res", reply: "sensor.as_rep", actions: [{ name: "Stop", icon: "mdi:stop", service: "script.stop", confirm: "Stop?" }] },
   "sf-upkeep-card": { title: "Upkeep", horizon: 60, items: [{ name: "HEPA filter", entity: "sensor.uk_hepa", reset: "button.uk_reset", icon: "mdi:air-filter" }, { name: "Pre-filter", entity: "sensor.uk_pre" },
     { name: "Robot brush", entity: "sensor.uk_brush", life: 300 }, { name: "CO detector", entity: "binary_sensor.uk_co_end" }, { name: "Descaling", entity: "sensor.uk_descale", every_days: 30 }] },

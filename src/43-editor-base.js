@@ -217,7 +217,7 @@ class SfEditorBase extends HTMLElement {
         const ok = document.createElement("button"); ok.className = "add"; ok.textContent = this._t("robots.ed_add_sel");
         ok.addEventListener("click", () => {
           const have = new Set(arr.map((x) => x && x.entity)), left = ls.max ? Math.max(0, ls.max - arr.length) : room;   // evaluated at click time: a second click can never exceed the cap or duplicate
-          const pick = found.filter((f, k) => boxes[k].checked && !have.has(f.entity)).slice(0, left).map((f) => ({ entity: f.entity }));
+          const pick = found.filter((f, k) => boxes[k].checked && !have.has(f.entity)).slice(0, left).map((f) => (f.map ? { entity: f.entity, map: f.map } : { entity: f.entity }));
           if (pick.length) { arr.push(...pick); changed(); rebuild(); msg("robots.ed_found", pick.length); } else panel.hidden = true;
         });
         panel.appendChild(ok);
