@@ -101,8 +101,6 @@ class SfAutomationsCard extends SfBase {
       .pl svg { display:block; width:100%; height:34px; }
       .pl .base { stroke:rgb(var(--sf-fg-rgb) / .12); stroke-width:1; }
       .pl .r { stroke-width:1.6; stroke-linecap:round; }
-      .pl .scan { fill:url(#sfAuScan); animation:scan 6s linear infinite; }
-      @keyframes scan { from { transform:translateX(-60px); } to { transform:translateX(1000px); } }
       .ls { display:grid; gap:7px; margin-top:14px; }
       .ls .it { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:10px; align-items:center; padding:8px 10px; border-radius:10px; border:1px solid rgb(from currentColor r g b / .25);
         background:linear-gradient(100deg, rgb(from currentColor r g b / .1), transparent 70%); }
@@ -130,8 +128,7 @@ class SfAutomationsCard extends SfBase {
     const runs = A.tr.filter((x) => x.t >= t0), col = (x) => x.exec === "error" || x.err ? SF_C.red : x.exec === "failed_conditions" || x.exec === "failed_single" ? SF_C.grey : x.exec === "aborted" || x.exec === "cancelled" ? SF_C.amber : SF_C.cyan;
     const strokes = runs.slice(-600).map((x) => { const X = (((x.t - t0) / 86400000) * W).toFixed(1), tall = x.exec === "finished" || x.exec === "error" || x.err; return `<line class="r" x1="${X}" x2="${X}" y1="${tall ? 4 : 12}" y2="30" stroke="${col(x)}"/>`; }).join("");
     const pl = A.tr.length ? `<div class="pl"><div class="rw"><span>${this.esc(this.t("auto.last_24h"))}</span><span>${this.esc(this.t("auto.n_runs", { n: runs.filter((x) => x.exec === "finished").length }))}</span></div>
-      <svg viewBox="0 0 ${W} 34" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="sfAuScan"><stop offset="0" stop-color="${SF_C.cyan}" stop-opacity="0"/><stop offset="1" stop-color="${SF_C.cyan}" stop-opacity=".25"/></linearGradient></defs>
-      <line class="base" x1="0" x2="${W}" y1="30" y2="30"/>${strokes}<rect class="scan" x="0" y="0" width="60" height="34"/></svg></div>` : "";
+      <svg viewBox="0 0 ${W} 34" preserveAspectRatio="none" aria-hidden="true"><line class="base" x1="0" x2="${W}" y1="30" y2="30"/>${strokes}</svg></div>` : "";
     const order = { bad: 0, warn: 1, off: 2 }, max = Number(c.max_items) >= 1 ? Math.min(50, Math.round(Number(c.max_items))) : 8;
     const issues = A.rows.filter((r) => r.sev !== "ok" && (r.sev !== "off" || c.show_disabled !== false)).sort((p, q) => order[p.sev] - order[q.sev] || (q.when || 0) - (p.when || 0));
     const tag = { bad: ["auto.t_broken", SF_C.red], warn: ["auto.t_check", SF_C.amber], off: ["auto.t_off", SF_C.grey] };
