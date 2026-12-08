@@ -122,6 +122,42 @@ async function pass(label, tag, cfg, hass, act) {
     for (const [what, cfg, want] of [["health texts", { checks: ["sensor.f", one] }, { checks: [one] }], ["health map", { checks: map }, {}]]) { const r = await change("sf-health-card", cfg), g = { ...r.cfg }; delete g.theme; if (J(g) !== J(want)) fails.push(`sf-health-card: ${what}: emitted ${J(g)}`); }
   }
   if (window.__x) fails.push(`a payload executed ${window.__x} time(s)`);
+  // Help (pilot: the robots card): a "? Help" link that only carries the card name and the language, and one sentence of help under every option, in the 11 languages.
+  {
+    const langs = ["fr", "en", "es", "de", "nl", "it", "pt", "pl", "ru", "zh", "ar"], T = __SF.SF_T, flat = (sc) => sc.flatMap((f) => f.schema ? flat(f.schema) : [f.name]);
+    for (const [ix, lang] of langs.entries()) {
+      const ed = document.createElement("sf-robots-card-editor"); ed.hass = { ...HASS(base, lang), callWS: () => Promise.resolve([]) };
+      ed.setConfig({ robots: [{ entity: "vacuum.rb_living" }] }); document.body.appendChild(ed); await wait(50);
+      const a = ed.shadowRoot.querySelector("a.helplink");
+      if (!a) { fails.push(`help [${lang}]: no help link in the robots editor`); ed.remove(); continue; }
+      const u = new URL(a.href);
+      if (u.origin + u.pathname !== "https://khrom06.github.io/SF-Cards/help.html" || u.searchParams.get("card") !== "sf-robots-card" || u.searchParams.get("lang") !== lang || [...u.searchParams.keys()].length !== 2) fails.push(`help [${lang}]: wrong link ${a.href}`);
+      if (a.target !== "_blank" || !/noopener/.test(a.rel) || !/noreferrer/.test(a.rel)) fails.push(`help [${lang}]: the link must open a new tab with noopener noreferrer`);
+      if (a.textContent !== (lang === "ar" ? "؟ " : "? ") + T["help.open"][ix]) fails.push(`help [${lang}]: link text ${JSON.stringify(a.textContent)}`);
+      if (a.title !== T["help.open_tip"][ix]) fails.push(`help [${lang}]: link tooltip ${JSON.stringify(a.title)}`);
+      // advanced section: open it so its form exists, then every option of the robots editor must have its sentence
+      for (const d of ed.shadowRoot.querySelectorAll("details")) d.open = true; await wait(30);
+      const forms = [...ed.shadowRoot.querySelectorAll("ha-form")], names = new Set(forms.flatMap((f) => flat(f.schema)));
+      const card = ["title", "rain", "returning_alert", "low_battery", "read_only"], item = ["entity", "name", "icon", "battery", "map"];
+      for (const n of [...card, ...item]) {
+        const f = forms.find((x) => flat(x.schema).includes(n)); if (!f) { fails.push(`help [${lang}]: option ${n} is not in the editor (test setup)`); continue; }
+        const inItem = item.includes(n), cardForm = forms.filter((x) => flat(x.schema).includes(n))[0], h = cardForm.computeHelper({ name: n }), want = T["help.robots." + n][ix];
+        if (h !== want) fails.push(`help [${lang}]: helper of ${n} is ${JSON.stringify(h)}, expected the ${lang} text (${inItem ? "robot" : "card"} option)`);
+      }
+      // each help text appears under the right form only: the card's own forms never explain a robot's field of the same name, and the other way round
+      const cardForms = forms.filter((x) => !flat(x.schema).includes("entity")), itemForm = forms.find((x) => flat(x.schema).includes("entity"));
+      for (const n of item) for (const cf of cardForms) if (cf.computeHelper({ name: n })) fails.push(`help [${lang}]: a card-level form explains the robot field ${n}`);
+      for (const n of card) if (itemForm.computeHelper({ name: n })) fails.push(`help [${lang}]: the robot form explains the card option ${n}`);
+      const other = forms[0].computeHelper({ name: "theme" }); if (other) fails.push(`help [${lang}]: an option without help must show none (theme: ${JSON.stringify(other)})`);
+      if (forms[0].computeHelper({ name: "__proto__" }) || forms[0].computeHelper({ name: "constructor" }) || forms[0].computeHelper(null)) fails.push(`help [${lang}]: hostile option names must show no help`);
+      ed.remove();
+    }
+    // the other cards keep their editor as before: no link, no helper text
+    const oe = document.createElement("sf-camera-card-editor"); oe.hass = HASS(base, "en"); oe.setConfig(FULL["sf-camera-card"] || {}); document.body.appendChild(oe); await wait(50);
+    if (oe.shadowRoot.querySelector("a.helplink")) fails.push("help: a card without help must not show the help link");
+    if ([...oe.shadowRoot.querySelectorAll("ha-form")].some((f) => f.computeHelper({ name: "title" }))) fails.push("help: a card without help must show no helper text");
+    oe.remove();
+  }
   const pre = document.createElement("pre"); pre.id = "result"; pre.textContent = JSON.stringify({ ok: !fails.length, failures: [...new Set(fails)].slice(0, 40) }); document.body.appendChild(pre);
 })();
 </script>

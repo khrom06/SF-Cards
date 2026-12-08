@@ -92,5 +92,26 @@ lines.forEach((l, i) => { if (/subscribe(Message|Events)\(/.test(l) && !/_fcFail
   for (const fn of ["sfChecks", "sfCheckEval"]) if (!new RegExp(`^function ${fn}\\(`, "m").test(br)) bad.push(`src/14-bridge.js: top-level function ${fn} missing (shared health-check engine)`);
   if (/createElement\(\s*["'`]sf-health-card/.test(la)) bad.push("src/22-launcher.js: creates an sf-health-card element (use sfChecks / sfCheckEval)");
 }
+// 11. Help (src/47-help.js): every card that has help is a real card with an editor, every text it names exists in the 11 languages (none empty, none
+// copied unchanged from another language, none too long to sit under an option), and every option it explains is a field of that card's editor.
+{ const help = fs.readFileSync(path.join(srcDir, "47-help.js"), "utf8"), i18n = fs.readFileSync(path.join(srcDir, "03-i18n-data.js"), "utf8"), specs = fs.readFileSync(path.join(srcDir, "41-editor-specs.js"), "utf8");
+  const hm = /const SF_HELP = (\{[\s\S]*?\n\});/.exec(help), tm = /const SF_T = (\{[\s\S]*?\n\});/.exec(i18n);
+  if (!hm || !tm) bad.push("src/47-help.js or src/03-i18n-data.js: SF_HELP / SF_T not found");
+  else {
+    const H = new Function(`return ${hm[1]}`)(), T = new Function(`return ${tm[1]}`)(), ids = (o) => (typeof o === "string" ? [o] : Array.isArray(o) ? o.flatMap(ids) : o && typeof o === "object" ? Object.values(o).flatMap(ids) : []);
+    for (const [tag, h] of Object.entries(H)) {
+      if (!new RegExp(`^  "${tag}": \\{`, "m").test(specs)) bad.push(`src/47-help.js: ${tag} has no editor specification`);
+      for (const k of ["title", "intro", "opts", "example"]) if (!h[k]) bad.push(`src/47-help.js: ${tag} has no "${k}"`);
+      const spec = (new RegExp(`^  "${tag}": \\{[\\s\\S]*?\\n  \\},`, "m").exec(specs) || [""])[0];
+      for (const [name, id] of h.opts || []) if (!new RegExp(`sf[A-Za-z]+\\("${name}"|"${name}"\\s*:`).test(spec)) bad.push(`src/47-help.js: ${tag}: option "${name}" is not a field of its editor`);
+      for (const id of ids([h.title, h.intro, h.notes, h.itemLabel, (h.opts || []).map((o) => o[1])])) {
+        const v = T[id]; if (!v) { bad.push(`src/47-help.js: ${tag}: text id "${id}" is not in the text table`); continue; }
+        if (v.length !== 11 || v.some((x) => typeof x !== "string" || !x.trim())) bad.push(`${id}: needs the 11 languages, none empty`);
+        else { if (id.startsWith("help.") && (v.slice(1).some((x) => x === v[0]) || v.slice(2).some((x) => x === v[1])) && !/^help\.ui\.(page|language)$|^help\.open$/.test(id)) bad.push(`${id}: a language repeats the French or English text (untranslated?)`); if (v.some((x) => x.length > 260)) bad.push(`${id}: a text is longer than 260 characters (it sits under one option)`); }
+      }
+    }
+    for (const id of Object.keys(T)) if (id.startsWith("help.") && !new RegExp(`"${id.replace(/\./g, "\\.")}"`).test(help) && !/^help\.(open|open_tip|ui\.)/.test(id)) bad.push(`${id}: a help text that nothing uses`);
+  }
+}
 if (bad.length) { console.log("FAIL lint: " + bad.length + " problem(s)"); bad.forEach((b) => console.log(" - " + b)); process.exit(1); }
 console.log("OK: reliability rules respected");
