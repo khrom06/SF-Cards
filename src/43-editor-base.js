@@ -86,12 +86,29 @@ class SfEditorBase extends HTMLElement {
       const body = document.createElement("div"); body.className = "body";
       body.appendChild(this._form(this._config, (d) => [...spec.advanced(d), ...more, ...phoneFields(d)], labels, emit)); adv.appendChild(body); wrap.appendChild(adv);
     } else wrap.appendChild(this._form(this._config, (d) => [...(spec.fields ? spec.fields(d) : []), ...more, ...phoneFields(d)], labels, emit));
+    if (tag === "sf-room-card") this._tempAsk(wrap);
     for (const o of spec.objects || []) {
       const h = document.createElement("h3"); h.textContent = this._t(o.title); wrap.appendChild(h);
       if (!this._config[o.key] || typeof this._config[o.key] !== "object") this._config[o.key] = {};
       wrap.appendChild(this._form(this._config[o.key], o.schema, labels, emit));
     }
     if (!spec.listsFirst) listsAll();
+  }
+  // Room card: several real thermometers in the area and none chosen = we do not guess silently, we ask (the dew point and the like are left out).
+  _tempAsk(wrap) {
+    const c = this._config, h = this._hass;
+    if (!h || typeof c.area !== "string" || !c.area || c.temperature) return;
+    const amb = sfTempRank(sfAreaTemps(h, c.area), h.states || {}).ambiguous;
+    if (amb.length < 2) return;
+    const box = document.createElement("div"); box.className = "pick"; box.setAttribute("role", "group");
+    const hd = document.createElement("div"); hd.textContent = this._t("room_ed.temp_many"); box.appendChild(hd);
+    for (const id of amb.slice(0, 8)) {
+      const st = h.states[id], fn = st && st.attributes && st.attributes.friendly_name, b = document.createElement("button"); b.className = "add";
+      b.textContent = (fn ? String(fn) + " (" + id + ")" : id) + (st && st.state !== undefined ? " · " + String(st.state) : "");
+      b.addEventListener("click", () => { c.temperature = id; this._emit(); this._build(); });
+      box.appendChild(b);
+    }
+    wrap.appendChild(box);
   }
   _form(data, schemaFn, labels, onChange, item) {   // `item`: the form of one list entry (for the help texts)
     const f = document.createElement("ha-form");

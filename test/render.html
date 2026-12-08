@@ -557,6 +557,27 @@ __SF.SF_HOOK.tr = (lang, key) => {
     const bt = g("dbat", "battery"); if (bt.soc !== "sensor.bat_level" || bt.power !== "sensor.bat_power" || bt.charged_today !== "sensor.bat_charged_today" || bt.discharged_today !== "sensor.bat_discharged_today") fail(`remplissage batterie : ${JSON.stringify(bt)}`);
     if (Object.keys(g("inconnu", "car")).length > 0) fail("auto-fill: an unknown device must fill nothing");
     const d = { soc: "sensor.mine" }; __SF.sfAutofill(hassEd, d, "dcar", "car"); if (d.soc !== "sensor.mine" || d.range !== "sensor.car_range") fail("auto-fill: an already filled field must never be overwritten");
+    // Room temperature: the dew point and the like share the device class "temperature" and must never be taken for the room's thermometer
+    { const T = (v, o) => ({ state: String(v), attributes: { device_class: "temperature", unit_of_measurement: "°C", ...o } });
+      const st = { "sensor.bureau_dew_point": T(9), "sensor.bureau_temperature": T(21), "sensor.bureau_feels_like": T(20), "sensor.x_1": T(8, { friendly_name: "Heat index" }), "sensor.bureau_freezer_probe": T(-18),
+        "sensor.a_temp": T(19), "sensor.b_temp": T(22), "sensor.c_target_temperature": T(20), "sensor.hot": T(50), "sensor.f": T(70, { unit_of_measurement: "°F" }) };
+      const R = (ids) => __SF.sfTempRank(ids, st);
+      let r = R(["sensor.bureau_dew_point", "sensor.bureau_feels_like", "sensor.bureau_temperature"]); if (r.id !== "sensor.bureau_temperature" || r.ambiguous.length) fail("room temp: the dew point must lose to the real thermometer, got " + JSON.stringify(r));
+      r = R(["sensor.bureau_dew_point"]); if (r.id) fail("room temp: a dew point alone is not a room temperature, got " + r.id);
+      r = R(["sensor.bureau_freezer_probe", "sensor.bureau_temperature"]); if (r.id !== "sensor.bureau_temperature") fail("room temp: a freezer probe is not the room, got " + r.id);
+      r = R(["sensor.x_1", "sensor.bureau_temperature"]); if (r.id !== "sensor.bureau_temperature") fail("room temp: the friendly name counts too (Heat index), got " + r.id);
+      r = R(["sensor.a_temp", "sensor.b_temp"]); if (r.id !== "sensor.a_temp" || r.ambiguous.length !== 2) fail("room temp: two real thermometers must be reported as ambiguous, got " + JSON.stringify(r));
+      r = R(["sensor.c_target_temperature", "sensor.a_temp"]); if (r.id !== "sensor.a_temp" || r.ambiguous.length) fail("room temp: a set point is not a thermometer, got " + JSON.stringify(r));
+      r = R(["sensor.hot", "sensor.a_temp"]); if (r.id !== "sensor.a_temp") fail("room temp: an implausible value loses to a plausible one, got " + r.id);
+      r = R(["sensor.f", "sensor.hot"]); if (r.id !== "sensor.f") fail("room temp: 70 °F is plausible, got " + r.id);
+      if (R([]).id !== "" || R([]).ambiguous.length) fail("room temp: no sensor, no choice");
+      // the room card and the editor read the area the same way
+      const hs = { states: { ...st }, areas: { bureau: { area_id: "bureau", name: "Bureau" } }, devices: {}, locale: { language: "en" }, language: "en",
+        entities: Object.fromEntries(["sensor.bureau_dew_point", "sensor.bureau_temperature", "sensor.bureau_feels_like"].map((id) => [id, { entity_id: id, area_id: "bureau" }])) };
+      const card = document.createElement("sf-room-card"); card.setConfig({ area: "bureau" }); card.hass = hs;
+      if (card._auto().temperature !== "sensor.bureau_temperature") fail("room card: the area's temperature must be the thermometer, got " + card._auto().temperature);
+      if (__SF.sfAreaTemps(hs, "bureau").length !== 3) fail("room editor: the area's temperature sensors");
+    }
     for (const tag of Object.keys(FULL)) {
       const ed = document.createElement(tag + "-editor"); if (!customElements.get(tag + "-editor")) { fail(`${tag}: editor missing`); continue; }
       ed.hass = hassEd; ed.setConfig(customElements.get(tag).getStubConfig()); document.body.appendChild(ed); await wait(30);
