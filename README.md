@@ -426,6 +426,12 @@ Without solar the card shows consumption and cost only. The automatic dashboard 
 
 > **This card is not a safety device.** It sends the same commands as any button in Home Assistant. It cannot see the garden, the weather it was not given, a child or a pet, and a command can fail or be ignored. The emergency stop of a lawn mower is the physical button on the machine.
 
+<p align="center">
+<img src="assets/anim/robots-overview.gif" alt="Robots card: a vacuum cleaning at 42 %, heading back to base, then charging; another vacuum and a mower waiting at base" width="330"> <img src="assets/anim/robots-mower-confirm.gif" alt="Robots card: the mower's Start asks to be pressed a second time, with an amber confirmation, a countdown and a Cancel button, then it mows" width="330">
+<img src="assets/anim/robots-rain.gif" alt="Robots card: rain blocks the mower's Start; a mower already mowing shows It's raining with Return to base first" width="330"> <img src="assets/anim/robots-error-readonly.gif" alt="Robots card: a vacuum in error shows its cause and a Details button; read-only mode shows a badge and greyed buttons" width="330">
+<img src="assets/anim/robots-map.gif" alt="Robots card: the Details drawer shows the map of a vacuum and of a lawn mower" width="330">
+</p>
+
 **Set it up in 2 minutes**
 
 1. **Where to add it.** On your dashboard press the pencil (**Edit dashboard**), then **+ Add card**, and search for **SF · Robots**. If you added it from this picker it **arrives pre-filled** with the vacuums and lawn mowers Home Assistant already knows.
