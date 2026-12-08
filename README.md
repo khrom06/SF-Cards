@@ -1315,6 +1315,12 @@ Edit a dashboard, open any SF card and switch to the **visual editor**:
 
 - fields are real Home Assistant pickers (entities filtered by domain, icons, numbers, toggles);
 - **Help in the editor** (robots card first, the other cards follow): a short sentence under each option says what it does, and the **? Help** button at the top opens a help page for that card in your browser, in your language. The link only carries the card name and the language, nothing about your home (like any web page, it is served by GitHub Pages, which sees the visit). You can also open it yourself: [Robots card help](https://khrom06.github.io/SF-Cards/help.html?card=sf-robots-card) (use the *Language* menu to switch);
+
+<table><tr>
+<td align="center" valign="top"><img src="assets/anim/help-editor.gif" alt="Robots card editor: a short sentence under every option, the settings you rarely change folded away with their help, then the ? Help button opens the help page in the browser" width="300"><br><sub><b>Help in the editor.</b> A sentence under each option, and a <b>? Help</b> button.</sub></td>
+<td align="center" valign="top"><img src="assets/anim/help-languages.gif" alt="The help page of the robots card shown in English, French, German and Arabic (right to left)" width="300"><br><sub><b>Your language.</b> The same page in 11 languages, right to left for Arabic.</sub></td>
+</tr></table>
+
 - lists (rooms, groups, items, tiles, devices, cameras…) have **+ Add**, **↑ / ↓** and a **two‑tap Delete** (the first tap arms it, so you can't delete by accident);
 - in the launcher, each tile's popup content is chosen from a menu and edited with the *editor of that card*, nested;
 - rarely used fields (service data, shortcuts…) are YAML boxes inside the form;
