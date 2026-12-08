@@ -66,8 +66,8 @@ class SfAlertCard extends SfBase {
         `<div class="big">${title}</div><div>${what}</div>${img}`, "alert");
     }
 
-    const alarmTxt = !alarmS ? "—" : ({ disarmed: this.t("alert.disarmed"), armed_away: this.t("alert.armed_away"),
-      armed_home: this.t("alert.armed_home"), armed_night: this.t("alert.armed_night"), arming: this.t("alert.arming") }[alarmS.state] || this.esc(alarmS.state));
+    const alarmTxt = !alarmS ? "—" : (Object.assign(Object.create(null), { disarmed: this.t("alert.disarmed"), armed_away: this.t("alert.armed_away"),
+      armed_home: this.t("alert.armed_home"), armed_night: this.t("alert.armed_night"), arming: this.t("alert.arming") })[alarmS.state] || this.esc(alarmS.state));
     const chip = (id, label, kind) => {
       if (!this.ok(id)) return `<span class="chip ${this.esc(kind)} mute click" data-e="${this.esc(id)}">${label} · ${this.t("common.no_data")}</span>`;
       const on = this.st(id).state === "on";

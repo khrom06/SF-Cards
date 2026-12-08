@@ -29,7 +29,7 @@ function sfHomeList(v) { return (Array.isArray(v) ? v : v ? [v] : []).filter((x)
 // Shared by the automatic dashboard and by the cards' stub configs (src/32-stubs.js).
 function sfHomeScan(c, hass) {
   const states = (hass && hass.states) || {}, ents = (hass && hass.entities) || {}, devs = (hass && hass.devices) || {};
-  const ex = new Set(sfHomeList(c.exclude)), exA = new Set(sfHomeList(c.exclude_areas)), per = {}, G = { weather: "", people: [], cameras: [], calendars: [], media: [], leaks: [], openings: [], locks: [], alarm: "" };
+  const ex = new Set(sfHomeList(c.exclude)), exA = new Set(sfHomeList(c.exclude_areas)), per = Object.create(null), G = { weather: "", people: [], cameras: [], calendars: [], media: [], leaks: [], openings: [], locks: [], alarm: "" };
   const LC = { light: Object.create(null), cover: Object.create(null) };   // lights and covers by area ("" = no area), for the "lights" and "covers" views
   for (const id of Object.keys(states).sort()) {
     const reg = ents[id]; if (!SF_EID.test(id) || ex.has(id) || (reg && (reg.hidden || reg.entity_category))) continue;

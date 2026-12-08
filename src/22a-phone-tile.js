@@ -19,7 +19,7 @@ const SF_PHONE_MQ = "(max-width: 767px)";
 const SF_PHONE_SUM = { "sf-climate-card": "climate", "sf-hangar-card": "vehicles", "sf-console-card": "commands", "sf-camera-card": "cameras", "sf-reactor-card": "energy", "sf-battery-card": "battery", "sf-machines-card": "machines", "sf-health-card": "health" };
 const SF_PHONE_ICON = { "sf-climate-card": "mdi:thermostat", "sf-hangar-card": "mdi:car-electric", "sf-console-card": "mdi:gesture-tap-button", "sf-camera-card": "mdi:cctv", "sf-reactor-card": "mdi:lightning-bolt", "sf-battery-card": "mdi:home-battery",
   "sf-machines-card": "mdi:chip", "sf-health-card": "mdi:heart-pulse", "sf-bridge-card": "mdi:home-variant", "sf-room-card": "mdi:sofa", "sf-media-card": "mdi:music", "sf-weather-card": "mdi:weather-partly-cloudy", "sf-agenda-card": "mdi:calendar",
-  "sf-report-card": "mdi:chart-bar", "sf-trend-card": "mdi:chart-line", "sf-timeline-card": "mdi:timeline-clock", "sf-radiators-card": "mdi:radiator", "sf-cells-card": "mdi:battery-alert", "sf-host-card": "mdi:server", "sf-air-card": "mdi:window-open-variant",
+  "sf-report-card": "mdi:chart-bar", "sf-robots-card": "mdi:robot-vacuum", "sf-trend-card": "mdi:chart-line", "sf-timeline-card": "mdi:timeline-clock", "sf-radiators-card": "mdi:radiator", "sf-cells-card": "mdi:battery-alert", "sf-host-card": "mdi:server", "sf-air-card": "mdi:window-open-variant",
   "sf-upkeep-card": "mdi:wrench-clock", "sf-automations-card": "mdi:robot", "sf-cycles-card": "mdi:washing-machine", "sf-ledger-card": "mdi:cash", "sf-setpoints-card": "mdi:thermometer-lines", "sf-assistant-card": "mdi:account-voice" };
 // Is this card shown as a tile right now? Only with `phone: tile`, on a card that allows it, on a narrow screen.
 function sfPhoneOn(card) {

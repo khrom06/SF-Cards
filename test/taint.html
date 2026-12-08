@@ -71,6 +71,22 @@ const deepS = (o, f) => Array.isArray(o) ? o.map((x) => deepS(x, f)) : o && type
   // radiators: `accent` goes straight into the <style> text, FULL has none: test it explicitly
   { const el = document.createElement("sf-radiators-card"); el.setConfig({ ...FULL["sf-radiators-card"], accent: CSSP }); document.body.appendChild(el); el.hass = HASS(base, "en"); await wait(80);
     need(el.shadowRoot.querySelectorAll("img, style").length === 1, "sf-radiators-card: accent broke out of the <style> element"); el.remove(); }
+  // robots: the list rows, the opened rows, the panel of every chip, rain / no weather, errors, a long "heading back" and the read-only badge, all with hostile texts
+  { const ft = 4 | 8 | 16 | 32 | 512 | 8192, hv = (state, extra) => ({ state, attributes: { friendly_name: PAY, supported_features: ft, fan_speed: PAY, fan_speed_list: [PAY, "Turbo"], error: PAY, battery_level: PAY, ...extra } });
+    const old = new Date(Date.now() - 3 * 3600e3).toISOString();
+    const stt = { "vacuum.a": hv("cleaning"), "vacuum.b": hv("error"), "vacuum.c": { ...hv("returning"), last_changed: old }, "vacuum.d": hv("idle", { battery_level: 5 }), "vacuum.e": hv("paused"), "vacuum.f": hv("docked"), "vacuum.g": hv("unavailable"), "vacuum.h": hv(PAY),
+      "lawn_mower.a": hv("mowing", { supported_features: 7 }), "lawn_mower.b": hv("docked", { supported_features: 7 }), "camera.zm": { state: "idle", attributes: { entity_picture: "/api/camera_proxy/camera.zm?token=" + PAY } }, "weather.r": { state: "rainy", attributes: {} }, "weather.d": { state: "sunny", attributes: {} }, "binary_sensor.rb": { state: "on", attributes: { friendly_name: PAY } } };
+    const names = ["vacuum.a", "vacuum.b", "vacuum.c", "vacuum.d", "vacuum.e", "vacuum.f", "vacuum.g", "vacuum.h", "lawn_mower.a", "lawn_mower.b"];
+    for (const [rain, ro, ids, w] of [["weather.r", false, names, 600], ["weather.d", false, names, 600], ["binary_sensor.rb", false, names, 300], ["weather.none", false, names, 600], ["weather.r", true, names.slice(0, 2), 600], ["weather.r", false, ["vacuum.b", "lawn_mower.a"], 600], ["weather.r", false, ["vacuum.a"], 600], [undefined, false, ["vacuum.c", "lawn_mower.b"], 600], [undefined, false, [], 600], ["sensor.bad", false, ["vacuum.a", "lawn_mower.b"], 600]]) {
+      const box = document.createElement("div"); box.style.width = w + "px"; document.body.appendChild(box);
+      const el = document.createElement("sf-robots-card"); el.setConfig({ rain, read_only: ro, robots: ids.map((entity, n) => ({ entity, name: PAY, battery: "sensor.zz", map: n % 3 === 1 ? PAY : n % 3 === 2 ? "sensor.zz" : "camera.zm" })) }); box.appendChild(el); el.hass = HASS(stt, "en"); await wait(80);
+      { const pb = el.shadowRoot.querySelector("button.pri[data-call]"); if (pb) { pb.click(); await wait(20); el.hass = HASS(stt, "en"); await wait(60); } }   // a pending command shows "Sending…"
+      for (const b of [...el.shadowRoot.querySelectorAll("[data-tg]")]) { b.click(); await wait(30); }
+      for (const b of [...el.shadowRoot.querySelectorAll("[data-r]")]) { b.click(); await wait(40); need(unsafe(el.shadowRoot) === 0, "sf-robots-card: active content after selecting a hostile chip"); }
+      el.shadowRoot.querySelectorAll("details").forEach((d) => { d.open = true; });
+      need(unsafe(el.shadowRoot) === 0, "sf-robots-card: active content injected (hostile robot data)"); box.remove();
+    }
+  }
   need(window.__x === 0, `a payload executed ${window.__x} time(s)`);
   // 3. A prototype-pollution key in the config must not reach Object.prototype.
   { const el = document.createElement("sf-health-card"); el.setConfig(JSON.parse('{"title":"T","__proto__":{"polluted":1},"checks":[{"entity":"sensor.temp","constructor":{"prototype":{"polluted":1}}}]}')); document.body.appendChild(el); el.hass = HASS(base, "en"); await wait(60);

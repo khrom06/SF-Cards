@@ -7,7 +7,7 @@
 // ms without an answer before the connection is probed (not for direct script calls, which answer when the script ends); then up to
 // SF_PING_TIMEOUT for the probe itself. Only when the probe fails too is the message shown: a merely slow service is not a failure.
 let SF_CALL_TIMEOUT = 10000, SF_PING_TIMEOUT = 3000;
-function sfToast(card, title, detail) {
+function sfToast(card, title, detail, tone) {   // tone "warn": amber and calm (role=status) instead of the red alert
   try {
     const old = document.getElementById("sf-toast"); if (old) old.remove();
     const host = document.createElement("div"); host.id = "sf-toast"; host.dir = card && card.lang === "ar" ? "rtl" : "ltr";
@@ -18,6 +18,7 @@ function sfToast(card, title, detail) {
       ".x{position:absolute;top:6px;right:6px;width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;cursor:pointer}:host([dir=rtl]) .x{right:auto;left:6px}.x::before{content:'\\2715'}</style>" +
       "<div class=\"t\" role=\"alert\"><div class=\"h\"></div><button type=\"button\" class=\"x\"></button></div>";
     const box = root.querySelector(".t"); root.querySelector(".h").textContent = String(title || "");
+    if (tone === "warn") { box.setAttribute("role", "status"); box.style.borderColor = "var(--sf-amber)"; box.style.boxShadow = "0 8px 28px rgb(var(--sf-shade-rgb) / .55),0 0 18px rgb(var(--sf-amber-rgb) / .35)"; }
     root.querySelector(".x").setAttribute("aria-label", card && card.t ? card.t("launcher.close") : "Close");
     if (detail) { const d = document.createElement("div"); d.className = "d"; d.textContent = String(detail).slice(0, 160); box.insertBefore(d, root.querySelector(".x")); }
     const close = () => host.remove(); box.addEventListener("click", close); setTimeout(close, 7000);

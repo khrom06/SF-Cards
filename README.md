@@ -43,6 +43,7 @@ New to Home Assistant? Start from what you want to see. Every card arrives **alr
 | See **who is at home**, the weather and the tariff at a glance | [`sf-home-banner-card`](#sf-home-banner-card) — *SF · Welcome banner* | A banner for the top of a dashboard |
 | Watch **solar, grid and home power** live | [`sf-energy-flow-card`](#sf-energy-flow-card) — *SF · Energy flow* | Set up **Settings → Dashboards → Energy** first (see [Words you may meet](#words-you-may-meet)), or give it the sensors yourself |
 | Read the **week, month or year** of energy, cost and solar | [`sf-report-card`](#sf-report-card) — *SF · Energy report* | Needs the **Energy dashboard** set up first; also makes an image to share |
+| See **robot vacuums and lawn mowers** in plain words, and start or send them home | [`sf-robots-card`](#sf-robots-card) — *SF · Robots* | List your robots (the editor can detect them); a mower always asks twice before it starts |
 | Know **which device uses the most** | [`sf-ledger-card`](#sf-ledger-card) — *SF · Energy by device* | Shows the energy and cost you already measure for each device: needs an energy sensor and a cost sensor per device, and a drop-down helper for the period (**Settings → Devices & services → Helpers → Create helper → Dropdown**) |
 | Switch **lights, shutters, scripts, the vacuum** | [`sf-controls-card`](#sf-controls-card) — *SF · Controls* (buttons you choose and group yourself: lights, shutters, scripts, vacuum) | One list of buttons. For lights room by room, use *Room* below or the automatic dashboard's *Lights* view ([how to turn it on](#automatic-dashboard)) |
 | See **one room at a time** (temperature, lights, shutters) | [`sf-room-card`](#sf-room-card) — *SF · Room* (one card per room) | Give it the room's *area* |
@@ -179,6 +180,7 @@ Every card can be configured in the visual editor; the YAML below is just for re
 |---|---|
 | [`sf-energy-flow-card`](#sf-energy-flow-card) | Solar, grid, battery and devices around a glowing centre, with live power |
 | [`sf-report-card`](#sf-report-card) | energy report of the week / month / year: consumption, solar, autonomy, cost, who consumes, exportable image |
+| [`sf-robots-card`](#sf-robots-card) | robot vacuums and lawn mowers: plain-words state, battery, supported buttons, two-tap mower start, rain lock, read-only mode |
 | [`sf-ledger-card`](#sf-ledger-card) | Energy by device: consumption and cost per device and period |
 | [`sf-battery-card`](#sf-battery-card) | Home battery: level, flow, estimated time, daily energy, mode — only shows what you configure |
 | [`sf-vehicles-card`](#sf-vehicles-card) | EV(s) + shared charger, charge‑mode selector, energy flows |
@@ -417,6 +419,64 @@ devices:
 ```
 
 Without solar the card shows consumption and cost only. The automatic dashboard fills this card from your Energy dashboard settings.
+
+### sf-robots-card
+
+**"What is my robot doing, and can I send it home?"** One card for your robot vacuums and lawn mowers. Each robot shows what it is doing, for example *Cleaning · 42 %*, *Mowing*, *Paused* or *Charging*, and its battery. You get one big button: *Start*, *Pause*, *Resume* or *Return to base*. A button that cannot be used (for example when it rains) is greyed, and one short sentence tells you why. A lawn mower always asks you twice before it starts.
+
+> **Not a safety device.** This card sends the same commands as any other button in Home Assistant, and a command can fail. It cannot see children, pets or the weather. The real emergency stop of a lawn mower is the physical stop button on the machine.
+
+<table align="center">
+<tr>
+<td align="center" valign="top"><img src="assets/anim/robots-overview.gif" alt="Robots card: a vacuum cleaning at 42 %, heading back to base, then charging; another vacuum and a mower waiting at base" width="300"><br><sub><b>Plain words and battery.</b> A vacuum cleans, heads back, then charges.</sub></td>
+<td align="center" valign="top"><img src="assets/anim/robots-mower-confirm.gif" alt="Robots card: the mower's Start asks to be pressed a second time, with an amber confirmation, a countdown and a Cancel button, then it mows" width="300"><br><sub><b>Tap Start twice.</b> A mower never starts with one tap. You can cancel.</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top"><img src="assets/anim/robots-rain.gif" alt="Robots card: rain blocks the mower's Start; a mower already mowing shows It's raining with Return to base first" width="300"><br><sub><b>Rain protection.</b> When it rains the mower cannot start, and a working mower is offered "Return to base".</sub></td>
+<td align="center" valign="top"><img src="assets/anim/robots-error-readonly.gif" alt="Robots card: a vacuum in error shows its cause and a Details button; read-only mode shows a badge and greyed buttons" width="300"><br><sub><b>Errors and read-only.</b> A robot in trouble shows the cause in red. Read-only mode turns every button off.</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top"><img src="assets/anim/robots-map.gif" alt="Robots card: the Details panel shows the map of a vacuum and of a lawn mower" width="300"><br><sub><b>Optional map.</b> Tap <i>More</i>: the details panel opens with the robot's map.</sub></td>
+<td></td>
+</tr>
+</table>
+
+**Set it up**
+
+1. **Install SF Cards first.** If you have not done it yet, follow [Installation](#installation) (about two minutes). This card is part of it.
+2. **Add the card.** On your dashboard press the pencil (**Edit dashboard**), then **+ Add card**, and search for **SF · Robots**. When you add it from this list, it already shows the vacuums and lawn mowers that Home Assistant knows.
+3. **Add your robots.** In the card editor, press the big **Detect my robots** button. Tick the robots you want and press **Add selected**. You can give each robot a name; if you leave it empty, the card uses the name Home Assistant gives the device. No code is needed.
+4. **Or write it in YAML (optional).** Open the card editor, press the three dots menu (⋮) and choose **Show code editor**. Paste the example below, then **replace the example entity IDs with yours**. To find an entity ID, go to **Settings → Devices & services → Entities**, search for "vacuum" or "mower", and copy the **Entity ID** column (for example `vacuum.my_robot`). In the editor your robots can also be written as names only (`robots: [vacuum.living_room, lawn_mower.garden]`); the editor saves them in the longer form.
+
+   ```yaml
+   type: custom:sf-robots-card
+   robots:
+     - { entity: vacuum.living_room, name: Living room, battery: sensor.living_room_vacuum_battery, map: camera.living_room_vacuum_map }
+     - { entity: vacuum.upstairs, name: Upstairs, icon: mdi:robot-vacuum-variant }
+     - { entity: lawn_mower.garden, name: Garden mower, battery: sensor.garden_mower_battery }
+   rain: weather.home                # optional: a weather entity or a rain sensor
+   # returning_alert: 30             # minutes of "heading back" before the line turns amber (default 30, 0 = never)
+   # low_battery: 15                 # below this %, an idle robot says "Low battery" (default 15)
+   # read_only: true                 # buttons turned off (see step 7)
+   ```
+
+5. **Add a map (optional).** Not every robot has a map in Home Assistant. To check, go to **Settings → Devices & services**, open your robot, and look for an item called *Camera* or *Image*. If you find one, pick it in the robot's **Map** field in the editor, or write `map: camera.living_room_vacuum_map` in YAML (use your own entity ID). To see the map, tap **More** on the robot: the **Details** panel opens by itself and shows the map, with a short "Updated ..." line. The map is only a picture: you cannot tap it, and it cannot send commands. If the map cannot be loaded, nothing is shown. If the `map` is not a camera or an image, an orange warning appears. *Detect my robots* fills the map for you when it finds exactly one for that robot, and tells you so; check that it is the right one.
+6. **Rain protection (lawn mowers).** In the editor, open **Advanced settings** and pick a **weather** entity (for example `weather.home`) or a rain sensor. The mower will not start while the weather is rain, storm, snow or hail. Cloud, fog and wind do not block it. You cannot force a start. If the weather is unknown, the card says *Weather unavailable* and the mower can still start, after two taps. If the entity you gave is not a weather entity or a rain sensor, an orange warning appears, and the mower is **not** protected. Vacuums ignore rain.
+7. **Read-only mode (optional).** For a wall tablet or a demo: in **Advanced settings**, turn on **Read-only**, or write `read_only: true` in YAML. The card shows a *Read-only* badge, every button is greyed, and nothing can be sent. If the value is not a clear "false", the card stays read-only to be safe.
+
+**How it behaves**
+
+- **Layout.** Up to 12 robots. With 1 to 4 robots, or on a narrow card, each robot has its own line: tap **More** for the other buttons and the details panel. With 5 or more robots, you get a row of small name tabs (name, state, battery); tap one to see its buttons below. Problems come first, then robots at work. If you have both vacuums and mowers, they are grouped under *Indoor* and *Garden*. The robot you picked stays selected while the page is open (it is forgotten when you reload).
+- **Colours** (always with words too): green = working, cyan = heading back, amber = needs attention, red = problem, grey = at rest or offline. Charging is never green. A robot that has been heading back for more than `returning_alert` minutes turns amber.
+- **A mower never starts with one tap.** *Start* and *Resume* turn amber and ask you to **tap again** within 4 seconds. A *Cancel* button and a countdown are shown, with the mower's name. Two taps that come too fast, or a key held down, do not count. If the mower or the weather changes while you wait, the question is cancelled. *Pause* and *Return to base* work with one tap. Mowers have no *Stop* button (Home Assistant does not offer one for mowers); vacuums have *Stop*.
+- **When it rains while mowing.** The card shows *It's raining* and puts *Return to base* first. It never sends anything by itself.
+- **Errors.** The card shows the robot's own message in red (*Problem: ...*), or *Needs help* with a hint to open the robot's app. The only button is **Details**, which opens the robot's page in Home Assistant. There is no *Start* while a robot is in error.
+- **Battery.** The battery sensor you chose, otherwise the level the robot reports itself, otherwise "—". *Low battery* only appears for a robot that is idle and not on its base.
+- **After a tap** the line shows *Sending...* next to the real state, and the pressed button is greyed. If the robot has not reacted a few seconds later, a calm orange message says it has not answered yet. The card never shows a false success.
+- **Done.** After a robot comes back to its base, the card says *Done* for one hour. It only knows this if the page was open when the robot came home.
+- **Robot texts.** A fan speed such as "Turbo", an error message or an unusual state is shown exactly as the robot reports it, in the robot's own language.
+
+Not in this card yet: rooms and zones, spare-part wear (brushes, filters), the next scheduled run, and a nice error text for every brand.
 
 ### sf-home-banner-card
 

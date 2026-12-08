@@ -103,7 +103,7 @@ class SfRoomCard extends SfBase {
   // Climate of the room: { label, color, target, active }.
   _clim(id) {
     const s = id && this.st(id); if (!s || !this.ok(id)) return null;
-    const k = SF_ROOM_ACT[s.attributes.hvac_action], tg = Number(s.attributes.temperature);
+    const k = Object.prototype.hasOwnProperty.call(SF_ROOM_ACT, s.attributes.hvac_action) ? SF_ROOM_ACT[s.attributes.hvac_action] : undefined, tg = Number(s.attributes.temperature);
     return { label: k ? this.t(SF_HVAC[k][0]) : s.state === "off" ? this.t("common.off") : this.t("common.idle_2"), color: k ? SF_HVAC[k][1] : SF_C.dim, target: isFinite(tg) && s.attributes.temperature !== null ? tg : null, active: !!k };
   }
   // What is on in the room, in a few words (compact tile and header).

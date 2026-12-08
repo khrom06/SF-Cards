@@ -1,5 +1,5 @@
 const SF_LIST_KEYS = ["leaks", "doors", "people", "rooms", "cars", "chargers", "devices", "tiles", "rows", "groups", "cameras", "extras", "batteries", "radiators",
-  "exclude", "connected_states", "charging_states", "hc_windows", "home_states", "fridge", "shortcuts", "lights_off", "series", "checks"];
+  "exclude", "connected_states", "charging_states", "hc_windows", "home_states", "fridge", "shortcuts", "lights_off", "series", "checks", "robots"];
 // CSS values coming from the configuration (`color`, `accent`, `span`): only safe forms pass (hex, colour name, rgb()/hsl(), var(--x),
 // number of columns); otherwise the key is removed and the card falls back to its default (no style, tag or URL injection).
 const SF_COLOR_OK = /^(#[0-9a-f]{3,8}|[a-z]{3,20}|(?:rgb|hsl)a?\([\d\s.,%\/-]{3,40}\)|var\(--[\w-]{1,40}\))$/i;
@@ -9,7 +9,7 @@ function sfCleanCss(o) {
     const r = Object.create(null);
     for (const [k, v] of Object.entries(o)) {
       if (k === "__proto__") continue;
-      if ((k === "color" || k === "accent") && typeof v !== "object") { if (SF_COLOR_OK.test(String(v).trim())) r[k] = String(v).trim(); continue; }
+      if (k === "color" || k === "accent") { if ((typeof v === "string" || typeof v === "number") && SF_COLOR_OK.test(String(v).trim())) r[k] = String(v).trim(); continue; }
       if (k === "span") { const n = Math.floor(Number(v)); if (n >= 1 && n <= 4) r[k] = n; continue; }
       r[k] = sfCleanCss(v);
     }
@@ -19,6 +19,7 @@ function sfCleanCss(o) {
 }
 function sfNormConfig(tag, c) {
   c = sfCleanCss(c);
+  if ("title" in c && !(typeof c.title === "string" || (typeof c.title === "number" && isFinite(c.title) && c.title !== 0))) delete c.title;   // an object / list as a title would throw when printed: the card falls back to its own title
   if (tag === "sf-climate-card") {   // dial range bounded (otherwise millions of SVG ticks would freeze the tab)
     const lo = Number(c.min), hi = Number(c.max);
     if (!isFinite(lo) || !isFinite(hi) || hi <= lo || hi - lo > 100 || Math.abs(lo) > 1000) { c.min = 15; c.max = 30; }
@@ -43,13 +44,13 @@ function sfSvgVars(root) {
   });
 }
 function sfHash() { const h = location.hash.slice(1); try { return decodeURIComponent(h); } catch (e) { return h; } }
-const _sfRe = {};
+const _sfRe = Object.create(null);
 function sfRegex(src) {
   if (!src) return null;
   src = String(src);
   if (!(src in _sfRe)) {
     let re = null;
-    if (src.length <= 100 && !/\((?:[^()\\]|\\.)*[+*](?:[^()\\]|\\.)*\)(?:[+*]|\{\d+,)/.test(src) && !/\([^()]*\|[^()]*\)(?:[+*]|\{\d+,)/.test(src)) { try { re = new RegExp(src); } catch (e) { re = null; } }
+    if (src.length <= 100 && (src.match(/\(/g) || []).length <= 8 && (src.replace(/\\./g, "x").replace(/\[(?:[^\]\\]|\\.)*\]/g, "c").match(/[*+]|\{\d+,\}/g) || []).length <= 3 && !/\)(?:[+*]|\{(?:\d{2,}|[3-9])|\{\d+,)/.test(src) && !/\((?:[^()\\]|\\.)*[+*](?:[^()\\]|\\.)*\)(?:[+*]|\{\d)/.test(src) && !/\([^()]*\|[^()]*\)(?:[+*]|\{(?:\d{2,}|[3-9])|\{\d+,)/.test(src)) { try { re = new RegExp(src); } catch (e) { re = null; } }
     if (!re) try { console.warn(`SF Cards: pattern ignored (too long, invalid or risky): ${src.slice(0, 60)}`); } catch (e) {}
     _sfRe[src] = re;
   }
@@ -57,5 +58,6 @@ function sfRegex(src) {
 }
 function sfSafeUrl(u) {
   const x = String(u || "").trim();
+  if (/[\\\u0000-\u001f]/.test(x)) return "";   // backslash, TAB, CR, LF: the browser reads "/\host" or "/<TAB>/host" as "//host" (external request)
   return /^(\/(?!\/)|https?:\/\/|data:image\/(png|jpe?g|gif|webp);base64,)/i.test(x) ? x : "";
 }

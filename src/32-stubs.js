@@ -70,6 +70,7 @@ async function sfStubFor(tag, hass) {
       return radiators.length ? { radiators } : null;
     }
     case "sf-assistant-card": { const sat = ids("assist_satellite")[0]; return sat ? { name: name(sat), state: sat } : null; }
+    case "sf-robots-card": { const robots = first(ids("vacuum").concat(ids("lawn_mower"))).map((id) => ({ entity: id })); return robots.length ? { robots } : null; }
     case "sf-report-card": {
       const rep = await sfHomeEnergyReport(hass, states, name);
       return rep && (rep.grid || rep.solar) ? rep : null;

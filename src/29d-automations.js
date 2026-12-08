@@ -14,7 +14,7 @@
  * check_entities: true    # look for entities that are unavailable / gone (one request per automation, every 15 min)
  */
 const SF_AU_MAX = 400;
-const sfGlob = (g) => new RegExp(`^${String(g).replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".")}$`, "i");
+const sfGlob = (g) => (String(g).split("*").length > 3) ? /$^/ : new RegExp(`^${String(g).replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".")}$`, "i");
 class SfAutomationsCard extends SfBase {
   defaults() { return { stale_days: 30, show_disabled: true, max_items: 8, check_entities: true }; }
   static getStubConfig() { return {}; }
@@ -56,7 +56,7 @@ class SfAutomationsCard extends SfBase {
   _analyse() {
     const c = this._config, ids = this._list(), now = Date.now(), staleD = Number(c.stale_days) >= 0 ? Number(c.stale_days) : 30;
     const tr = (this._ldT.data && Array.isArray(this._ldT.data.value)) ? this._ldT.data.value : [], rel = (this._ldR.data && this._ldR.data.value) || {};
-    const byItem = {}; for (const x of tr) (byItem[x.item] = byItem[x.item] || []).push(x);
+    const byItem = Object.create(null); for (const x of tr) (byItem[x.item] = byItem[x.item] || []).push(x);
     const rows = [], count = { ok: 0, warn: 0, bad: 0, off: 0, run: 0 };
     for (const id of ids) {
       const s = this.st(id), a = (s && s.attributes) || {}, name = a.friendly_name || id;

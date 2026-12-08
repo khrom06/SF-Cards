@@ -63,8 +63,8 @@ class SfTimelineCard extends SfBase {
     const id = ev.id, dom = id.split(".")[0], st = this.st(id), a = (st && st.attributes) || {}, dc = a.device_class, s = ev.state, sl = s.toLowerCase();
     let txt = "", ico = cfg.icon || a.icon || "mdi:circle-medium", tone = "ok";
     if (["unavailable", "unknown"].includes(sl)) { txt = "indisponible"; tone = "dim"; ico = cfg.icon || "mdi:help-circle-outline"; }
-    else if (dom === "binary_sensor" && SF_TL_BIN[dc]) { const b = SF_TL_BIN[dc], on = sl === "on"; txt = on ? b[0] : b[1]; ico = cfg.icon || (on ? b[2] : b[3]); tone = on ? b[4] : "dim"; }
-    else if (dom === "alarm_control_panel" && SF_TL_ALARM[sl]) { const b = SF_TL_ALARM[sl]; txt = b[0]; ico = cfg.icon || b[1]; tone = b[2]; }
+    else if (dom === "binary_sensor" && Object.prototype.hasOwnProperty.call(SF_TL_BIN, dc)) { const b = SF_TL_BIN[dc], on = sl === "on"; txt = on ? b[0] : b[1]; ico = cfg.icon || (on ? b[2] : b[3]); tone = on ? b[4] : "dim"; }
+    else if (dom === "alarm_control_panel" && Object.prototype.hasOwnProperty.call(SF_TL_ALARM, sl)) { const b = SF_TL_ALARM[sl]; txt = b[0]; ico = cfg.icon || b[1]; tone = b[2]; }
     else if (dom === "lock") { const un = sl === "unlocked"; txt = un ? "déverrouillé" : sl === "locked" ? "verrouillé" : s; ico = cfg.icon || (un ? "mdi:lock-open" : "mdi:lock"); tone = un ? "warn" : "ok"; }
     else if (dom === "person" || dom === "device_tracker") { txt = sl === "home" ? "présent" : sl === "not_home" ? "absent" : s; ico = cfg.icon || "mdi:account"; }
     else if (["on", "off"].includes(sl)) { txt = sl === "on" ? "activé" : "désactivé"; tone = sl === "on" ? "ok" : "dim"; if (!cfg.icon && dom === "light") ico = sl === "on" ? "mdi:lightbulb-on" : "mdi:lightbulb-off"; }

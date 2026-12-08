@@ -25,7 +25,7 @@ class SfCellsCard extends SfBase {
     const c = this._config, re = sfRegex(c.include_pattern), ex = sfRegex(c.exclude_pattern);
     const list = Object.values(this._hass.states || {}).filter((s) => s.entity_id.startsWith("sensor.")
       && s.attributes.device_class === "battery" && !c.exclude.includes(s.entity_id) && (!re || re.test(s.entity_id)) && (!ex || !ex.test(s.entity_id))
-      && !isNaN(parseFloat(s.state))).map((s) => [s, parseFloat(s.state)]).sort((a, b) => a[1] - b[1]);
+      && Number.isFinite(parseFloat(s.state))).map((s) => [s, parseFloat(s.state)]).sort((a, b) => a[1] - b[1]);
     const low = list.filter(([, v]) => v <= c.warn).length;
     this._n = Math.min(list.length, c.limit);
     const cells = list.slice(0, c.limit).map(([s, v]) => {

@@ -2,6 +2,26 @@
 
 All notable changes to SF Cards. Versions follow [semantic versioning](https://semver.org/).
 
+## [1.34.0] - 2026-12-07
+**New `sf-robots-card`: robot vacuums and lawn mowers in plain words, with a two-tap start for the mower and a rain lock.**
+
+### Added
+- **New card: `sf-robots-card` (SF · Robots).** See your robot vacuums and lawn mowers in plain words (*Cleaning · 42 %*, *Mowing*, *Charging*), with their battery and one big button (*Start*, *Pause*, *Return to base*). In the editor, *Detect my robots* finds them for you.
+- **Mower safety.** A lawn mower always asks you to tap twice within 4 seconds (with a countdown and a *Cancel* button). With a `rain:` weather entity or rain sensor, the mower will not start while it rains, and a working mower is offered *Return to base*.
+- **Read-only mode** (`read_only: true`, also in the editor). Every button is greyed and nothing can be sent. Good for wall tablets and demos.
+- **Optional map** (`map: camera.xxx` or `image.xxx`). The robot's map picture appears in its *Details* panel, which opens by itself. It is only a picture and works in read-only mode. If the picture cannot be loaded, nothing is shown.
+- **Safety and reliability.** An internal review of the new card led to these guarantees: a held key or two quick taps cannot confirm a mower start, a pending confirmation is cancelled when the robot or the weather changes, a wrong `rain` or `map` entity shows a visible warning, and odd option values never stop the card from showing.
+
+#### For developers
+- Per-domain tables for states and supported features (vacuum: turn on, pause, stop, return, fan speed, locate, start; lawn mower: start, pause, return), built on null-prototype objects so a vendor state such as `constructor` cannot hit a prototype key.
+- Robot texts (fan speeds, error messages, unusual states) are written as escaped plain text and covered by the taint test.
+- `read_only` treats anything other than an absent option, `false`, `0`, `"false"`, `"no"`, `"off"` and `"0"` as read-only, so `null`, `""` and `"true"` are read-only. No tap, key or confirmation path can call a service.
+- `map` accepts a trimmed `camera.*` or `image.*` string only. `entity_picture` must be a string, a same-origin path up to 8 KB or an inline png/jpeg/gif/webp up to 300 KB; absolute http(s) addresses are refused. There is no polling: the picture follows the entity's state and token. A failed image removes its box.
+- The mower confirmation is built once and only its countdown text changes (a click or keyboard focus on *Cancel* is never lost). Escape cancels. A polite live region announces it once. The armed button no longer pulses (steady colour, AA contrast).
+- Editor lists can offer a *Detect* checkbox panel, put the list first, and fold rarely used settings away. Detect fills `map` only when exactly one camera or image shares the robot's device, and says so. Robots written as plain ids are accepted (the editor saves them as `{ entity }` objects).
+- `ago()` returns an empty string when the time is missing or invalid (no "NaN d ago").
+- Gender agreement for the mower in French and Polish; the Arabic battery text stays left-to-right; a paused mower with a low battery still reads "Paused"; the headless test budget was raised for the larger render test.
+
 ## [1.33.0] - 2026-12-04
 **A bulb cut at the wall switch can read "off" in the console card.**
 

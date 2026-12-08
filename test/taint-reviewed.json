@@ -37,21 +37,6 @@
    "benignSuite": false
   },
   {
-   "key": "07-base.js|SF_C.amber#1",
-   "ctx": "style-attr",
-   "benignSuite": true
-  },
-  {
-   "key": "07-base.js|this.esc(this.t(m))#1",
-   "ctx": "text",
-   "benignSuite": true
-  },
-  {
-   "key": "07-base.js|miss.map((m) => `• ${this.esc(this.t(m))}`).join(\"<br>\")#1",
-   "ctx": "text",
-   "benignSuite": true
-  },
-  {
    "key": "07-base.js|e.dataset.call#1",
    "ctx": "text",
    "benignSuite": true
@@ -2634,7 +2619,7 @@
   {
    "key": "29i-agenda.js|this._fmt(e.e, hm)#1",
    "ctx": "text",
-   "benignSuite": true
+   "benignSuite": false
   },
   {
    "key": "29i-agenda.js|e.e > e.s && this._day0(e.e) === this._day0(e.s) ? ` – ${this._fmt(e.e, hm)}` : \"\"#1",
