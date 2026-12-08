@@ -2268,6 +2268,23 @@ __SF.SF_HOOK.tr = (lang, key) => {
       if (!/Advanced settings \(rain, read-only/.test(edt)) { /* the label lives in the fold summary */ if (!/read-only/.test(ed.shadowRoot.innerHTML)) fail("robots editor: Advanced settings must mention read-only"); }
       ed.shadowRoot.querySelector("button.add.prim").click(); await wait(20); const addSel = [...ed.shadowRoot.querySelectorAll(".pick button.add")][0]; if (!addSel || !addSel.classList.contains("prim")) fail("robots editor: Add selected must be a filled primary button");
       addSel.click(); await wait(40); const dm = ed.shadowRoot.querySelector(".detmsg"); if (!dm || !/Robots added: 1/.test(dm.textContent) || !/Map picked automatically, change it if wrong/.test(dm.textContent)) fail("robots editor: a visible 'Robots added' + auto-map note expected: " + (dm && dm.textContent)); ed.remove(); }
+    // --- colours promised by the README: red = problem, amber = rain banner, both themes, AA contrast ---
+    for (const theme of ["dark", "light"]) {
+      const hex2rgb = (h) => { h = h.trim().replace(/^#(.)(.)(.)$/, "#$1$1$2$2$3$3"); return [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16)); };
+      const lumv = (c) => { const x = c.map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * x[0] + 0.7152 * x[1] + 0.0722 * x[2]; };
+      const cr = (a, b) => { const A = lumv(a), B = lumv(b); return (Math.max(A, B) + 0.05) / (Math.min(A, B) + 0.05); };
+      const rgbOf = (s) => (s.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+      const el = await card({ theme, rain: "weather.w", robots: ["vacuum.v1", "lawn_mower.g1"] }, { "vacuum.v1": S("error", { friendly_name: "V", supported_features: VAC, error: "Main brush stuck" }), "lawn_mower.g1": S("mowing", { friendly_name: "M", supported_features: MOW }), "weather.w": S("rainy") }, 600);
+      el._config.theme = theme; el._lastHtml = null; el._schedule(); await wait(80);
+      const host = getComputedStyle(el), red = hex2rgb(host.getPropertyValue("--sf-red")), amber = hex2rgb(host.getPropertyValue("--sf-amber")), bgv = theme === "dark" ? [7, 18, 28] : [255, 255, 255];
+      const mixc = (a, t) => a.map((v, k) => Math.round(v * t + bgv[k] * (1 - t)));
+      const errT = sr(el).querySelector(".s-err .stt"), banner = sr(el).querySelector(".bn.warn");
+      if (!errT || rgbOf(getComputedStyle(errT).color).join() !== red.join()) fail(`robots: the error line must be the red token (${theme}): ${errT && getComputedStyle(errT).color} vs ${red}`);
+      if (!banner || rgbOf(getComputedStyle(banner).color).join() !== amber.join()) fail(`robots: the rain banner must be the amber token (${theme}): ${banner && getComputedStyle(banner).color} vs ${amber}`);
+      if (cr(red, bgv) < 4.5) fail(`robots: red on the card background has contrast ${cr(red, bgv).toFixed(2)} < 4.5 (${theme})`);
+      if (cr(amber, mixc(amber, 0.12)) < 4.5) fail(`robots: amber on the banner tint has contrast ${cr(amber, mixc(amber, 0.12)).toFixed(2)} < 4.5 (${theme})`);
+      if (getComputedStyle(sr(el).querySelector(".rb-row.s-err")).borderTopColor.match(/[\d.]+/g).slice(0, 3).map(Number).join() !== red.join()) fail("robots: an error row must have the red border (" + theme + ")");
+      done(el); }
     // lifecycle: no timer or message left after the card is removed
     { const el = await card({ robots: ["vacuum.v1"] }, { "vacuum.v1": S("returning", { supported_features: VAC }) }, 600); sr(el).querySelector('[data-call="vacuum.pause"]').click(); done(el); await wait(8400);
       if (document.getElementById("sf-toast")) fail("robots: a message appeared for a removed card"); }
