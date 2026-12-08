@@ -63,6 +63,11 @@ class SfEditorBase extends HTMLElement {
     const wrap = document.createElement("div");
     root.appendChild(wrap);
     this._banner();
+    const htag = sfCanon(this.localName.replace(/-editor$/, ""));
+    if (sfHelpHas(htag)) {   // "? Help": the help page of this card, in the user's language, in the browser (only the card name and the language are sent)
+      const a = document.createElement("a"); a.className = "helplink"; a.href = sfHelpUrl(htag, this._lang); a.target = "_blank"; a.rel = "noopener noreferrer";
+      a.title = this._t("help.open_tip"); a.textContent = (this._lang === "ar" ? "؟ " : "? ") + this._t("help.open"); wrap.prepend(a);
+    }
     const emit = () => this._emit(), rebuild = () => this._build();
     const themeField = sfS("theme", [["dark", "Sombre"], ["light", "Clair"], ["auto", "Automatique (selon le thème de HA)"]]);
     // Look and accent (see SfBase._applyLook). The radiators card already has its own `accent` field.
@@ -88,12 +93,14 @@ class SfEditorBase extends HTMLElement {
     }
     if (!spec.listsFirst) listsAll();
   }
-  _form(data, schemaFn, labels, onChange) {
+  _form(data, schemaFn, labels, onChange, item) {   // `item`: the form of one list entry (for the help texts)
     const f = document.createElement("ha-form");
     f.hass = this._hass;
     f.data = data;
     f.schema = this._trSchema(schemaFn(data));
     f.computeLabel = (s) => this._t(labels[s.name] ?? s.name);
+    const tag = sfCanon(this.localName.replace(/-editor$/, ""));
+    f.computeHelper = (s) => { const id = sfHelpId(tag, s && s.name, item); return id ? this._t(id) : ""; };   // one short sentence under the option (cards that have help only)
     sfRedReq(f);
     f.addEventListener("value-changed", (ev) => {
       ev.stopPropagation();
@@ -190,7 +197,7 @@ class SfEditorBase extends HTMLElement {
       d.appendChild(sm);
       if (raw(item)) { box.appendChild(d); return; }   // nothing to edit in a form: the raw text and the delete button
       const body = document.createElement("div"); body.className = "body";
-      const form = this._form(item, ls.schema, labels, () => { upd(); changed(); });
+      const form = this._form(item, ls.schema, labels, () => { upd(); changed(); }, true);
       body.appendChild(form);
       for (const nl of ls.lists || []) {
         const sub = this._list(item, nl, labels, onChange, rebuild, `${p}.${nl.key}`);

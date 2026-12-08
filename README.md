@@ -1314,6 +1314,7 @@ Separate repositories in the same look, each installed on its own from the Marke
 Edit a dashboard, open any SF card and switch to the **visual editor**:
 
 - fields are real Home Assistant pickers (entities filtered by domain, icons, numbers, toggles);
+- **Help in the editor** (robots card first, the other cards follow): a short sentence under each option says what it does, and the **? Help** button at the top opens a help page for that card in your browser, in your language. The link only carries the card name and the language, nothing about your home (like any web page, it is served by GitHub Pages, which sees the visit). You can also open it yourself: [Robots card help](https://khrom06.github.io/SF-Cards/help.html?card=sf-robots-card) (use the *Language* menu to switch);
 - lists (rooms, groups, items, tiles, devices, cameras…) have **+ Add**, **↑ / ↓** and a **two‑tap Delete** (the first tap arms it, so you can't delete by accident);
 - in the launcher, each tile's popup content is chosen from a menu and edited with the *editor of that card*, nested;
 - rarely used fields (service data, shortcuts…) are YAML boxes inside the form;

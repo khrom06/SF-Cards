@@ -15,6 +15,8 @@ const SF_ED_CSS = `
   :host { display:block; }
   h3 { margin:18px 0 6px; font-size:14px; font-weight:600; color:var(--primary-text-color); }
   h3:first-child { margin-top:4px; }
+  .helplink { float:inline-end; margin:0 0 6px; margin-inline-start:8px; padding:3px 11px; border:1px solid var(--primary-color); border-radius:999px; color:var(--primary-color); font-size:13px; text-decoration:none; }
+  .helplink:hover, .helplink:focus-visible { background:var(--primary-color); color:var(--text-primary-color, #fff); }
   .hint { font-size:12px; color:var(--secondary-text-color); margin:0 0 8px; }
   details { border:1px solid var(--divider-color); border-radius:10px; margin:0 0 8px; background:var(--card-background-color); }
   details > summary { display:flex; align-items:center; gap:6px; padding:8px 10px; cursor:pointer; list-style:none; font-weight:500; }

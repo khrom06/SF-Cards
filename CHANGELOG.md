@@ -2,6 +2,16 @@
 
 All notable changes to SF Cards. Versions follow [semantic versioning](https://semver.org/).
 
+## [1.35.0] - 2026-12-08
+**Built-in help, starting with the robots card: a sentence under every option, and a help page in your language.**
+
+### Added
+- **Help in the card editor (robots card).** Every option now has one short sentence under it that says what it does. At the top of the editor, a **? Help** button opens a help page for the card in your browser, in your language (11 languages). It lists every option, the good-to-know points (mower two-tap start, rain lock, read-only) and a YAML example. The link only contains the card name and the language, nothing about your home (the page itself is served by GitHub Pages). The other cards will get the same help in the next releases.
+
+#### For developers
+- One source of truth: the help texts are ordinary ids (`help.*`) of the 11-language table, listed per card in `src/47-help.js` (`SF_HELP`). The editor shows them through `ha-form`'s `computeHelper`; `scripts/build.mjs` generates `docs/help-data.js` from the same table, and `docs/help.html` + `docs/help.js` draw the page (every text is set with `textContent`; the card and language in the address are only compared with the lists).
+- New checks: lint rule 11 (every help text exists in 11 languages, none copied from English, every explained option is a field of the editor), editor tests for the link and the 10 helper texts in every language, and `test/help.mjs` (the page in 11 languages, right-to-left, hostile addresses).
+
 ## [1.34.0] - 2026-12-07
 **New `sf-robots-card`: robot vacuums and lawn mowers in plain words, with a two-tap start for the mower and a rain lock.**
 
