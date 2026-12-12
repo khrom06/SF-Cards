@@ -4,6 +4,9 @@ All notable changes to SF Cards. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+### Added
+- **`hacs.json` declares the minimum Home Assistant version (2024.11.0)**, the oldest release the end-to-end test runs against, so HACS / Marketplace can refuse an install on an older one.
+
 ### Changed
 - **Automations card:** the decorative sweep over the "last 24 h" strip is gone. It restarted from the left every time the card redrew (each automation run, every minute), so it looked random and carried no information.
 
