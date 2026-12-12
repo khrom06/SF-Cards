@@ -24,6 +24,16 @@
 Home Assistant builds it from your areas: a welcome banner, one tile per room (tap = the room in a popup), climate, energy, security and system views. A new lamp or a new room shows up by itself. [Options and details](#automatic-dashboard).
 
 <p align="center">
+  <img src="assets/auto-home.webp" alt="The automatic SF · Home dashboard on a demo house: welcome banner, one tile per room, weather and agenda" width="780">
+</p>
+
+<p align="center">
+  <img src="assets/auto-rooms.webp" alt="The rooms view of the automatic dashboard: rooms grouped by floor, with climate, lights and shutters" width="780">
+</p>
+
+<p align="center"><sub>The home view and the rooms view (next) built on their own from the areas of the Home Assistant demo house, no card placed by hand.</sub></p>
+
+<p align="center">
   <img src="assets/anim/room.webp" alt="Room card: presence detected, lights turning on one by one, shutters opening" width="330"> <img src="assets/anim/auto-lights.gif" alt="The Lights view of the automatic dashboard: All off asks to confirm, then every light goes off" width="440">
 </p>
 
