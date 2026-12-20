@@ -389,7 +389,7 @@ class SfNsCard extends SfBase {
   hero(mode) {
     const d = this.now(), p = (n) => String(n).padStart(2, "0"), c = this._config;
     const w = this.st(c.weather), wx = w ? this.wxOf(w) : null;
-    const t = this.num(c.outdoor) ?? (w && w.attributes.temperature !== undefined ? parseFloat(w.attributes.temperature) : null);
+    const t = this.num(c.outdoor) ?? (w ? this.numAttr(w.attributes.temperature) : null);
     const frac = (d.getHours() * 60 + d.getMinutes()) / 1440;
     const seg = [[0, 6, "Nuit"], [6, 9, "Matin"], [9, 18, "Jour"], [18, 22, "Soir"], [22, 24, "Nuit"]];
     const rail = seg.map(([x, y, m]) => `<i style="flex:${y - x}" class="${m === mode ? "on" : ""}"></i>`).join("");
@@ -436,7 +436,7 @@ class SfNsCard extends SfBase {
     }
     const bars = fc.map((f, j) => { const v = pv(f), h = Math.max(7, Math.min(100, v)); const hh = new Date(f.datetime).getHours();
       return `<div class="rb ${wet(f) ? "wet" : ""}"><i style="height:${h}%"></i>${j % 4 === 0 ? `<span>${hh}h</span>` : ""}</div>`; }).join("");
-    return this.panel(`<div class="wxTop">${this.ic(wx[0])}<div><div class="big">${a.temperature !== undefined ? this.f1(parseFloat(a.temperature)) : "—"}°</div>
+    return this.panel(`<div class="wxTop">${this.ic(wx[0])}<div><div class="big">${this.f1(this.numAttr(a.temperature))}°</div>
       <div class="sub">${this.esc(this.t(wx[1]))}${head ? `<br><b class="${dry ? "dry" : "rain"}">${this.esc(head)}</b>` : ""}</div></div></div>${bars ? `<div class="rain">${bars}</div>` : ""}`, "wxP", `data-info="${this.esc(c.weather)}"`);
   }
   carsBlock() {

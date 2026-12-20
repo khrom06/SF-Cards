@@ -68,11 +68,15 @@ jobs:
                   state: "19.0"
           YAML
       - name: Start Home Assistant
-        run: docker run -d --name ha -p 8123:8123 -v "$PWD/ha-config:/config" "ghcr.io/home-assistant/home-assistant:${{ matrix.ha }}"
+        env:
+          HA_VERSION: ${{ matrix.ha }}   # passed through the environment, never interpolated into the script (the version can come from a manual run's input)
+        run: |
+          case "$HA_VERSION" in *[!A-Za-z0-9._-]*|"") echo "invalid Home Assistant version: $HA_VERSION"; exit 1;; esac
+          docker run -d --name ha -p 8123:8123 -v "$PWD/ha-config:/config" "ghcr.io/home-assistant/home-assistant:${HA_VERSION}"
       - name: Install Playwright
         run: |
           npm init -y >/dev/null
-          npm i --no-audit --no-fund playwright
+          npm i --no-audit --no-fund playwright@1.66.1   # pinned: the test drives a real frontend, a new Playwright must be adopted on purpose
           npx playwright install --with-deps chromium
       - name: Test E2E
         run: node test/e2e/run.mjs

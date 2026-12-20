@@ -32,7 +32,7 @@ const SF_POP_CSS = `
     padding-bottom: env(safe-area-inset-bottom); }
   @media (min-width: 900px) { .sheet { left:50%; right:auto; width:860px; margin-left:-430px; bottom:4vh; border-radius:22px;
     border:1px solid rgb(var(--sf-cyan-rgb) / .45); max-height:88vh; } }
-  .open .back { opacity:1; } .open .sheet { transform:none; }
+  .open .back { opacity:1; } .open .sheet { transform:none; } .sheet:focus { outline:none; }
   .grab { width:44px; height:5px; border-radius:3px; background:rgb(var(--sf-cyan-rgb) / .45); margin:9px auto 2px; }
   .bar { display:flex; align-items:center; gap:10px; padding:0 14px 6px; color:${SF_C.cyan};
     font:700 12px Orbitron, sans-serif; letter-spacing:.2em; text-transform:uppercase; }
@@ -40,6 +40,18 @@ const SF_POP_CSS = `
     background:rgb(var(--sf-cyan-rgb) / .08); color:${SF_C.text}; font-size:18px; cursor:pointer; }
   .body { overflow-y:auto; -webkit-overflow-scrolling:touch; padding:0 10px 14px; overscroll-behavior:contain; }
 `;
+// Keyboard focus inside the popup (a modal dialog): the focusable elements of a tree in tab order, shadow roots included, and the element that has focus now.
+const SF_FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), summary, video[controls], audio[controls], [contenteditable]:not([contenteditable="false"])';
+function sfFocusables(root, out = []) {
+  for (const e of root.children || []) {
+    if (e.localName === "style" || e.localName === "script") continue;
+    if (e.matches(SF_FOCUSABLE) && e.getClientRects().length && getComputedStyle(e).visibility !== "hidden") out.push(e);
+    if (e.shadowRoot) sfFocusables(e.shadowRoot, out);
+    sfFocusables(e, out);
+  }
+  return out;
+}
+function sfDeepActive() { let a = document.activeElement; while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement; return a; }
 class SfLauncherCard extends SfBase {
   defaults() { return { tiles: [], columns: 2 }; }
   connectedCallback() {
@@ -174,15 +186,15 @@ class SfLauncherCard extends SfBase {
   }
   afterRender() {
     this.shadowRoot.querySelectorAll(".tile").forEach((el) => el.addEventListener("click", () => {
-      const t = this._tiles()[Number(el.dataset.i)]; if (t) this._open(t, true);
+      const t = this._tiles()[Number(el.dataset.i)]; if (t) this._open(t, true, el);
     }));
   }
-  _open(t, push) {
+  _open(t, push, from) {
     if (this._pop) this._close(false);
     const host = document.createElement("div");
     host.dir = this.lang === "ar" ? "rtl" : "ltr";
     const root = host.attachShadow({ mode: "open" });
-    root.innerHTML = `<style>${SF_POP_CSS}</style><div class="wrap"><div class="back"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="${this.esc(t.name || "")}">
+    root.innerHTML = `<style>${SF_POP_CSS}</style><div class="wrap"><div class="back"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="${this.esc(t.name || "")}" tabindex="-1">
       <div class="grab"></div><div class="bar"><button aria-label="${this.esc(this.t("launcher.close"))}">✕</button></div><div class="body"></div></div></div>`;
     // Card already known to the browser (SF or another loaded custom card): direct creation. Otherwise (standard HA card:
     // vertical-stack, weather-forecast, history-graph…): we go through HA's "card helpers", which create any card.
@@ -212,24 +224,42 @@ class SfLauncherCard extends SfBase {
     const close = () => this._close(true);
     root.querySelector(".back").addEventListener("click", close);
     root.querySelector(".bar button").addEventListener("click", close);
-    this._esc = (ev) => { if (ev.key === "Escape") close(); };
-    document.addEventListener("keydown", this._esc);
+    // Keys while the popup is open, caught on the document before anything else: Escape closes it and Tab stays inside it, but only when the keyboard focus is in the
+    // popup or nowhere (on <body>, after a click on a bare area). With a Home Assistant dialog opened from a card above the popup, the focus is in that dialog (the
+    // document's active element is then Home Assistant's own element): its keys are left alone.
+    this._key = (ev) => {
+      if (ev.key !== "Escape" && ev.key !== "Tab") return;
+      const act = document.activeElement, free = !act || act === document.body || act === document.documentElement;
+      if (!free && act !== host) return;
+      if (ev.key === "Escape") { close(); return; }
+      if (ev.defaultPrevented) return;
+      const f = sfFocusables(root), cur = sfDeepActive(), i = f.indexOf(cur);
+      if (!f.length) { ev.preventDefault(); return; }
+      if (free || (ev.shiftKey ? i <= 0 : i === f.length - 1)) { ev.preventDefault(); f[ev.shiftKey ? f.length - 1 : 0].focus(); }
+    };
+    document.addEventListener("keydown", this._key, true);
     // The panel lives on <body>, outside <home-assistant>: the "hass-more-info" events of the cards it holds never reach HA's listener.
     // We relay them from the launcher card (which sits inside HA) so that a tap on a value opens the entity dialog.
     host.addEventListener("hass-more-info", (ev) => { ev.stopPropagation(); this._moreInfo(ev.detail && ev.detail.entityId); });
     document.body.appendChild(host);
-    this._pop = { host, card, hash: t.hash || "" };
-    this._opener = this.shadowRoot && this.shadowRoot.activeElement;   // to give focus back on closing
+    this._opener = from || (this.shadowRoot && this.shadowRoot.activeElement);   // to give focus back on closing
+    this._pop = { host, card, hash: t.hash || "", tile: this._opener && this._opener.dataset ? this._opener.dataset.i : "" };
     requestAnimationFrame(() => requestAnimationFrame(() => { root.querySelector(".wrap").classList.add("open"); const b = root.querySelector(".bar button"); if (b) b.focus(); }));
     if (push && t.hash && sfHash() !== t.hash) history.pushState({ sfPopup: t.hash }, "", `${location.pathname}${location.search}#${encodeURIComponent(t.hash)}`);
   }
   _close(viaUi) {
     const p = this._pop; if (!p) return;
     this._pop = null;
-    document.removeEventListener("keydown", this._esc);
+    document.removeEventListener("keydown", this._key, true);
     p.host.shadowRoot.querySelector(".wrap").classList.remove("open");
     setTimeout(() => p.host.remove(), 330);
-    if (this._opener && this._opener.isConnected && this._opener.focus) this._opener.focus();
+    // Focus goes back to the tile that opened the popup; if the launcher redrew meanwhile (that tile is a stale element), to the equivalent tile, else to the tiles.
+    let back = this._opener && this._opener.isConnected && this._opener.focus ? this._opener : null;
+    if (!back && this.shadowRoot) {
+      back = (p.tile !== undefined && p.tile !== "" ? this.shadowRoot.querySelector(`.tile[data-i="${String(p.tile).replace(/[^0-9]/g, "")}"]`) : null) || this.shadowRoot.querySelector(".tiles");
+      if (back && !back.matches(".tile")) back.setAttribute("tabindex", "-1");
+    }
+    if (back && back.focus) back.focus();
     // Closed by hand: we remove the #hash entry added on opening.
     if (viaUi && p.hash && sfHash() === p.hash) {
       if (history.state && history.state.sfPopup === p.hash) { this._ignoreUntil = Date.now() + 500; history.back(); }   // entry pushed on opening

@@ -113,7 +113,12 @@ class SfEditorBase extends HTMLElement {
   _form(data, schemaFn, labels, onChange, item) {   // `item`: the form of one list entry (for the help texts)
     const f = document.createElement("ha-form");
     f.hass = this._hass;
-    f.data = data;
+    // tap_action / hold_action written in YAML as objects: the drop-down shows "set in YAML" and the object is given back untouched unless the user picks another choice.
+    // The original objects are kept for good: "__yaml" is only ever what the drop-down shows, it is never written into the configuration (choosing it again after another
+    // choice gives the object back).
+    const orig = {}; for (const k of ["tap_action", "hold_action"]) if (data[k] && typeof data[k] === "object" && !Array.isArray(data[k])) orig[k] = data[k];
+    const shown = () => { const o = { ...data }; for (const k of Object.keys(orig)) if (data[k] && typeof data[k] === "object") o[k] = "__yaml"; return Object.keys(orig).length ? o : data; };
+    f.data = shown();
     f.schema = this._trSchema(schemaFn(data));
     f.computeLabel = (s) => this._t(labels[s.name] ?? s.name);
     const tag = sfCanon(this.localName.replace(/-editor$/, ""));
@@ -121,7 +126,8 @@ class SfEditorBase extends HTMLElement {
     sfRedReq(f);
     f.addEventListener("value-changed", (ev) => {
       ev.stopPropagation();
-      const v = ev.detail.value || {};
+      const v = { ...(ev.detail.value || {}) };
+      for (const k of ["tap_action", "hold_action"]) if (v[k] === "__yaml") { if (orig[k]) v[k] = orig[k]; else delete v[k]; }
       for (const k of Object.keys(data)) if (!(k in v)) delete data[k];
       Object.assign(data, v);
       if (data._device) {   // "Fill from a device" field: we fill the empty fields, then forget the choice
@@ -129,7 +135,7 @@ class SfEditorBase extends HTMLElement {
         delete data._device;
         if (fld) {
           const had = Object.keys(data).length, hasInv = !!(this._hass && this._hass.entities);
-          sfAutofill(this._hass, data, dv, fld.sfFill); f.data = { ...data };
+          sfAutofill(this._hass, data, dv, fld.sfFill); f.data = { ...shown() };
           const n = Object.keys(data).length - had;
           const msg = !hasInv ? this._t("editor.fill_unavailable_entity_registry_missing")
             : n > 0 ? this._t("editor.filled_n_field_s_please_check").replace("{n}", n) : this._t("editor.no_entity_recognised_or_fields_already_f");

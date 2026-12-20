@@ -19,7 +19,7 @@ class SfAgendaCard extends SfBase {
   setConfig(config) { super.setConfig(config); if (!this._cfgSame) this._ld.reset(); this._lastHtml = null; this._load(); }
   set hass(h) { this._hass = h; this._load(); this._schedule(); }
   get hass() { return this._hass; }
-  connectedCallback() { super.connectedCallback(); this._load(); if (!this._at) this._at = setInterval(() => this._tickTimers(), 1000); }
+  connectedCallback() { super.connectedCallback(); this._load(); this._armTimers(); }
   disconnectedCallback() { super.disconnectedCallback(); if (this._at) { clearInterval(this._at); this._at = null; } }
   _cals() {
     const c = this._config.calendars;
@@ -56,6 +56,12 @@ class SfAgendaCard extends SfBase {
   }
   _hms(str) { const m = /^(\d+):(\d{1,2}):(\d{1,2})/.exec(String(str || "")); return m ? (+m[1] * 3600 + +m[2] * 60 + +m[3]) * 1000 : NaN; }
   _cd(ms) { const s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return `${h ? `${h}:${String(m).padStart(2, "0")}` : m}:${String(s % 60).padStart(2, "0")}`; }
+  // The one-second tick only runs while a countdown is on screen (a card with no running timer keeps no timer).
+  _armTimers() {
+    const need = this.isConnected && !!this.shadowRoot && !!this.shadowRoot.querySelector(".tmr[data-f]");
+    if (need && !this._at) this._at = setInterval(() => this._tickTimers(), 1000);
+    else if (!need && this._at) { clearInterval(this._at); this._at = null; }
+  }
   // Countdowns move every second without rewriting the card.
   _tickTimers() {
     const r = this.shadowRoot; if (!r) return;
@@ -122,7 +128,7 @@ class SfAgendaCard extends SfBase {
     const empty = !timers && !chips && !rows ? `<div class="none">${this.esc(!cals.length || data ? this.t("agenda.nothing", { n: this._days() }) : "…")}</div>` : "";
     return this.frame(this.esc(c.title || this.t("agenda.title")), cals.length ? this.esc(this.t("agenda.next_days", { n: this._days() })) : "", `${timers}${chips ? `<div class="chips">${chips}</div>` : ""}<div class="grow">${rows}${empty}</div>`);
   }
-  afterRender() { this._tickTimers(); }
+  afterRender() { this._tickTimers(); this._armTimers(); }
   getCardSize() { return 5; }
   getGridOptions() { return { columns: 12, rows: "auto", min_columns: 6 }; }
 }

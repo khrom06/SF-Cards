@@ -140,7 +140,7 @@ class SfHostCard extends SfBase {
     const pw = c.power ? this.num(c.power) : null, en = c.energy_total ? this.num(c.energy_total) : null, est = c.power_estimate ? "≈ " : "";
     const foot = [chip(this.t("host.power"), c.power, pw === null ? "—" : `${est}${this.nf(pw, 0)} W`), chip(this.t("host.energy"), c.energy_total, en === null ? "—" : `${est}${this.nf(en, en >= 100 ? 0 : 2)} kWh`), chip(this.t("host.containers"), c.containers, ct === null ? "—" : this.nf(ct, 0)), chip("Wi-Fi", c.wifi, wifi === null ? "—" : `${this.nf(wifi, 0)} dBm`), chip(this.t("host.load"), c.load, ld === null ? "—" : this.nf(ld, 2))].filter(Boolean).join("");
     const nFoot = [c.power, c.energy_total, c.containers, c.wifi, c.load].filter(Boolean).length;
-    const pill = `<span class="pill" style="color:${off ? SF_C.grey : SF_C.green}">${this.esc(this.t(off ? "host.offline" : "host.online"))}</span>`;
+    const pill = `<span class="pill" style="color:${off ? SF_C.greyText : SF_C.green}">${this.esc(this.t(off ? "host.offline" : "host.online"))}</span>`;
     const state = `<div class="state">${pill}${!off && up !== null ? `<span>${this.esc(this.t("host.up", { t: this._uptime(up) }))}</span>` : ""}</div>`;
     const body = `${state}<div class="${off ? "off" : ""}">${gs.length ? `<div class="gauges" style="grid-template-columns:repeat(${this.esc(cols)},minmax(0,1fr))">${gs.map((g) => this._gauge(g, w, off)).join("")}</div>` : ""}
       ${bars.length ? `<div class="bars">${bars.join("")}</div>` : ""}${net}${foot ? `<div class="foot3" style="grid-template-columns:repeat(${this.esc(this.balance(nFoot, 130, 8, w))},minmax(0,1fr))">${foot}</div>` : ""}</div>`;

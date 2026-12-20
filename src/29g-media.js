@@ -13,8 +13,14 @@ const SF_MEDIA_F = { pause: 1, seek: 2, vol: 4, mute: 8, prev: 16, next: 32, on:
 class SfMediaCard extends SfBase {
   defaults() { return { artwork: true, volume: true }; }
   static getStubConfig() { return {}; }
-  connectedCallback() { super.connectedCallback(); if (!this._mt) this._mt = setInterval(() => this._tickProg(), 1000); }
+  connectedCallback() { super.connectedCallback(); this._armProg(); }
   disconnectedCallback() { super.disconnectedCallback(); if (this._mt) { clearInterval(this._mt); this._mt = null; } }
+  // The one-second tick only runs while something is playing with a progress bar to move; a card that shows nothing playing keeps no timer.
+  _armProg() {
+    const s = this.isConnected && this.shadowRoot && this.st(this._cur()), need = !!s && s.state === "playing" && !!this.shadowRoot.querySelector(".pg i");
+    if (need && !this._mt) this._mt = setInterval(() => this._tickProg(), 1000);
+    else if (!need && this._mt) { clearInterval(this._mt); this._mt = null; }
+  }
   layoutKey(w) { return w < 340 ? "s" : "m"; }
   _players() {
     const c = this._config, all = [c.entity, ...(Array.isArray(c.entities) ? c.entities : c.entities ? [c.entities] : [])];
@@ -98,12 +104,13 @@ class SfMediaCard extends SfBase {
     }
     const chips = ps.length > 1 ? `<div class="chips">${ps.map((p, i) => `<span data-i="${i}" class="btn tile ${p === id ? "on" : ""} ${(this.st(p) || {}).state === "playing" ? "pl" : ""}" data-p="${this.esc(p)}"><i></i>${this.esc(name(p))}</span>`).join("")}</div>` : "";
     return this.frame(this.esc(c.title || this.t("media.title")), id ? this.esc(name(id)) : "", `<div class="${this.layoutKey(this.width || 400)} ${playing ? "play" : ""}">
-      <div class="np"><div class="art click" data-e="${this.esc(id)}">${pic ? `<img src="${this.esc(pic)}" alt="">` : this.icon(a.icon || (a.device_class === "tv" ? "mdi:television" : "mdi:music"), 34)}</div>
+      <div class="np"><div class="art click" data-e="${this.esc(id)}">${pic ? `<img src="${this.esc(pic)}" alt="" referrerpolicy="no-referrer">` : this.icon(a.icon || (a.device_class === "tv" ? "mdi:television" : "mdi:music"), 34)}</div>
         <div class="inf"><div class="ti">${this.esc(ti)}</div><div class="ar">${this.esc(ar)}</div>${al && al !== ti ? `<div class="al">${this.esc(al)}</div>` : ""}</div></div>
       ${q ? `<div class="pr"><span class="t0">${this._clock(q.p)}</span><div class="pg"><i style="width:${((q.p / q.d) * 100).toFixed(1)}%"></i></div><span>${this._clock(q.d)}</span></div>` : ""}
       ${ctl.length || vg.length ? `<div class="ctl">${ctl.length ? `<div>${ctl.join("")}</div>` : ""}${vg.length ? `<div class="vg">${vg.join("")}</div>` : ""}</div>` : ""}${chips}</div>`);
   }
   afterRender() {
+    this._armProg();
     this.shadowRoot.querySelectorAll("[data-p]").forEach((el) => el.addEventListener("click", () => { this._sel = el.dataset.p; this._lastHtml = null; this._schedule(); }));
   }
   getCardSize() { return 4; }

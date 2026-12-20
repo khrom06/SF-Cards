@@ -11,10 +11,14 @@ function sfConsoleItem(it) {
     s.push(sfE("entity", dom));
     if (["toggle", "christmas", "sensor", "stepper"].includes(k)) s.push(sfI("icon"));
     if (k === "toggle" || k === "christmas" || k === "dimmer") s.push(sfT("color"));
-    const acts = (first) => [["", first], ["more-info", "Ouvrir la fiche de l'entité"], ["navigate", "Aller à une page du tableau"]];
-    if (k === "toggle" || k === "christmas") s.push(sfS("tap_action", acts("Basculer (par défaut)")));
-    if (k === "toggle" || k === "christmas" || k === "dimmer") s.push(sfS("hold_action", acts("Aucune action")), sfB("off_if_unavailable"));
-    if ((k === "toggle" || k === "christmas" || k === "dimmer") && (it.tap_action === "navigate" || it.hold_action === "navigate")) s.push(sfT("navigation_path"));
+    // An action written in YAML as a Home Assistant object cannot be shown by the drop-down (it only knows the short strings): it gets an entry that says so, and the
+    // editor gives the object back untouched unless another choice is made (see `_form` in src/43-editor-base.js).
+    const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+    const acts = (first, cur) => [["", first], ["more-info", "Ouvrir la fiche de l'entité"], ["navigate", "Aller à une page du tableau"], ...(isObj(cur) ? [["__yaml", "Défini en YAML (inchangé)"]] : [])];
+    if (k === "toggle" || k === "christmas") s.push(sfS("tap_action", acts("Basculer (par défaut)", it.tap_action)));
+    if (k === "toggle" || k === "christmas" || k === "dimmer") s.push(sfS("hold_action", acts("Aucune action", it.hold_action)), sfB("off_if_unavailable"));
+    const nav = (v) => v === "navigate" || (isObj(v) && v.action === "navigate" && !v.navigation_path);   // an object with its own navigation_path needs no field
+    if ((k === "toggle" || k === "christmas" || k === "dimmer") && (nav(it.tap_action) || nav(it.hold_action))) s.push(sfT("navigation_path"));
     if (k === "sensor" || k === "stepper") s.push(sfG(sfT("unit"), sfN("digits", 0, 4)));
     if (k === "vacuum") s.push(sfE("battery", "sensor"), sfO("shortcuts"));
   }

@@ -1,3 +1,25 @@
+// A state read as a number, strictly: the whole text must be a number, optionally followed by a short unit ("21.5 °C", "21.5°C", "23.5C", "62 %", "12 kWh", "3 mm/h").
+// parseFloat() read the beginning of anything ("2026-12-20T10:00" gave 2026, "12:30" gave 12, "3 days" gave 3). Refused: times, dates, a word of time ("3 days"),
+// "1 234", "0x10", "1.5.2", Infinity. A decimal comma ("1,5") is not guessed: it is ambiguous with a thousands separator, and Home Assistant publishes numeric states with a point.
+const SF_UNIT_WORD = /^(?:days?|hours?|minutes?|seconds?|weeks?|months?|years?|jours?|heures?|tage?|stunden?|dias?|d[ií]as?)$/i;
+function sfParseNum(raw, unit) {
+  if (typeof raw === "number") return Number.isFinite(raw) ? raw : null;
+  if (typeof raw !== "string") return null;
+  let t = raw.trim();
+  if (!t) return null;
+  const u = typeof unit === "string" ? unit.trim() : "";
+  if (u && t.length > u.length && t.endsWith(u)) t = t.slice(0, -u.length).trim();   // the entity's own unit, whatever it looks like
+  const m = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)(?:(\s*)([\p{L}°%µ²³/·\x27\x22]{1,8}))?$/u.exec(t);
+  if (!m || /^[+-]?0[xXbBoO]/.test(t)) return null;   // not Infinity, 0x10, "1 2", a date or a time
+  if (m[3] !== undefined) {
+    const sp = m[2].length > 0, suf = m[3];
+    if (SF_UNIT_WORD.test(suf)) return null;                                  // "3 days"
+    if (sp && /^\p{Ll}{4,}$/u.test(suf)) return null;                           // "3 apples": after a space, a plain lowercase word of 4+ letters is not a unit (mmHg, kWh, °C are)
+  }
+  const n = Number(m[1]);
+  return Number.isFinite(n) ? n : null;
+}
+
 class SfBase extends HTMLElement {
   setConfig(config) {
     if (!config) throw new Error(`${this.localName} : config required`);
@@ -90,12 +112,22 @@ class SfBase extends HTMLElement {
   _arm(el, ms) {
     el.classList.add("armed");
     el.dataset.label = el.innerHTML; el.dataset.aria = el.getAttribute("aria-label") || "";
-    el.innerHTML = this.esc(el.dataset.confirm); el.setAttribute("aria-label", el.dataset.confirm);
+    // The name stays in the label (a screen reader must not lose what is being confirmed) and the question is announced.
+    const name = (el.dataset.aria || el.getAttribute("title") || (el.textContent || "").trim()).trim();
+    el.innerHTML = this.esc(el.dataset.confirm); el.setAttribute("aria-label", name ? `${el.dataset.confirm} — ${name}` : el.dataset.confirm);
+    this._say(name ? `${el.dataset.confirm} — ${name}` : el.dataset.confirm);
     clearTimeout(el._armT);   // re-arming the same button: a stale timer must not disarm it early
     el._armT = setTimeout(() => {
       if (el.isConnected && el.classList.contains("armed")) { el.classList.remove("armed"); el.innerHTML = el.dataset.label; el.setAttribute("aria-label", el.dataset.aria); }
       if (this._armed && this._armed.until <= Date.now()) this._armed = null;
     }, ms);
+  }
+  // A message for screen readers only (a visually hidden live region, made when first needed: it is not part of the card's markup).
+  _say(text) {
+    const r = this.shadowRoot; if (!r) return;
+    let l = r.querySelector("[data-live]");
+    if (!l) { l = document.createElement("div"); l.setAttribute("data-live", ""); l.setAttribute("role", "status"); l.setAttribute("aria-live", "polite"); l.style.cssText = "position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap"; r.appendChild(l); }
+    l.textContent = ""; setTimeout(() => { l.textContent = text; }, 30);
   }
   _onCall(el) {
     if (el.dataset.confirm && !el.classList.contains("armed")) {
@@ -138,16 +170,21 @@ class SfBase extends HTMLElement {
   // Attributes of a control button, to insert in a tag.
   call(service, data, confirm) {
     if (!/^[a-z0-9_]+\.[a-z0-9_]+$/i.test(String(service))) return "";   // malformed service (config): no active button
-    return `data-call="${this.esc(service)}" data-d="${this.esc(JSON.stringify(data || {}))}"${confirm ? ` data-confirm="${this.esc(confirm)}"` : ""}`;
+    let json; try { json = JSON.stringify(data || {}); } catch (e) { return ""; }   // circular or otherwise unserialisable data: no active button
+    return `data-call="${this.esc(service)}" data-d="${this.esc(json)}"${confirm ? ` data-confirm="${this.esc(confirm)}"` : ""}`;
   }
   // Toggle an entity according to its domain (script: run).
   toggleCall(id) {
     const d = (id || "").split(".")[0];
+    // A lock, an alarm panel, a valve and a garage door / gate / door are security matters: toggling them asks for a second press.
+    if (["lock", "alarm_control_panel", "valve"].includes(d) || (d === "cover" && this._riskyCover(id))) return this.call("homeassistant.toggle", { entity_id: id }, this.t("editor.confirm"));
     if (d === "script") return this.call("script.turn_on", { entity_id: id });
     if (d === "scene") return this.call("scene.turn_on", { entity_id: id });
     if (d === "button") return this.call("button.press", { entity_id: id });
     return this.call(["light", "switch", "fan", "input_boolean", "automation"].includes(d) ? `${d}.toggle` : "homeassistant.toggle", { entity_id: id });
   }
+  // A cover that is not a shutter, a blind, a curtain…: a garage door, a gate, a door (same rule as the automatic dashboard, src/31-strategy.js).
+  _riskyCover(id) { const s = this.st(id); return !!s && !sfHomeCoverList(id, s.attributes && s.attributes.device_class, String((s.attributes && s.attributes.friendly_name) || "")); }
   isOn(id) { const s = this.st(id); return !!s && ["on", "open", "home", "playing", "cleaning", "heat", "cool", "dry", "fan_only", "heat_cool"].includes(s.state); }
   // Power in W whatever the declared unit (some meters publish in kW).
   watts(id) {
@@ -163,19 +200,53 @@ class SfBase extends HTMLElement {
     const p = x && x.navigation_path;
     return typeof p === "string" && p.length <= 200 && /^\/(?!\/)[A-Za-z0-9\-._~\/?=&%#:+@!$,;]*$/.test(p) ? p : "";
   }
-  // Attribute of an item for a normal tap, when `tap_action` replaces the default one: the entity's page, or a dashboard page (`navigation_path`).
-  tapAttr(x, dflt) {
-    const a = x && x.tap_action;
-    if (a === "more-info" && x.entity) return `data-e="${this.esc(x.entity)}"`;
-    if (a === "navigate" && this.navPath(x)) return `data-nav="${this.esc(this.navPath(x))}"`;
-    return dflt;
+  // `tap_action` / `hold_action` as Home Assistant writes them, `{ action: more-info | navigate | none | toggle | perform-action | call-service, … }`, or
+  // as the short string of the first versions ("more-info", "navigate"). null: not set, the card's own default applies. An action this card does not
+  // support is never replaced by the default one (a typo or a `url` action must not switch something on or off): it does nothing, and the console says so.
+  _act(raw) {
+    if (raw === undefined || raw === null || raw === "") return null;
+    const o = typeof raw === "string" ? { action: raw } : raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+    return { name: typeof o.action === "string" ? o.action : "", o };
   }
-  // Attribute of an item that reacts to a long press: `hold_action: more-info` opens the entity's page, `navigate` opens `navigation_path`.
+  _badAction(what, raw) {
+    const seen = (SfBase._warned = SfBase._warned || new Set());
+    let key = ""; try { key = what + ":" + (typeof raw === "string" ? raw : JSON.stringify(raw)); } catch (e) { key = what; }
+    if (seen.has(key) || seen.size > 50) return;
+    seen.add(key); console.warn(`SF Cards: ${what} ${key.slice(what.length + 1, 120)} is not supported here (more-info, navigate, toggle, perform-action, none): nothing is done.`);
+  }
+  // Attribute of an item for a normal tap, when `tap_action` replaces the default one: the entity's page, a dashboard page, a toggle, a service call, or nothing.
+  tapAttr(x, dflt) {
+    const a = x && this._act(x.tap_action); if (!a) return dflt;
+    const o = a.o, ent = typeof o.entity === "string" && SF_EID.test(o.entity) ? o.entity : x.entity;
+    switch (a.name) {
+      case "none": return "";
+      case "more-info": if (ent && SF_EID.test(ent)) return `data-e="${this.esc(ent)}"`; break;
+      case "navigate": {
+        const p = this.navPath({ navigation_path: o.navigation_path ?? x.navigation_path });
+        if (p) return `data-nav="${this.esc(p)}"`;
+        // The short string `tap_action: navigate` with no valid `navigation_path` keeps its documented behaviour (the tile behaves as usual, README). The object
+        // format is new and gets no fallback: a navigation that cannot happen does nothing, it never switches the entity.
+        if (typeof x.tap_action === "string") return dflt;
+        break;
+      }
+      case "toggle": if (x.entity) return this.toggleCall(x.entity); break;
+      case "perform-action": case "call-service": {
+        const svc = typeof o.perform_action === "string" ? o.perform_action : o.service, plain = (v) => v && typeof v === "object" && !Array.isArray(v);
+        if ((o.data !== undefined && o.data !== null && !plain(o.data)) || (o.target !== undefined && o.target !== null && !plain(o.target))) break;   // `data` / `target` must be objects: nothing is sent
+        const data = { ...(plain(o.data) ? o.data : {}), ...(plain(o.target) ? o.target : {}) };
+        const conf = o.confirmation ? (o.confirmation && typeof o.confirmation === "object" && typeof o.confirmation.text === "string" && o.confirmation.text ? o.confirmation.text : this.t("editor.confirm")) : "";
+        const c = typeof svc === "string" ? this.call(svc, data, conf) : ""; if (c) return c; break;
+      }
+    }
+    this._badAction("tap_action", x.tap_action); return "";
+  }
+  // Attribute of an item that reacts to a long press: `more-info` opens the entity's page, `navigate` opens `navigation_path`, `none` does nothing.
   holdAttr(x) {
-    const a = x && x.hold_action;
-    if (a === "more-info" && x.entity) return `data-hold="${this.esc(x.entity)}"`;
-    if (a === "navigate" && this.navPath(x)) return `data-hold-nav="${this.esc(this.navPath(x))}"`;
-    return "";
+    const a = x && this._act(x.hold_action); if (!a || a.name === "none") return "";
+    const o = a.o, ent = typeof o.entity === "string" && SF_EID.test(o.entity) ? o.entity : x.entity;
+    if (a.name === "more-info" && ent && SF_EID.test(ent)) return `data-hold="${this.esc(ent)}"`;
+    if (a.name === "navigate") { const p = this.navPath({ navigation_path: o.navigation_path ?? x.navigation_path }); if (p) return `data-hold-nav="${this.esc(p)}"`; }
+    this._badAction("hold_action", x.hold_action); return "";
   }
   _navigate(path) {
     try { history.pushState(null, "", path); window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } })); } catch (e) { /* no history: ignore */ }
@@ -216,7 +287,7 @@ class SfBase extends HTMLElement {
   }
   st(id) { return id && this._hass && this._hass.states && Object.prototype.hasOwnProperty.call(this._hass.states, id) ? this._hass.states[id] : undefined; }
   ok(id) { const s = this.st(id); return !!s && !["unknown", "unavailable"].includes(s.state); }
-  num(id) { if (!this.ok(id)) return null; const n = parseFloat(this.st(id).state); return Number.isFinite(n) ? n : null; }
+  num(id) { return this.ok(id) ? sfParseNum(this.st(id).state, this.unit(id)) : null; }
   // The state as a person reads it: our own words when we have them (map: state -> text id), then Home Assistant's translation of the
   // state (it knows every integration's own states: "sweeping", "charging_completed"…), and the raw state only as a last resort.
   stateText(id, map) {
@@ -230,9 +301,11 @@ class SfBase extends HTMLElement {
   unit(id) { const s = this.st(id), u = s && s.attributes.unit_of_measurement; return typeof u === "string" ? u : ""; }   // always a string, whatever an integration publishes
   // A list attribute or option: always an array (an integration may publish a string, a number or nothing).
   arr(v) { return Array.isArray(v) ? v : []; }
+  // An attribute that should be a number: a finite number (or a numeric string), otherwise null. Never the raw value: it may be anything an integration publishes.
+  numAttr(v) { if (typeof v === "string" && v.trim() === "") return null; const n = typeof v === "number" || typeof v === "string" ? Number(v) : NaN; return Number.isFinite(n) ? n : null; }
   // Number displayed according to the HA profile language (comma or point decimal), Latin digits, no thousands separator.
   nf(v, d = 0) {
-    let n = Number(v); if (!isFinite(n)) return String(v);
+    let n = Number(v); if (!isFinite(n)) return this.esc(v);   // not a number: shown as text, escaped (callers put the result straight into the HTML)
     if (Math.abs(n) < 0.5 * Math.pow(10, -(Math.min(20, Math.max(0, d | 0))))) n = 0;   // jamais « -0.00 »
     try {
       const cache = (SfBase._nf = SfBase._nf || {}), key = `${this.loc}|${d}`;

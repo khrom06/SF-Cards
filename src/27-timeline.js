@@ -112,7 +112,7 @@ class SfTimelineCard extends SfBase {
         const dt = new Date(e.t), dk = dt.toDateString();
         if (dk !== curDay) { curDay = dk; let lbl; try { lbl = dk === today ? this.t("common.today") : dk === yest ? this.t("timeline.yesterday") : new Intl.DateTimeFormat(this.locLatn, { weekday: "short", day: "numeric", month: "short" }).format(dt); } catch (er) { lbl = dk; } html += `<div class="day">${this.esc(lbl)}</div>`; }
         const cfg = cfgOf[e.id] || {}, w = this._what(e, cfg), st = this.st(e.id), nm = cfg.name || (st && st.attributes.friendly_name) || e.id;
-        const col = cfg.color || (w.tone === "bad" ? SF_C.red : w.tone === "warn" ? SF_C.amber : w.tone === "dim" ? SF_C.grey : SF_C.cyan);
+        const col = cfg.color || (w.tone === "bad" ? SF_C.red : w.tone === "warn" ? SF_C.amber : w.tone === "dim" ? SF_C.greyText : SF_C.cyan);
         let tm = ""; try { tm = new Intl.DateTimeFormat(this.locLatn, { hour: "2-digit", minute: "2-digit" }).format(dt); } catch (er) { tm = ""; }
         html += `<div class="row" data-e="${this.esc(e.id)}" style="color:${this.esc(col)}"><span class="tm">${this.esc(tm)}</span><span class="ic">${this.icon(w.ico, 16, col)}</span>
           <span class="tx"><b title="${this.esc(nm)}">${this.esc(nm)}</b> · ${this.esc(this.t(w.txt))}${e.n > 1 ? `<span class="n">× ${this.esc(e.n)}</span>` : ""}</span></div>`;
