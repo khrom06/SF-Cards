@@ -4,6 +4,16 @@ All notable changes to SF Cards. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+### Documentation
+- **README shortened for newcomers.** It now holds the pitch, two screenshots, numbered installation steps (Marketplace first, HACS and manual install folded away), a troubleshooting section, a *Which card do I need?* table with a separate *Prerequisites* column, and a *Too flashy? `look: calm`* box. The per-card options and YAML moved to `docs/cards.md`; the editor, languages, themes and layout moved to `docs/customization.md`; the terms (entity, area, helper, resource, power sensor…) to `docs/glossary.md`. Each card keeps its `#sf-…-card` anchor in the README, because the card picker's help link points there.
+- **New *It doesn't work?* section:** `Custom element doesn't exist`, a missing or wrongly typed resource, forcing a reload (and the phone app cache), a stale `.gz` file served instead of the `.js`, entities with other names (grey "—" / "no data"), and the *Card to complete* frame.
+- **Manual install:** Advanced mode is needed to see *Resources*; the `/config/www/` folder (created, then Home Assistant restarted if it was missing) is served as `/local/`.
+- **Energy cards:** the misleading "set up the Energy dashboard first" advice is gone. The energy flow and similar live cards need **power sensors in W**; the Energy dashboard stores **kWh counters** (used by the energy report and the automatic dashboard). A new section explains the difference and how to find your power sensors.
+- **One name per card** (energy flow, vehicles, home banner, controls); the original names are mentioned once as aliases. The button panel card is called the *console buttons card* and told apart from the separate *SF Controls* repository.
+- **Launcher `users` option:** the documentation now says it only hides tiles in the browser and is not an access control.
+- **Live demo (`docs/index.html`):** starts on the automatic dashboard and the most common cards, the wall-tablet screen is last; the main button points to the Marketplace (HACS as the alternative); no horizontal scroll on a 390 px screen; the icon stylesheet is loaded with a Subresource Integrity hash.
+- Translations other than French and English are stated to be written by Claude, with native-speaker corrections welcome.
+
 ## [1.35.2] - 2026-12-12
 **Declared minimum Home Assistant version, and a calmer automations card.**
 
