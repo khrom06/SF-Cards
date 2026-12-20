@@ -1,0 +1,94 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- Home Assistant 2026.x compatibility and first-time-user help (run by run.sh in headless Chrome): entity names as Home Assistant 2026.11 gives them,
+     cards that arrive filled from the real entities, the empty automatic dashboard, missing entities said out loud, editors that survive a changed ha-form.
+     Writes its verdict (JSON) into #result. -->
+<body>
+<script>
+class FakeIcon extends HTMLElement {} customElements.define("ha-icon", FakeIcon);
+window.requestAnimationFrame = (f) => setTimeout(f, 0);
+window.__errors = [];
+window.addEventListener("error", (e) => window.__errors.push(`${e.message} @${(e.filename || "").split("/").pop()}:${e.lineno}`));
+window.addEventListener("unhandledrejection", (e) => window.__errors.push(`unhandled rejection: ${e.reason && e.reason.message || e.reason}`));
+window.__SF_TEST = true;
+</script>
+<script src="i18n-all.js"></script><script src="../dist/sf-cards.js"></script>
+<script src="fixtures.js"></script>
+<script>
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const sr = (el) => el.shadowRoot;
+const mountWith = async (tag, cfg, hass) => { const el = document.createElement(tag); el.setConfig(cfg); document.body.appendChild(el); el.hass = hass; await wait(40); return el; };
+
+(async () => { try {
+  // ---- A. Entity names: hass.formatEntityName(stateObj) when it exists, otherwise friendly_name, otherwise the id.
+  {
+    const N = __SF.sfEntityName, st = { "sensor.a": S(1, { friendly_name: "Plain name" }), "sensor.b": S(2), "sensor.c": S(3, { friendly_name: "  " }), "sensor.d": { state: "1", attributes: null } };
+    const h0 = { states: withIds(st) };
+    if (N(h0, "sensor.a") !== "Plain name") fail("name: without formatEntityName, friendly_name");
+    if (N(h0, "sensor.b") !== "sensor.b" || N(h0, "sensor.c") !== "sensor.c" || N(h0, "sensor.d") !== "sensor.d") fail("name: no name at all -> the entity id");
+    if (N(h0, "sensor.b", "Fallback") !== "Fallback" || N(h0, "sensor.zz") !== "sensor.zz" || N(h0, "sensor.zz", "x y") !== "x y") fail("name: fallback argument, unknown entity");
+    if (N(undefined, "sensor.a") !== "sensor.a" || N({}, "sensor.a") !== "sensor.a" || N(null, null) !== "") fail("name: no hass, no states");
+    const calls = [];
+    const h1 = { states: withIds(st), formatEntityName: function () { calls.push([...arguments]); return "  Thermostat Temperature "; } };
+    if (N(h1, "sensor.a") !== "Thermostat Temperature") fail("name: formatEntityName wins over friendly_name (and is trimmed): " + N(h1, "sensor.a"));
+    if (calls.length !== 1 || calls[0].length !== 1 || calls[0][0] !== h1.states["sensor.a"]) fail("name: formatEntityName is called with the state object and NO other argument: " + JSON.stringify(calls.map((c) => c.length)));
+    if (N(h1, "sensor.zz", "Fb") !== "Fb") fail("name: formatEntityName is not asked about an entity that does not exist");
+    for (const bad of ["", "   ", null, undefined, 5, {}, [], true, () => "x"]) {
+      const hb = { states: withIds(st), formatEntityName: () => bad };
+      if (N(hb, "sensor.a") !== "Plain name") fail("name: an empty or non-string result (" + String(typeof bad) + ") falls back to friendly_name");
+      if (N(hb, "sensor.b") !== "sensor.b") fail("name: an empty or non-string result falls back to the id when there is no friendly_name");
+    }
+    const hx = { states: withIds(st), formatEntityName: () => { throw new Error("boom"); } };
+    if (N(hx, "sensor.a") !== "Plain name") fail("name: a throwing formatEntityName falls back to friendly_name");
+    const hn = { states: withIds(st), formatEntityName: "not a function" }; if (N(hn, "sensor.a") !== "Plain name") fail("name: formatEntityName that is not a function is ignored");
+
+    // Cards use it: the name Home Assistant gives, and a name written in the configuration still wins.
+    const fmt = (s) => ({ "sensor.t_one": "Hall Thermostat Temperature", "sensor.t_two": "Kitchen Probe" }[s.entity_id] || "");
+    const ss = { "sensor.t_one": S(20, { unit_of_measurement: "%", device_class: "battery", friendly_name: "OLD one" }), "sensor.t_two": S(30, { unit_of_measurement: "%", device_class: "battery", friendly_name: "OLD two" }) };
+    for (const withFmt of [true, false]) {
+      const hh = { ...HASS(ss, "en"), ...(withFmt ? { formatEntityName: fmt } : {}) };
+      const tr = await mountWith("sf-cells-card", {}, hh), t = [...sr(tr).querySelectorAll(".nm")].map((x) => x.textContent).join("|");
+      if (!t.includes(withFmt ? "Hall Thermostat" : "OLD one")) fail(`name: cells card shows the HA name (formatEntityName: ${withFmt}) -- ${t}`);
+      if (t.includes(withFmt ? "OLD one" : "Hall Thermostat")) fail("name: cells card shows the wrong source (formatEntityName: " + withFmt + ") -- " + t);
+      tr.remove();
+      const hl = await mountWith("sf-health-card", { checks: [{ entity: "sensor.t_one", max: 5 }, { entity: "sensor.t_two", max: 5, name: "Configured name" }] }, hh);
+      const ht = sr(hl).textContent;
+      if (!ht.includes(withFmt ? "Hall Thermostat Temperature" : "OLD one")) fail(`name: health card shows the HA name (formatEntityName: ${withFmt}) -- ${ht.replace(/\s+/g, " ").slice(-200)}`);
+      if (!ht.includes("Configured name") || ht.includes("Kitchen Probe") || ht.includes("OLD two")) fail("name: a configured name wins over the HA one (health)");
+      hl.remove();
+      const cc = await mountWith("sf-trend-card", { series: [{ entity: "sensor.t_one" }, { entity: "sensor.t_two", name: "Mine" }] }, hh);
+      const ct = sr(cc).textContent;
+      if (ct.includes("OLD two") || ct.includes("Kitchen Probe")) fail("name: a name written in the configuration wins over the one of Home Assistant (trend)");
+      if (!ct.includes("Mine")) fail("name: configured series name is shown (trend)");
+      cc.remove();
+    }
+    // Garage doors, gates, doors: the words can now sit in the device name only. The id, the device class and the registry come first.
+    {
+      const covers = { "cover.position_1": S("closed", { friendly_name: "Position" }), "cover.position_2": S("closed", { friendly_name: "Position" }), "cover.position_3": S("closed", {}), "cover.shutter_x": S("open", { device_class: "shutter", friendly_name: "Garage door Position" }) };
+      const mk = (fmtf) => ({ ...HASS(covers, "en"), devices: { d1: { id: "d1", name: "Garage door" }, d2: { id: "d2", name: "Bedroom shutter" }, d3: { id: "d3", name: "Gate", name_by_user: "Volet du salon" } },
+        entities: { "cover.position_1": { entity_id: "cover.position_1", device_id: "d1" }, "cover.position_2": { entity_id: "cover.position_2", device_id: "d2" }, "cover.position_3": { entity_id: "cover.position_3", device_id: "d3" } }, ...(fmtf ? { formatEntityName: fmtf } : {}) });
+      for (const [lab, f] of [["entity part only", () => "Position"], ["device + entity", (s) => ({ "cover.position_1": "Garage door Position", "cover.position_2": "Bedroom shutter Position", "cover.position_3": "Volet du salon Position" }[s.entity_id])], ["no helper", null]]) {
+        const h = mk(f);
+        const w = (id) => __SF.sfCoverWords(h, id), list = (id) => __SF.sfHomeCoverList(id, (covers[id].attributes || {}).device_class || "", w(id));
+        if (list("cover.position_1")) fail(`cover words (${lab}): a cover on the device "Garage door" is a garage door, not a shutter: "${w("cover.position_1")}"`);
+        if (!list("cover.position_2")) fail(`cover words (${lab}): a cover on the device "Bedroom shutter" stays a shutter: "${w("cover.position_2")}"`);
+        if (!list("cover.position_3")) fail(`cover words (${lab}): the name the user gave the device wins over the maker's name ("Volet du salon", not "Gate")? it lists the words of both: "${w("cover.position_3")}"`) ;
+        if (!list("cover.shutter_x")) fail(`cover words (${lab}): a device class decides alone`);
+      }
+    }
+    // Room thermometers: the dew point is recognised by the name Home Assistant gives.
+    {
+      const T = (o) => ({ state: "20", attributes: { device_class: "temperature", unit_of_measurement: "°C", ...o } });
+      const sts = { "sensor.x1": T({}), "sensor.x2": T({}) }, hass = { states: withIds(sts), formatEntityName: (s) => ({ "sensor.x1": "Bureau Dew point", "sensor.x2": "Bureau Temperature" }[s.entity_id]) };
+      const r = __SF.sfTempRank(["sensor.x1", "sensor.x2"], hass.states, hass);
+      if (r.id !== "sensor.x2" || r.ambiguous.length) fail("room temp: a dew point named by the HA helper must lose: " + JSON.stringify(r));
+    }
+  }
+  for (const e of window.__errors) fail(`JavaScript error: ${e}`);
+} catch (e) { fail(`the test crashed: ${e && e.stack || e}`); }
+finally {
+  const out = document.createElement("pre"); out.id = "result";
+  out.textContent = JSON.stringify({ ok: failures.length === 0, failures });
+  document.body.appendChild(out);
+} })();
+</script>

@@ -1407,7 +1407,7 @@
    "benignSuite": true
   },
   {
-   "key": "26-trend.js|this.esc(idx.map((i) => ser[i].name || (this.st(ser[i].entity) || { attributes: {} }).attributes.friendly_name || ser[i].entity).join(\", \"))#1",
+   "key": "26-trend.js|this.esc(idx.map((i) => ser[i].name || this.entityName(ser[i].entity)).join(\", \"))#1",
    "ctx": "attr",
    "benignSuite": true
   },

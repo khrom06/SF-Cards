@@ -81,7 +81,7 @@ class SfMediaCard extends SfBase {
   }
   render() {
     const c = this._config, ps = this._players(), id = this._cur(), s = this.st(id), ok = this.ok(id), a = (s && s.attributes) || {};
-    const name = (p) => { const x = this.st(p); return String((x && x.attributes.friendly_name) || p.split(".")[1].replace(/_/g, " ")); };
+    const name = (p) => { const x = this.st(p); return this.entityName(p, p.split(".")[1].replace(/_/g, " ")); };
     const active = ok && ["playing", "paused", "buffering"].includes(s.state), playing = ok && s.state === "playing", f = Number(a.supported_features) || 0, has = (k) => (f & SF_MEDIA_F[k]) !== 0;
     const stateTxt = !ok ? this.t("common.unavailable") : s.state === "off" || s.state === "standby" ? this.t("common.off") : this.t("common.idle_2");
     const ti = active || a.media_title ? String(a.media_title || a.app_name || a.source || name(id)) : this.t("media.nothing");

@@ -67,11 +67,11 @@ function sfRbDetect(hass, arr) {
   const have = new Set(arr.map((x) => (typeof x === "string" ? x : x && typeof x.entity === "string" ? x.entity : "")));
   const st = (hass && hass.states && typeof hass.states === "object") ? hass.states : {};
   return Object.keys(st).filter((id) => SF_EID.test(id) && SF_RB_DOMAINS.includes(id.split(".")[0]) && !have.has(id)).sort().slice(0, 40).map((entity) => {
-    const f = st[entity] && st[entity].attributes && st[entity].attributes.friendly_name;
+    const f = sfEntityName(hass, entity, "");
     // a map is pre-filled only when exactly one camera / image entity belongs to the same device (hass.entities registry); otherwise none, never a guess
     const dev = hass && hass.entities && hass.entities[entity] && typeof hass.entities[entity].device_id === "string" ? hass.entities[entity].device_id : "";
     const maps = dev ? Object.keys(st).filter((k) => SF_EID.test(k) && SF_RB_MAPDOM.includes(k.split(".")[0]) && hass.entities[k] && hass.entities[k].device_id === dev) : [];
-    return { entity, label: typeof f === "string" && f.trim() ? f.trim().slice(0, 60) : sfRbHuman(entity), map: maps.length === 1 ? maps[0] : "" };
+    return { entity, label: f ? f.slice(0, 60) : sfRbHuman(entity), map: maps.length === 1 ? maps[0] : "" };
   });
 }
 // The name Home Assistant gives a robot, for the editor's rows (the entity id when it has none).
@@ -80,8 +80,8 @@ function sfRbHuman(id) {   // vacuum.living_room_vacuum -> "Living room vacuum"
   return t ? t.charAt(0).toUpperCase() + t.slice(1) : String(id);
 }
 function sfRbFriendly(hass, id) {
-  const st = hass && hass.states && typeof hass.states === "object" && typeof id === "string" && Object.prototype.hasOwnProperty.call(hass.states, id) ? hass.states[id] : null, f = st && st.attributes && st.attributes.friendly_name;
-  return typeof f === "string" && f.trim() ? f.trim().slice(0, 60) : sfRbHuman(id);
+  const f = sfEntityName(hass, id, "");
+  return f ? f.slice(0, 60) : sfRbHuman(id);
 }
 class SfRobotsCard extends SfBase {
   defaults() { return { returning_alert: 30, low_battery: 15 }; }
@@ -122,7 +122,7 @@ class SfRobotsCard extends SfBase {
     const s = this.st(r.id), a = (s && s.attributes && typeof s.attributes === "object") ? s.attributes : {}, c = this._config;
     const st = s ? String(s.state) : "unavailable", off = !s || st === "unavailable" || st === "unknown";
     const tbl = SF_RB_STATES[r.dom], row = !off && Object.prototype.hasOwnProperty.call(tbl, st) ? tbl[st] : null;
-    const name = r.name || (typeof a.friendly_name === "string" && a.friendly_name.trim() ? a.friendly_name.trim().slice(0, 60) : sfRbHuman(r.id));
+    const name = r.name || sfRbFriendly(this._hass, r.id);
     let bat = null;
     if (r.battery) bat = this.num(r.battery); else { bat = this.numAttr(a.battery_level); }
     if (bat !== null) bat = Math.max(0, Math.min(100, bat));

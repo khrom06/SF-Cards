@@ -44,7 +44,7 @@ class SfHealthCard extends SfBase {
     const tone = crit.length ? SF_C.red : warn.length ? SF_C.amber : SF_C.green;
     const head = !probs.length ? this.t("common.all_good") : this.t(probs.length > 1 ? "{n} anomalies" : "{n} anomalie", { n: probs.length });
     const pill = (n, col, lbl) => n ? `<span class="pill2" style="color:${col}">${this.esc(n)} ${this.esc(this.t(lbl))}</span>` : "";
-    const name = (x) => x.k.name || (this.st(x.k.entity) && this.st(x.k.entity).attributes.friendly_name) || x.k.entity;
+    const name = (x) => x.k.name || this.entityName(x.k.entity);
     const row = (x) => { const col = x.lvl === "critical" ? SF_C.red : SF_C.amber, why = x.why ? this.t(x.why[0], x.why[1]) : "";
       return `<div class="hr" data-e="${this.esc(x.k.entity)}" style="color:${col}">${this.icon(x.lvl === "critical" ? "mdi:alert-octagon" : "mdi:alert", 16, col)}<span class="nm" title="${this.esc(name(x))}">${this.esc(name(x))}</span><span class="why">${this.esc(why)}</span></div>`; };
     // grouping: a subsystem with several anomalies shows a single header ("Network · 3 anomalies") then its rows

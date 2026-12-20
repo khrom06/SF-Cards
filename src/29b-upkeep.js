@@ -181,7 +181,7 @@ class SfUpkeepCard extends SfBase {
     const horizon = Number(c.horizon) >= 3 ? Math.min(730, Number(c.horizon)) : 30, soon = Number(c.soon) > 0 ? Number(c.soon) : 14;
     const ev = items.map((it, i) => ({ it, i, r: this._eval(it) }))
       .sort((a, b) => (a.r.days ?? 1e9) - (b.r.days ?? 1e9) || b.r.sev - a.r.sev || (a.r.level ?? 101) - (b.r.level ?? 101) || a.i - b.i);
-    const name = (it) => it.name || (this.st(it.entity) && this.st(it.entity).attributes.friendly_name) || it.entity;
+    const name = (it) => it.name || this.entityName(it.entity);
     const due = ev.filter((e) => e.r.days !== null && e.r.days <= horizon), now = ev.filter((e) => e.r.days !== null && e.r.days < 1);
     const top = ev.find((e) => e.r.days !== null);
     const tone = now.length ? SF_C.red : due.some((e) => e.r.days <= soon) ? SF_C.amber : SF_C.green;

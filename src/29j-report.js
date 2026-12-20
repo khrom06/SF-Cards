@@ -86,7 +86,7 @@ class SfReportCard extends SfBase {
     const cur = tot(n), prev = tot(0), grid = g.slice(n), solar = s.slice(n), cons = grid.map((x, i) => x + solar[i]), t = v.t.slice(n, 2 * n);
     const lab = (x) => this._fmt(x, v.per === "week" ? { weekday: "short" } : v.per === "month" ? { day: "numeric" } : { month: "short" });
     const long = (x) => this._fmt(x, v.per === "year" ? { month: "long" } : { weekday: "long", day: "numeric", month: "short" });
-    const all = this._devs().map((x) => { const st = this.st(x.entity); return { name: String(x.name || (st && st.attributes.friendly_name) || x.entity), icon: x.icon ? String(x.icon) : "", v: sum(v.series[x.entity] || z, n) }; })
+    const all = this._devs().map((x) => { const st = this.st(x.entity); return { name: String(x.name || this.entityName(x.entity)), icon: x.icon ? String(x.icon) : "", v: sum(v.series[x.entity] || z, n) }; })
       .filter((x) => x.v > 0.005).sort((p, q) => q.v - p.v), devs = all.slice(0, 5), rest = cur.cons - devs.reduce((p, q) => p + q.v, 0);
     const hl = [], iMax = cons.reduce((b, x, i) => (x > cons[b] ? i : b), 0);
     if (cons[iMax] > 0) hl.push(this.t(hasSolar ? "report.hl_peak" : "report.hl_peak_grid", { d: long(t[iMax]), v: this.nf(cons[iMax], 0), g: this.nf(grid[iMax], 0) }));

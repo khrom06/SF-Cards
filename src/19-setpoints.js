@@ -94,7 +94,7 @@ class SfSetpointsCard extends SfBase {
     const times = (c.times || []).map((x, i) => {
       const id = x && typeof x.entity === "string" ? x.entity : "", s = id ? this.st(id) : null, m = s && /^(\d{2}:\d{2})/.exec(String(s.state));
       if (!id) return "";
-      const name = x.label || (s && s.attributes && s.attributes.friendly_name) || id, off = !m || (s.attributes && s.attributes.has_time === false);
+      const name = x.label || this.entityName(id), off = !m || (s.attributes && s.attributes.has_time === false);
       return `<label class="tm">${x.icon ? this.icon(x.icon, 15, SF_C.dim) : ""}<span>${this.esc(name)}</span><input type="time" data-time="${i}" value="${this.esc(m ? m[1] : "")}" aria-label="${this.esc(name)}"${off ? " disabled" : ""}></label>`;
     }).join("");
     return this.frame(this.esc(c.title || this.t("setpoints.setpoints")), this.esc(c.subtitle || ""), `<div class="tw"><table>${head}${rows}</table></div>${times ? `<div class="tms">${times}</div>` : ""}`);

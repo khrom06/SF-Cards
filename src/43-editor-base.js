@@ -98,12 +98,12 @@ class SfEditorBase extends HTMLElement {
   _tempAsk(wrap) {
     const c = this._config, h = this._hass;
     if (!h || typeof c.area !== "string" || !c.area || c.temperature) return;
-    const amb = sfTempRank(sfAreaTemps(h, c.area), h.states || {}).ambiguous;
+    const amb = sfTempRank(sfAreaTemps(h, c.area), h.states || {}, h).ambiguous;
     if (amb.length < 2) return;
     const box = document.createElement("div"); box.className = "pick"; box.setAttribute("role", "group");
     const hd = document.createElement("div"); hd.textContent = this._t("room_ed.temp_many"); box.appendChild(hd);
     for (const id of amb.slice(0, 8)) {
-      const st = h.states[id], fn = st && st.attributes && st.attributes.friendly_name, b = document.createElement("button"); b.className = "add";
+      const st = h.states[id], fn = sfEntityName(h, id, ""), b = document.createElement("button"); b.className = "add";
       b.textContent = (fn ? String(fn) + " (" + id + ")" : id) + (st && st.state !== undefined ? " · " + String(st.state) : "");
       b.addEventListener("click", () => { c.temperature = id; this._emit(); this._build(); });
       box.appendChild(b);

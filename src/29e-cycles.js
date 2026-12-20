@@ -146,7 +146,7 @@ class SfCyclesCard extends SfBase {
       .empty { color:${SF_C.dim}; font-size:12px; }`;
   }
   _tile(a, pr) {
-    const S = this._state(a), now = Date.now(), name = a.name || (this.st(a.power) && this.st(a.power).attributes.friendly_name) || a.power;
+    const S = this._state(a), now = Date.now(), name = a.name || this.entityName(a.power);
     const col = !S.ok ? SF_C.grey : S.st === "run" ? SF_C.cyan : S.st === "done" ? SF_C.green : SF_C.dim;
     const c = S.cur || S.last, money = (kwh) => (pr ? ` · ${this.nf(kwh * pr.v, 2)} ${pr.cur}` : "");
     let tag = this.t("cycles.idle"), line = "", big = "", sub = "";

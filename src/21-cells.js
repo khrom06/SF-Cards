@@ -30,7 +30,7 @@ class SfCellsCard extends SfBase {
     this._n = Math.min(list.length, c.limit);
     const cells = list.slice(0, c.limit).map(([s, v]) => {
       const col = v <= c.crit ? SF_C.red : v <= c.warn ? SF_C.amber : SF_C.green;
-      const nm = String(s.attributes.friendly_name || s.entity_id).slice(0, 120).replace(/\s*(Batterie|Battery( level)?|Battery Level)$/i, "");
+      const nm = String(this.entityName(s.entity_id)).slice(0, 120).replace(/\s*(Batterie|Battery( level)?|Battery Level)$/i, "");
       return `<div class="cell click" data-e="${this.esc(s.entity_id)}" style="color:${this.esc(col)}"><div class="bat"><i style="height:calc(${this.esc(Math.max(4, Math.min(100, v)))}% - 3px)"></i></div>
         <div><div class="nm" style="color:${SF_C.text}" title="${this.esc(nm)}">${this.esc(nm)}</div><div class="pc">${Math.round(v)} %</div></div></div>`;
     }).join("");

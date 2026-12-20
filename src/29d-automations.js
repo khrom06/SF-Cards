@@ -59,7 +59,7 @@ class SfAutomationsCard extends SfBase {
     const byItem = Object.create(null); for (const x of tr) (byItem[x.item] = byItem[x.item] || []).push(x);
     const rows = [], count = { ok: 0, warn: 0, bad: 0, off: 0, run: 0 };
     for (const id of ids) {
-      const s = this.st(id), a = (s && s.attributes) || {}, name = a.friendly_name || id;
+      const s = this.st(id), a = (s && s.attributes) || {}, name = this.entityName(id);
       // Last run that really did something (finished or failed); runs stopped by their conditions say nothing about health.
       const runs = (byItem[String(a.id)] || []).sort((p, q) => q.t - p.t), lastRun = runs.find((x) => x.exec === "finished" || x.exec === "error" || x.err);
       const lt = Date.parse(a.last_triggered || ""), running = Number(a.current) > 0;
@@ -69,7 +69,7 @@ class SfAutomationsCard extends SfBase {
       else if (s.state === "off") { sev = "off"; why = this.t("auto.disabled"); }
       else {
         const dead = (rel[id] || []).filter((e) => !e.startsWith("automation.") && (!this.st(e) || this.st(e).state === "unavailable"));
-        if (dead.length) { sev = "warn"; why = this.t("auto.dead", { n: dead.length, e: dead.slice(0, 2).map((e) => (this.st(e) && this.st(e).attributes.friendly_name) || e).join(", ") }); }
+        if (dead.length) { sev = "warn"; why = this.t("auto.dead", { n: dead.length, e: dead.slice(0, 2).map((e) => this.entityName(e)).join(", ") }); }
         else if (staleD > 0 && (!isFinite(lt) || now - lt > staleD * 86400000)) { sev = "warn"; why = isFinite(lt) ? this.t("auto.silent", { n: Math.round((now - lt) / 86400000) }) : this.t("auto.never"); }
       }
       if (running) count.run++;

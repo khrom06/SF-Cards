@@ -104,7 +104,7 @@ class SfAgendaCard extends SfBase {
     const data = this._ld.data, all = (data && Array.isArray(data.value) ? data.value : []).filter((e) => e.e > now || (e.all && e.e > this._day0()));
     const timers = this._timers().map((id) => {
       const s = this.st(id); if (!s || !["active", "paused"].includes(s.state)) return "";
-      const name = String(s.attributes.friendly_name || id.split(".")[1].replace(/_/g, " ")), dur = this._hms(s.attributes.duration), fin = Date.parse(s.attributes.finishes_at || "");
+      const name = this.entityName(id, id.split(".")[1].replace(/_/g, " ")), dur = this._hms(s.attributes.duration), fin = Date.parse(s.attributes.finishes_at || "");
       const left = s.state === "active" && isFinite(fin) ? fin - now : this._hms(s.attributes.remaining);
       const pct = isFinite(left) && dur > 0 ? Math.max(0, Math.min(100, (left / dur) * 100)) : 0;
       return `<div class="tmr click ${s.state === "paused" ? "paused" : ""}" data-e="${this.esc(id)}"${s.state === "active" && isFinite(fin) ? ` data-f="${fin}" data-d="${isFinite(dur) ? dur : 0}"` : ""}>${this.icon(s.state === "paused" ? "mdi:timer-pause-outline" : "mdi:timer-outline", 18)}

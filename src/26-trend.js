@@ -167,7 +167,7 @@ class SfTrendCard extends SfBase {
         if (this._range() === "today" && Date.now() > d.t0 && Date.now() < d.t1) grid += `<line class="gl nowl" x1="${X(Date.now()).toFixed(1)}" x2="${X(Date.now()).toFixed(1)}" y1="0" y2="${H}"/>`;
         const uOf = (ids) => (ids.length === 1 ? units[ids[0]] : (ids.every((i) => units[i] === units[ids[0]]) ? units[ids[0]] : ""));
         const lab = (S, ids, cls, colr) => S ? `<span class="yl ${cls} hi" ${colr ? `style="color:${this.esc(colr)}"` : ""}>${this.esc(this.nf(S.hi - S.pad, dgOf(ids)))}${uOf(ids) ? " " + this.esc(uOf(ids)) : ""}</span><span class="yl ${cls} lo" ${colr ? `style="color:${this.esc(colr)}"` : ""}>${this.esc(this.nf(S.lo + S.pad, dgOf(ids)))}${uOf(ids) ? " " + this.esc(uOf(ids)) : ""}</span>` : "";
-        return `<div class="plot" data-p="${this._plots.length - 1}"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${this.esc(idx.map((i) => ser[i].name || (this.st(ser[i].entity) || { attributes: {} }).attributes.friendly_name || ser[i].entity).join(", "))}">${grid}${lines}</svg>
+        return `<div class="plot" data-p="${this._plots.length - 1}"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${this.esc(idx.map((i) => ser[i].name || this.entityName(ser[i].entity)).join(", "))}">${grid}${lines}</svg>
           ${lab(sc.L, two ? L : idx, "l")}${two ? lab(sc.R, R, "r", cols[R[0]]) : ""}
           <i class="cur"></i><span class="ro"></span></div>`;
       }).join("");
@@ -175,7 +175,7 @@ class SfTrendCard extends SfBase {
       body = `${html}<div class="xl"><span>${this.esc(this._fmtT(d.t0, long))}</span><span>${this.esc(this._fmtT((d.t0 + d.t1) / 2, long))}</span><span>${this.esc(this._fmtT(d.t1, long))}</span></div>`;
     }
     const lg = ser.map((s, i) => {
-      const col = cols[i], st = this.st(s.entity), nm = s.name || (st && st.attributes.friendly_name) || s.entity;
+      const col = cols[i], st = this.st(s.entity), nm = s.name || this.entityName(s.entity);
       const pts = d ? this._pts(i, d) : [], vs = pts.map((p) => p[1]), dg = Number.isFinite(Number(s.digits)) ? Number(s.digits) : 1, u = units[i];
       // value now: the entity's state, or for an attribute series the point nearest to now
       let cur = this._attr(s) ? null : this.num(s.entity); if (cur !== null) cur *= this._factor(s);

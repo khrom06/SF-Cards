@@ -22,8 +22,9 @@ const SF_ROOM_OPEN = ["window", "door", "opening", "garage_door"], SF_ROOM_OCC =
 // Several sensors of an area share the device class "temperature" without being the air temperature of the room: dew point, feels-like,
 // heat index, set points, probes… `sfTempRank` keeps the real thermometers, best first; `ambiguous` lists the ones it cannot tell apart.
 const SF_TEMP_NOT = /dew|frost|feel|apparent|heat_?index|humidex|wet_?bulb|wind_?chill|set_?point|consigne|target|threshold|limit|alarm|offset|delta|(^|_)(min|max|avg|average)(_|$)|cpu|soil|water|pool|probe|freez|fridge|congel|frigo|battery|boiler/;
-function sfTempRank(ids, states) {
-  const txt = (id) => (id.split(".")[1] + " " + String((states[id] && states[id].attributes && states[id].attributes.friendly_name) || "")).toLowerCase().replace(/[\s-]+/g, "_");
+function sfTempRank(ids, states, hass) {
+  // the id and the name (the one Home Assistant gives: `hass` is optional, without it the `friendly_name` attribute is read)
+  const txt = (id) => (id.split(".")[1] + " " + String(hass ? sfEntityName(hass, id, "") : (states[id] && states[id].attributes && states[id].attributes.friendly_name) || "")).toLowerCase().replace(/[\s-]+/g, "_");
   const plaus = (id) => { const s = states[id], v = s ? sfParseNum(s.state, s.attributes.unit_of_measurement) ?? NaN : NaN, f = /F/.test(String((s && s.attributes.unit_of_measurement) || "")); return isFinite(v) && v >= (f ? 41 : 5) && v <= (f ? 104 : 40) ? 2 : 0; };
   const sc = (id) => plaus(id) + (/(^|_)(temperature|temp)$/.test(id.split(".")[1]) ? 1 : 0);
   const ok = ids.filter((id) => !SF_TEMP_NOT.test(txt(id))).map((id, i) => ({ id, i, s: sc(id) })).sort((p, q) => q.s - p.s || p.i - q.i);
@@ -67,13 +68,13 @@ class SfRoomCard extends SfBase {
       const d = id.split(".")[0], dc = s.attributes && s.attributes.device_class;
       // A garage door, a gate or a door is a security matter, not a shutter: the same rule as the automatic dashboard (src/31-strategy.js) keeps it out of the
       // area's covers. It can still be listed in `covers:` by hand, and its open / close buttons then ask for a second press.
-      if (d === "cover" && !sfHomeCoverList(id, dc, String(s.attributes.friendly_name || ""))) continue;
+      if (d === "cover" && !sfHomeCoverList(id, dc, sfCoverWords(h, id))) continue;
       const k = d === "sensor" ? (["temperature", "humidity", "carbon_dioxide", "power"].includes(dc) ? dc : "")
         : d === "binary_sensor" ? (SF_ROOM_OCC.includes(dc) ? "occupancy" : SF_ROOM_OPEN.includes(dc) ? "windows" : "")
         : ["light", "cover", "climate", "media_player", "switch", "fan"].includes(d) ? d : "";
       if (k) (by[k] || (by[k] = [])).push(id);
     }
-    const tr = sfTempRank(by.temperature || [], h.states);   // not the dew point, not a probe; several real thermometers: the editor asks (_tempAsk)
+    const tr = sfTempRank(by.temperature || [], h.states, h);   // not the dew point, not a probe; several real thermometers: the editor asks (_tempAsk)
     by.temperature = tr.id ? [tr.id] : [];
     const one = (k) => (by[k] || [])[0] || "", reg = (id) => (typeof id === "string" && SF_EID.test(id) && !ex.has(id) ? id : "");
     this._ae = h.entities; this._ad = h.devices; this._aa = h.areas;
@@ -116,7 +117,7 @@ class SfRoomCard extends SfBase {
   }
   _hm(t) { try { return new Intl.DateTimeFormat(this.locLatn, { hour: "2-digit", minute: "2-digit" }).format(new Date(t)); } catch (e) { return new Date(t).toISOString().slice(11, 16); } }
   _fname(id, room) {
-    const s = this.st(id); let n = String((s && s.attributes && s.attributes.friendly_name) || id.split(".")[1].replace(/_/g, " "));
+    const s = this.st(id); let n = this.entityName(id, id.split(".")[1].replace(/_/g, " "));
     if (room && n.length > room.length + 1 && n.toLowerCase().startsWith(room.toLowerCase() + " ")) n = n.slice(room.length + 1);   // "Living room lamp" -> "lamp"
     return n.charAt(0).toUpperCase() + n.slice(1);
   }

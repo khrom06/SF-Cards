@@ -20,6 +20,28 @@ function sfParseNum(raw, unit) {
   return Number.isFinite(n) ? n : null;
 }
 
+// The name of an entity as a person reads it. Home Assistant 2026.11 names entities "device + entity" and is moving away from the `friendly_name` attribute; its own
+// helper `hass.formatEntityName(stateObj)` (no other argument: the default name) gives the same name as its cards. Used when it exists and returns a non-empty
+// string; otherwise `friendly_name`, otherwise `fallback`, otherwise the entity id. A name written in a card's configuration always wins: callers test it first.
+function sfEntityName(hass, id, fallback) {
+  const own = Object.prototype.hasOwnProperty, sts = hass && hass.states && typeof hass.states === "object" ? hass.states : null;
+  const s = sts && typeof id === "string" && own.call(sts, id) ? sts[id] : null;
+  if (s && hass && typeof hass.formatEntityName === "function") {
+    try { const n = hass.formatEntityName(s); if (typeof n === "string" && n.trim()) return n.trim(); } catch (e) { /* a failing helper: use the attribute */ }
+  }
+  const f = s && s.attributes && typeof s.attributes === "object" ? s.attributes.friendly_name : "";
+  if (typeof f === "string" && f.trim()) return f.trim();
+  return fallback !== undefined && fallback !== null ? String(fallback) : String(id === undefined || id === null ? "" : id);
+}
+// The words that say what a cover is, for the garage door / gate / door rule (sfHomeCoverList): its name, and the name of its device (the name Home Assistant gives
+// an entity may now be the entity part only, "Position", while the device is the "Garage door"). The id and the device class stay the first evidence.
+function sfCoverWords(hass, id) {
+  const reg = hass && hass.entities && typeof hass.entities === "object" && Object.prototype.hasOwnProperty.call(hass.entities, id) ? hass.entities[id] : null;
+  const dv = reg && reg.device_id && hass.devices && typeof hass.devices === "object" && Object.prototype.hasOwnProperty.call(hass.devices, reg.device_id) ? hass.devices[reg.device_id] : null;
+  const f = hass && hass.states && hass.states[id] && hass.states[id].attributes && typeof hass.states[id].attributes.friendly_name === "string" ? hass.states[id].attributes.friendly_name : "";
+  return [sfEntityName(hass, id, ""), f, dv && typeof dv.name_by_user === "string" && dv.name_by_user ? dv.name_by_user : dv && typeof dv.name === "string" ? dv.name : ""].filter(Boolean).join(" ");
+}
+
 class SfBase extends HTMLElement {
   setConfig(config) {
     if (!config) throw new Error(`${this.localName} : config required`);
@@ -184,7 +206,9 @@ class SfBase extends HTMLElement {
     return this.call(["light", "switch", "fan", "input_boolean", "automation"].includes(d) ? `${d}.toggle` : "homeassistant.toggle", { entity_id: id });
   }
   // A cover that is not a shutter, a blind, a curtain…: a garage door, a gate, a door (same rule as the automatic dashboard, src/31-strategy.js).
-  _riskyCover(id) { const s = this.st(id); return !!s && !sfHomeCoverList(id, s.attributes && s.attributes.device_class, String((s.attributes && s.attributes.friendly_name) || "")); }
+  _riskyCover(id) { const s = this.st(id); return !!s && !sfHomeCoverList(id, s.attributes && s.attributes.device_class, sfCoverWords(this._hass, id)); }
+  // The name to show for an entity: see sfEntityName.
+  entityName(id, fallback) { return sfEntityName(this._hass, id, fallback); }
   isOn(id) { const s = this.st(id); return !!s && ["on", "open", "home", "playing", "cleaning", "heat", "cool", "dry", "fan_only", "heat_cool"].includes(s.state); }
   // Power in W whatever the declared unit (some meters publish in kW).
   watts(id) {
