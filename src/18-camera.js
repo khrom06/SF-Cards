@@ -74,7 +74,7 @@ class SfCameraCard extends SfBase {
       .ret::before, .ret::after { content:""; position:absolute; background:${SF_C.cyan}; }
       .ret::before { left:50%; top:0; bottom:0; width:1px; } .ret::after { top:50%; left:0; right:0; height:1px; }
       .cam .c { z-index:3; }
-      .nofeed { position:absolute; inset:0; display:grid; place-items:center; color:${SF_C.grey}; font-size:11px; letter-spacing:.2em; }
+      .nofeed { position:absolute; inset:0; display:grid; place-items:center; color:${SF_C.greyText}; font-size:11px; letter-spacing:.2em; }
       .cam.off .nofeed { color:${SF_C.amber}; }
       .fz { position:absolute; left:50%; bottom:34px; transform:translateX(-50%); z-index:3; pointer-events:none; font-size:10px; padding:3px 8px; border-radius:10px; background:rgba(0,0,0,.55); border:1px solid ${SF_C.amber}; color:${SF_C.amber}; white-space:nowrap; }
       .fz[hidden] { display:none; }`;
