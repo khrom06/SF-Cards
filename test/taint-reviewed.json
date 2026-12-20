@@ -867,6 +867,11 @@
    "benignSuite": true
   },
   {
+   "key": "22-launcher.js|String(p.tile).replace(/[^0-9]/g, \"\")#1",
+   "ctx": "text",
+   "benignSuite": true
+  },
+  {
    "key": "22-launcher.js|location.pathname#2",
    "ctx": "text",
    "benignSuite": true
@@ -2609,7 +2614,7 @@
   {
    "key": "29i-agenda.js|this._fmt(e.e, hm)#1",
    "ctx": "text",
-   "benignSuite": true
+   "benignSuite": false
   },
   {
    "key": "29i-agenda.js|e.e > e.s && this._day0(e.e) === this._day0(e.s) ? ` – ${this._fmt(e.e, hm)}` : \"\"#1",
@@ -3098,6 +3103,11 @@
   },
   {
    "key": "44-editor-required.js|SF_RED#2",
+   "ctx": "text",
+   "benignSuite": true
+  },
+  {
+   "key": "46-validate.js|act.slice(0, 30)#1",
    "ctx": "text",
    "benignSuite": true
   },

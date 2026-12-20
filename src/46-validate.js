@@ -29,8 +29,13 @@ function sfCheckValue(path, v, f, out) {
   if (v === undefined || v === null || v === "") return;
   const sel = f.selector || {}, bad = (msg) => out.push({ path, msg });
   // tap_action / hold_action also take Home Assistant's own object format, `{ action: more-info | navigate | toggle | perform-action | none … }`, and the short
-  // "toggle" / "none" (YAML only: the editor lists the first choices). The card itself says in the console what it cannot do.
-  if ((f.name === "tap_action" || f.name === "hold_action") && ((v && typeof v === "object" && !Array.isArray(v) && typeof v.action === "string") || v === "toggle" || v === "none")) return;
+  // "toggle" / "none" (YAML only: the editor lists the first choices). The card itself says in the console what it cannot do. A long press supports only
+  // more-info, navigate and none: the others would do nothing, which is worth saying here.
+  if (f.name === "tap_action" || f.name === "hold_action") {
+    const act = v && typeof v === "object" && !Array.isArray(v) && typeof v.action === "string" ? v.action : typeof v === "string" ? v : "";
+    if (act && f.name === "hold_action" && !["more-info", "navigate", "none"].includes(act)) { bad(`'${act.slice(0, 30)}' is not supported for a long press (more-info, navigate or none); it does nothing`); return; }
+    if (act && (v === "toggle" || v === "none" || typeof v === "object")) return;
+  }
   if (sel.entity) {
     // Only the id format is checked: the domain filter of a selector is a hint for the picker, cards accept other domains (e.g. any numeric entity).
     for (const x of sel.entity.multiple ? (Array.isArray(v) ? v : [v]) : [v]) {

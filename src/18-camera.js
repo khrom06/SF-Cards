@@ -31,8 +31,14 @@ class SfCameraCard extends SfBase {
       if (img.getAttribute("src") && now - c.at < gap) { this._paint(img); return; }
       const url = /^data:/i.test(base) ? base : `${base}${base.includes("?") ? "&" : "?"}_t=${now}`;   // the cache-buster would corrupt an inline image
       c.at = now; img._busy = now;
-      img.onload = () => { img._busy = 0; c.ok = Date.now(); c.bad = false; img.classList.add("ok"); this._paint(img); };
-      img.onerror = () => { img._busy = 0; c.bad = true; img.classList.remove("ok"); this._paint(img); };
+      // A failure is only believed when it repeats (a one-off hiccup of the camera or the network must not make the card blink "offline"): the first one puts the
+      // last picture back (the browser still has it), the second one says offline.
+      img.onload = () => { img._busy = 0; if (img._back) { img._back = false; this._paint(img); return; } c.ok = Date.now(); c.bad = false; c.fails = 0; c.last = url; img.classList.add("ok"); this._paint(img); };
+      img.onerror = () => {
+        img._busy = 0; c.fails = (c.fails || 0) + 1;
+        if (c.fails < 2 && c.last && !img._back) { img._back = true; img.src = c.last; return; }
+        img._back = false; c.bad = true; img.classList.remove("ok"); this._paint(img);
+      };
       img.src = url;
       this._paint(img);
     });
@@ -42,11 +48,11 @@ class SfCameraCard extends SfBase {
     const cam = img.closest(".cam"); if (!cam) return;
     const c = this._info(img.dataset.cam), nf = cam.querySelector(".nofeed"), fz = cam.querySelector(".fz");
     cam.classList.toggle("off", c.bad);
-    if (nf && c.bad) nf.textContent = this.t("camera.offline");
+    if (nf) { const want = this.t(c.bad ? "camera.offline" : "camera.loading"); if (nf.textContent !== want) nf.textContent = want; }   // back to "loading…" once the picture is back
     let txt = "";
     if (!c.bad && c.ok) {
       const age = Date.now() - c.ok;
-      if (age > Math.max(60000, this._every() * 3000) && !(img._busy && Date.now() - img._busy < 4000)) {   // not while a fresh picture is on its way
+      if (age > Math.max(60000, this._every() * 3000)) {
         const m = Math.round(age / 60000); txt = m < 60 ? this.t("camera.frozen_min", { n: m }) : this.t("camera.frozen_h", { n: Math.round(m / 60) });
       }
     }

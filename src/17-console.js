@@ -74,11 +74,12 @@ class SfConsoleCard extends SfBase {
       case "cover": {
         const pos = s ? this.numAttr(s.attributes.current_position) : null;   // an attribute is whatever the integration publishes: only a finite number is shown
         const txt = !s ? "—" : Object.assign(Object.create(null), { open: this.t("common.open"), closed: this.t("common.closed"), opening: this.t("console.opening"), closing: this.t("console.closing") })[s.state] || this.esc(s.state);
+        const cf = this._riskyCover(x.entity) ? this.t("editor.confirm") : "";   // a garage door / gate / door: open and close ask for a second press
         return `<div class="it wide"><div class="row"><span class="click" data-e="${this.esc(x.entity)}">${ic("mdi:window-shutter")}</span>
           <div class="grow"><div class="nm">${this.esc(x.label)}</div><div class="sv">${txt}${pos !== null ? ` · ${this.nf(pos)} %` : ""}</div></div>
-          <span class="btn" ${this.call("cover.open_cover", { entity_id: x.entity })}>${this.icon("mdi:arrow-up", 16)}</span>
+          <span class="btn" ${this.call("cover.open_cover", { entity_id: x.entity }, cf)}>${this.icon("mdi:arrow-up", 16)}</span>
           <span class="btn" ${this.call("cover.stop_cover", { entity_id: x.entity })}>${this.icon("mdi:stop", 16)}</span>
-          <span class="btn" ${this.call("cover.close_cover", { entity_id: x.entity })}>${this.icon("mdi:arrow-down", 16)}</span></div></div>`;
+          <span class="btn" ${this.call("cover.close_cover", { entity_id: x.entity }, cf)}>${this.icon("mdi:arrow-down", 16)}</span></div></div>`;
       }
       case "vacuum": {
         const st = s ? s.state : "unavailable";

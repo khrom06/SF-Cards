@@ -112,16 +112,25 @@ async function run(label, tag, cfg, hass, then, rawCheck) {
   // A camera whose picture is an inline image must not get a cache-buster appended (it would corrupt it)
   { const DATA = "data:image/png;base64,iVBORw0KGgo="; const el = await camEl(DATA); nextTick(el); srcSeen.length = 0; el._refresh();
     if (!srcSeen.length) fails.push("camera: test setup, no inline picture requested"); else if (srcSeen[0] !== DATA) fails.push("camera: an inline image was modified: " + srcSeen[0].slice(0, 60)); el.remove(); }
-  // A picture that fails to load is not left on screen as if it were live; one that stopped arriving says how long it is frozen; both recover
-  { const el = await camEl("/api/camera_proxy/camera.front?token=x"), img = el.shadowRoot.querySelector("img[data-cam]"), cam = el.shadowRoot.querySelector(".cam"), fz = () => el.shadowRoot.querySelector(".fz");
-    img.dispatchEvent(new Event("load")); await wait(10);
+  // A picture that fails to load twice in a row is not left on screen as if it were live (one failure is tolerated: the last picture is put back); one that stopped
+  // arriving says how long it is frozen, and keeps saying it while new requests are made; all of it recovers
+  { const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+    const el = await camEl(PNG), img = el.shadowRoot.querySelector("img[data-cam]"), cam = el.shadowRoot.querySelector(".cam"), fz = () => el.shadowRoot.querySelector(".fz"), nf = () => cam.querySelector(".nofeed").textContent;
+    await wait(60);
     if (!img.classList.contains("ok") || cam.classList.contains("off") || !fz().hidden) fails.push("camera: a loaded picture must show, with no offline or frozen notice");
+    srcSeen.length = 0; img.dispatchEvent(new Event("error")); await wait(10);
+    if (!img.classList.contains("ok") || cam.classList.contains("off")) fails.push("camera: one failed request must not make the card say offline");
+    if (srcSeen.length !== 1) fails.push(`camera: after a first failure the last picture must be put back (${srcSeen.length} assignment(s))`);
+    await wait(30);   // the put-back picture loads (the real load event)
     img.dispatchEvent(new Event("error")); await wait(10);
-    if (img.classList.contains("ok") || !cam.classList.contains("off") || !/offline/.test(cam.querySelector(".nofeed").textContent)) fails.push("camera: a picture that failed must be hidden and say offline (" + cam.querySelector(".nofeed").textContent + ")");
+    if (img.classList.contains("ok") || !cam.classList.contains("off") || !/offline/.test(nf())) fails.push("camera: two failures in a row must hide the picture and say offline (" + nf() + ")");
     img.dispatchEvent(new Event("load")); await wait(10);
     if (!img.classList.contains("ok") || cam.classList.contains("off")) fails.push("camera: a picture that arrives again must recover");
+    if (/offline/.test(nf())) fails.push("camera: the offline text must be cleaned once the picture is back (" + nf() + ")");
     el._cam["camera.front"].ok = Date.now() - 7 * 60000; el._paint(img);
     if (fz().hidden || !/frozen for 7 min/.test(fz().textContent)) fails.push("camera: a picture not renewed for 7 minutes must say frozen for 7 min (" + fz().textContent + ")");
+    // new requests that do not succeed must not make the notice blink
+    nextTick(el); el._info("camera.front").ok = Date.now() - 7 * 60000; img._busy = 0; el._refresh(); if (fz().hidden) fails.push("camera: the frozen notice must stay while a new request is pending");
     el._cam["camera.front"].ok = Date.now() - 3 * 3600000; el._paint(img);
     if (!/frozen for 3 h/.test(fz().textContent)) fails.push("camera: hours expected after 3 h (" + fz().textContent + ")");
     img.dispatchEvent(new Event("load")); await wait(10);
@@ -133,6 +142,7 @@ async function run(label, tag, cfg, hass, then, rawCheck) {
   { const need = (c, m) => { if (!c) fails.push(m); }, el = document.createElement("sf-health-card"); el.setConfig(FULL["sf-health-card"]);
     const N = (state, unit) => { el.hass = HASS({ "sensor.n": { state, attributes: unit ? { unit_of_measurement: unit } : {} } }, "en"); return el.num("sensor.n"); };
     for (const [st, unit, want] of [["21.5", "", 21.5], ["-3", "", -3], [" 7 ", "", 7], ["1e3", "", 1000], [".5", "", 0.5], ["21.5 °C", "°C", 21.5], ["62 %", "", 62], ["62%", "%", 62], ["12 W", "W", 12],
+      ["21.5°C", "", 21.5], ["23.5C", "", 23.5], ["45.0'C", "", 45], ["12 kWh", "", 12], ["3 mm/h", "", 3], ["760 mmHg", "", 760], ["1.5.2", "", null], ["1 234", "", null], ["10 Hours", "", null], ["3 apples", "", null], ["12h30", "", null], ["2026-12-20", "", null],
       ["2026-12-20T10:00", "", null], ["12:30", "", null], ["12:30:00", "", null], ["3 days", "", null], ["3 days", "h", null], ["Infinity", "", null], ["0x10", "", null], ["1 2", "", null], ["", "", null], ["1,5", "", null], ["abc", "", null], ["unknown", "", null]])
       need(N(st, unit) === want, `num(${JSON.stringify(st)}, unit ${JSON.stringify(unit)}) gave ${N(st, unit)}, expected ${want}`); }
   // The radiators accent is written into <style>: even if a hostile value reaches the card without going through the normaliser it must not break out

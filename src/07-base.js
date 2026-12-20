@@ -1,18 +1,25 @@
-// A state read as a number, strictly: the whole text must be a number, optionally followed by the entity's own unit or "%" ("21.5 °C", "62 %").
-// parseFloat() read the beginning of anything ("2026-12-20T10:00" gave 2026, "12:30" gave 12, "3 days" gave 3). A decimal comma ("1,5") is not guessed:
-// it is ambiguous with a thousands separator, and Home Assistant itself publishes numeric states with a point.
+// A state read as a number, strictly: the whole text must be a number, optionally followed by a short unit ("21.5 °C", "21.5°C", "23.5C", "62 %", "12 kWh", "3 mm/h").
+// parseFloat() read the beginning of anything ("2026-12-20T10:00" gave 2026, "12:30" gave 12, "3 days" gave 3). Refused: times, dates, a word of time ("3 days"),
+// "1 234", "0x10", "1.5.2", Infinity. A decimal comma ("1,5") is not guessed: it is ambiguous with a thousands separator, and Home Assistant publishes numeric states with a point.
+const SF_UNIT_WORD = /^(?:days?|hours?|minutes?|seconds?|weeks?|months?|years?|jours?|heures?|tage?|stunden?|dias?|d[ií]as?)$/i;
 function sfParseNum(raw, unit) {
   if (typeof raw === "number") return Number.isFinite(raw) ? raw : null;
   if (typeof raw !== "string") return null;
   let t = raw.trim();
   if (!t) return null;
   const u = typeof unit === "string" ? unit.trim() : "";
-  if (u && t.length > u.length && t.endsWith(u)) t = t.slice(0, -u.length).trim();
-  else if (t.endsWith("%")) t = t.slice(0, -1).trim();
-  if (!/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(t)) return null;   // not Infinity, 0x10, "1 2", a date or a time
-  const n = Number(t);
+  if (u && t.length > u.length && t.endsWith(u)) t = t.slice(0, -u.length).trim();   // the entity's own unit, whatever it looks like
+  const m = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)(?:(\s*)([\p{L}°%µ²³/·\x27\x22]{1,8}))?$/u.exec(t);
+  if (!m || /^[+-]?0[xXbBoO]/.test(t)) return null;   // not Infinity, 0x10, "1 2", a date or a time
+  if (m[3] !== undefined) {
+    const sp = m[2].length > 0, suf = m[3];
+    if (SF_UNIT_WORD.test(suf)) return null;                                  // "3 days"
+    if (sp && /^\p{Ll}{4,}$/u.test(suf)) return null;                           // "3 apples": after a space, a plain lowercase word of 4+ letters is not a unit (mmHg, kWh, °C are)
+  }
+  const n = Number(m[1]);
   return Number.isFinite(n) ? n : null;
 }
+
 class SfBase extends HTMLElement {
   setConfig(config) {
     if (!config) throw new Error(`${this.localName} : config required`);
@@ -105,12 +112,22 @@ class SfBase extends HTMLElement {
   _arm(el, ms) {
     el.classList.add("armed");
     el.dataset.label = el.innerHTML; el.dataset.aria = el.getAttribute("aria-label") || "";
-    el.innerHTML = this.esc(el.dataset.confirm); el.setAttribute("aria-label", el.dataset.confirm);
+    // The name stays in the label (a screen reader must not lose what is being confirmed) and the question is announced.
+    const name = (el.dataset.aria || el.getAttribute("title") || (el.textContent || "").trim()).trim();
+    el.innerHTML = this.esc(el.dataset.confirm); el.setAttribute("aria-label", name ? `${el.dataset.confirm} — ${name}` : el.dataset.confirm);
+    this._say(name ? `${el.dataset.confirm} — ${name}` : el.dataset.confirm);
     clearTimeout(el._armT);   // re-arming the same button: a stale timer must not disarm it early
     el._armT = setTimeout(() => {
       if (el.isConnected && el.classList.contains("armed")) { el.classList.remove("armed"); el.innerHTML = el.dataset.label; el.setAttribute("aria-label", el.dataset.aria); }
       if (this._armed && this._armed.until <= Date.now()) this._armed = null;
     }, ms);
+  }
+  // A message for screen readers only (a visually hidden live region, made when first needed: it is not part of the card's markup).
+  _say(text) {
+    const r = this.shadowRoot; if (!r) return;
+    let l = r.querySelector("[data-live]");
+    if (!l) { l = document.createElement("div"); l.setAttribute("data-live", ""); l.setAttribute("role", "status"); l.setAttribute("aria-live", "polite"); l.style.cssText = "position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap"; r.appendChild(l); }
+    l.textContent = ""; setTimeout(() => { l.textContent = text; }, 30);
   }
   _onCall(el) {
     if (el.dataset.confirm && !el.classList.contains("armed")) {
@@ -153,7 +170,8 @@ class SfBase extends HTMLElement {
   // Attributes of a control button, to insert in a tag.
   call(service, data, confirm) {
     if (!/^[a-z0-9_]+\.[a-z0-9_]+$/i.test(String(service))) return "";   // malformed service (config): no active button
-    return `data-call="${this.esc(service)}" data-d="${this.esc(JSON.stringify(data || {}))}"${confirm ? ` data-confirm="${this.esc(confirm)}"` : ""}`;
+    let json; try { json = JSON.stringify(data || {}); } catch (e) { return ""; }   // circular or otherwise unserialisable data: no active button
+    return `data-call="${this.esc(service)}" data-d="${this.esc(json)}"${confirm ? ` data-confirm="${this.esc(confirm)}"` : ""}`;
   }
   // Toggle an entity according to its domain (script: run).
   toggleCall(id) {
@@ -203,10 +221,19 @@ class SfBase extends HTMLElement {
     switch (a.name) {
       case "none": return "";
       case "more-info": if (ent && SF_EID.test(ent)) return `data-e="${this.esc(ent)}"`; break;
-      case "navigate": { const p = this.navPath({ navigation_path: o.navigation_path ?? x.navigation_path }); return p ? `data-nav="${this.esc(p)}"` : dflt; }   // no valid path: the tile behaves as usual (documented)
+      case "navigate": {
+        const p = this.navPath({ navigation_path: o.navigation_path ?? x.navigation_path });
+        if (p) return `data-nav="${this.esc(p)}"`;
+        // The short string `tap_action: navigate` with no valid `navigation_path` keeps its documented behaviour (the tile behaves as usual, README). The object
+        // format is new and gets no fallback: a navigation that cannot happen does nothing, it never switches the entity.
+        if (typeof x.tap_action === "string") return dflt;
+        break;
+      }
       case "toggle": if (x.entity) return this.toggleCall(x.entity); break;
       case "perform-action": case "call-service": {
-        const svc = typeof o.perform_action === "string" ? o.perform_action : o.service, data = { ...(o.data && typeof o.data === "object" ? o.data : {}), ...(o.target && typeof o.target === "object" ? o.target : {}) };
+        const svc = typeof o.perform_action === "string" ? o.perform_action : o.service, plain = (v) => v && typeof v === "object" && !Array.isArray(v);
+        if ((o.data !== undefined && o.data !== null && !plain(o.data)) || (o.target !== undefined && o.target !== null && !plain(o.target))) break;   // `data` / `target` must be objects: nothing is sent
+        const data = { ...(plain(o.data) ? o.data : {}), ...(plain(o.target) ? o.target : {}) };
         const conf = o.confirmation ? (o.confirmation && typeof o.confirmation === "object" && typeof o.confirmation.text === "string" && o.confirmation.text ? o.confirmation.text : this.t("editor.confirm")) : "";
         const c = typeof svc === "string" ? this.call(svc, data, conf) : ""; if (c) return c; break;
       }

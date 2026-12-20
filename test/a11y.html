@@ -56,14 +56,27 @@ const fails = [];
       const bw = key(f[0], "Tab", { shiftKey: true });
       if (!bw.defaultPrevented || active() !== f[f.length - 1]) fails.push("launcher popup: Shift+Tab on the first element must wrap to the last one inside the popup");
       f[0].focus(); if (key(f[0], "Tab").defaultPrevented) fails.push("launcher popup: Tab in the middle of the popup must be left to the browser");
-      // Escape somewhere else (a Home Assistant dialog above the popup, the page): the popup stays
-      key(document.body, "Escape"); key(document.documentElement, "Escape"); await wait(40);
-      if (!el._pop) fails.push("launcher popup: Escape pressed outside the popup (a dialog above it) closed it");
-      key(f[0], "Escape"); await wait(40);
-      if (el._pop) fails.push("launcher popup: Escape inside the popup must close it");
+      // A Home Assistant dialog above the popup holds the focus (the document's active element is then Home Assistant's own element): its keys are left alone
+      const ha = document.createElement("div"); ha.attachShadow({ mode: "open" }).innerHTML = '<input aria-label="dialog field">'; document.body.appendChild(ha);
+      const field = ha.shadowRoot.querySelector("input"); field.focus();
+      const e1 = key(field, "Escape"), t1 = key(field, "Tab"); await wait(40);
+      if (!el._pop) fails.push("launcher popup: Escape pressed in a Home Assistant dialog above it closed the popup");
+      if (t1.defaultPrevented) fails.push("launcher popup: Tab in a Home Assistant dialog above it must be left alone");
+      // Nothing has the focus (a click on a bare area leaves it on <body>): Escape still closes, Tab comes back into the popup
+      field.blur(); if (document.activeElement !== document.body) fails.push("launcher popup: test setup, the focus did not go to <body>");
+      const t2 = key(document.body, "Tab");
+      if (!t2.defaultPrevented || document.activeElement !== host) fails.push("launcher popup: Tab with the focus on <body> must bring it back into the popup");
+      document.activeElement && document.activeElement.blur && document.activeElement.blur(); field.blur();
+      ha.remove();
+      // the launcher redraws while the popup is open (the tile that opened it is replaced), then the popup closes: focus goes to the equivalent tile
+      el._lastHtml = null; el._schedule(); await wait(60);
+      if (tile.isConnected) fails.push("launcher popup: test setup, the tile was not replaced by the redraw");
+      key(document.body, "Escape"); await wait(40);
+      if (el._pop) fails.push("launcher popup: Escape with the focus on <body> must close it");
       await wait(400);
       if (document.body.contains(host)) fails.push("launcher popup: the popup was not removed after closing");
-      if (el.shadowRoot.activeElement !== tile) fails.push("launcher popup: focus must go back to the tile that opened it");
+      const t0 = el.shadowRoot.querySelector(".tile");
+      if (el.shadowRoot.activeElement !== t0) fails.push("launcher popup: focus must go back to the tile that opened it, even after a redraw");
     }
     el.remove(); }
   const pre = document.createElement("pre"); pre.id = "result"; pre.textContent = JSON.stringify({ ok: !fails.length, failures: fails.slice(0, 40) }); document.body.appendChild(pre);

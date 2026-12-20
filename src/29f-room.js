@@ -145,7 +145,7 @@ class SfRoomCard extends SfBase {
     return { on, text: this.t(on ? "room.occupied" : "room.empty") };
   }
   _state(id) {
-    const s = this.st(id); if (!s || !this.ok(id)) return { text: this.t("common.unavailable"), color: SF_C.grey };
+    const s = this.st(id); if (!s || !this.ok(id)) return { text: this.t("common.unavailable"), color: SF_C.greyText };
     const d = id.split(".")[0], dc = s.attributes.device_class, on = this.isOn(id);
     if (d === "binary_sensor" && SF_ROOM_OPEN.includes(dc)) return { text: this.t(on ? "room.open" : "room.closed"), color: on ? SF_C.amber : SF_C.dim };
     if (d === "binary_sensor" && SF_ROOM_OCC.includes(dc)) return { text: on ? this.t("room.motion") : `${this.t("room.clear")} · ${this.ago(id)}`, color: on ? SF_C.green : SF_C.dim };

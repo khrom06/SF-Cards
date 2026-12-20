@@ -859,6 +859,48 @@ __SF.SF_HOOK.tr = (lang, key) => {
           if (q.infos.length || q.pushed.length || /data-hold(-nav)?="/.test(q.html)) fail("console hold: an unsupported or none hold_action must stay inert (" + JSON.stringify(bad) + ")"); }
       } finally { console.warn = w0; }
     }
+    // -- navigate in the object format, with no usable path, never falls back to a toggle (the short string keeps its documented behaviour); bad data is refused
+    { const warns = [], w0 = console.warn; console.warn = (...a) => { warns.push(a.join(" ")); };
+      try {
+        const click = async (t) => { t.click(); };
+        for (const bad of [{ action: "navigate" }, { action: "navigate", navigation_path: "lovelace/0" }, { action: "navigate", navigation_path: "//evil.example/x" }, { action: "navigate", navigation_path: "https://evil.example" }]) {
+          q = await run2({ tap_action: bad }, ".it", click);
+          if (q.calls.length || q.pushed.length || q.infos.length) fail("console tap object: a navigate with no valid path must do nothing, never toggle (" + JSON.stringify(bad) + " -> " + JSON.stringify(q.calls) + ")");
+        }
+        if (!warns.some((m) => /tap_action .*navigate/.test(m))) fail("console tap object: an unusable navigate must be named in console.warn");
+        q = await run2({ tap_action: "navigate" }, ".it", click);
+        if (q.calls.length !== 1) fail("console tap: the short string `navigate` with no path keeps its documented behaviour (the tile behaves as usual)");
+        for (const data of [[1, 2], "light.lamp", 5]) { q = await run2({ tap_action: { action: "perform-action", perform_action: "light.turn_on", data } }, ".it", click);
+          if (q.calls.length) fail("console tap object: perform-action with a non-object `data` must send nothing (" + JSON.stringify(data) + ")"); }
+        q = await run2({ tap_action: { action: "perform-action", perform_action: "light.turn_on", target: ["light.lamp"] } }, ".it", click);
+        if (q.calls.length) fail("console tap object: perform-action with a non-object `target` must send nothing");
+        const circ = {}; circ.self = circ; const b = document.createElement("sf-console-card"); let out; try { out = b.call("light.turn_on", circ); } catch (e) { out = "threw " + e.message; }
+        if (out !== "") fail("call(): data that cannot be serialised must give no active button, and not throw (" + out + ")");
+      } finally { console.warn = w0; }
+    }
+    // -- the controls card cover: open / close of a garage door, a gate or a door ask for a second press; a shutter stays on one
+    for (const [ent, st, want] of [["cover.garage_x", S("closed", { device_class: "garage", friendly_name: "Garage" }), true], ["cover.brama", S("closed", { friendly_name: "Brama" }), true], ["cover.shutter_ok", S("open", { device_class: "shutter", current_position: 50 }), false]]) {
+      const calls = [], states = { ...base, [ent]: st }, e = mount("sf-console-card", { groups: [{ items: [{ kind: "cover", entity: ent, label: "X" }] }] }, "en", states);
+      e.hass = { ...HASS(states, "en"), callService: (d, sv) => { calls.push(d + "." + sv); return Promise.resolve(); } }; await wait(40);
+      const bs = [...e.shadowRoot.querySelectorAll(".btn")]; bs[0].click(); bs[2].click(); bs[1].click();
+      const n = calls.filter((c) => /open_cover|close_cover/.test(c)).length;
+      if (want && (n !== 0 || !bs[0].dataset.confirm)) fail(`console cover: ${ent} open / close must need a second press (calls on the first press: ${n})`);
+      if (!want && n !== 2) fail(`console cover: ${ent} must open / close on one press (${n})`);
+      if (!calls.includes("cover.stop_cover")) fail(`console cover: stop must stay one press (${ent})`);
+      e.remove();
+    }
+    // -- the question of a two-press button keeps the name of the action in its label and is announced
+    { const e = mount("sf-console-card", { groups: [{ items: [{ kind: "action", label: "Reboot", service: "homeassistant.restart", confirm: "Sure?" }] }] }, "en", base); await wait(40);
+      const b = e.shadowRoot.querySelector("[data-confirm]"); b.click(); await wait(80);
+      if (!/^Sure\? — .*Reboot/.test(b.getAttribute("aria-label") || "")) fail("confirm: the armed button's label must be 'Sure? — <name>' (" + b.getAttribute("aria-label") + ")");
+      const live = e.shadowRoot.querySelector("[data-live]"); if (!live || !/Sure\? — .*Reboot/.test(live.textContent) || live.getAttribute("aria-live") !== "polite") fail("confirm: the question must be announced in a live region (" + (live && live.textContent) + ")");
+      e.remove(); }
+    // -- the same words in the other languages: a cover with no device class is a gate / garage door / door, not a shutter (whole words: Motor, Autorité, Doorstep are plain covers)
+    { const risky = ["cover.brama", "cover.cancello", "cover.puerta", "cover.poort", "cover.x Brama garażowa", "cover.x Garagentor", "cover.tor_1", "cover.x Ворота", "cover.x 车库门", "cover.x بوابة", "cover.x Portão", "cover.x Cancello nord", "cover.x Brána", "cover.x Haustür", "cover.x Deur", "cover.front_door"];
+      const plain = ["cover.motor", "cover.x Motor", "cover.x Autorité", "cover.x Doorstep", "cover.outdoor_blind", "cover.x Puerta ventana", "cover.lr_shutter", "cover.x Porte-fenêtre", "cover.x Importer", "cover.x Rolluik", "cover.x Persiana"];
+      for (const x of risky) { const [id, ...nm] = x.split(" "); if (__SF.sfHomeCoverList(id, "", nm.join(" "))) fail(`strategy: "${x}" must be taken for a gate / door (kept out of the covers)`); }
+      for (const x of plain) { const [id, ...nm] = x.split(" "); if (!__SF.sfHomeCoverList(id, "", nm.join(" "))) fail(`strategy: "${x}" must stay an ordinary cover (no false positive)`); }
+      if (__SF.sfHomeCoverList("cover.x", "garage", "") || !__SF.sfHomeCoverList("cover.garage", "shutter", "Garage")) fail("strategy: a device class decides alone when there is one"); }
     // -- toggling a lock, an alarm panel, a valve or a garage door / gate / door asks for a second press
     for (const [ent, st] of [["lock.car", S("locked")], ["alarm_control_panel.home", S("disarmed")], ["valve.water", S("open")], ["cover.garage_x", S("closed", { device_class: "garage", friendly_name: "Garage" })], ["cover.front_door", S("closed", { friendly_name: "Front door" })], ["cover.shutter_ok", S("closed", { device_class: "shutter" })]]) {
       const calls = [], states = { ...base, [ent]: st }, e = mount("sf-console-card", { groups: [{ items: [{ kind: "toggle", entity: ent, label: "X" }] }] }, "en", states);
@@ -1606,12 +1648,13 @@ __SF.SF_HOOK.tr = (lang, key) => {
     a.remove();
     // A garage door, a gate and a door are not shutters: the area never lists them (same rule as the automatic dashboard), and one listed by hand asks for a second press.
     { const st2 = { ...st, "cover.rm_blind": S("open", { device_class: "blind", current_position: 50, friendly_name: "Living room blind" }), "cover.rm_garage": S("closed", { device_class: "garage", friendly_name: "Garage" }),
-        "cover.rm_gate": S("closed", { device_class: "gate", friendly_name: "Gate" }), "cover.rm_front": S("closed", { friendly_name: "Front door" }), "cover.rm_portail": S("closed", { friendly_name: "Portail" }) };
-      const hs2 = { ...hs, ...HASS(st2, "en"), callService: hs.callService, entities: { ...hs.entities, ...Object.fromEntries(["rm_blind", "rm_garage", "rm_gate", "rm_front", "rm_portail"].map((n) => e("cover." + n, "lr"))) } };
+        "cover.rm_gate": S("closed", { device_class: "gate", friendly_name: "Gate" }), "cover.rm_front": S("closed", { friendly_name: "Front door" }), "cover.rm_portail": S("closed", { friendly_name: "Portail" }),
+        "cover.rm_brama": S("closed", { friendly_name: "Brama" }), "cover.rm_cancello": S("closed", { friendly_name: "Cancello" }), "cover.rm_puerta": S("closed", { friendly_name: "Puerta" }), "cover.rm_poort": S("closed", { friendly_name: "Poort" }), "cover.rm_motor": S("open", { friendly_name: "Motor" }) };
+      const hs2 = { ...hs, ...HASS(st2, "en"), callService: hs.callService, entities: { ...hs.entities, ...Object.fromEntries(["rm_blind", "rm_garage", "rm_gate", "rm_front", "rm_portail", "rm_brama", "rm_cancello", "rm_puerta", "rm_poort", "rm_motor"].map((n) => e("cover." + n, "lr"))) } };
       const mk2 = (cfg) => { const el = document.createElement("sf-room-card"); el.setConfig(cfg); document.body.appendChild(el); el.hass = hs2; return el; };
       const r1 = mk2({ area: "lr" }); await wait(40);
-      if (r1._m().covers.join() !== "cover.rm,cover.rm_blind") fail("room: the area must not list a garage door, a gate or a door among its covers: " + r1._m().covers.join());
-      if (/Garage|Gate|Front door|Portail/.test(r1.shadowRoot.innerHTML)) fail("room: a garage door / gate / door of the area is shown with open / close buttons"); r1.remove();
+      if (r1._m().covers.join() !== "cover.rm,cover.rm_blind,cover.rm_motor") fail("room: the area must not list a garage door, a gate or a door (Brama, Cancello, Puerta, Poort…) among its covers, and keeps Motor: " + r1._m().covers.join());
+      if (/Garage|Gate|Front door|Portail|Brama|Cancello|Puerta|Poort/.test(r1.shadowRoot.innerHTML)) fail("room: a garage door / gate / door of the area is shown with open / close buttons"); r1.remove();
       calls.length = 0;
       const r2 = mk2({ area: "lr", covers: ["cover.rm_garage", "cover.rm_front", "cover.rm_blind"] }); await wait(40);
       const rows = [...r2.shadowRoot.querySelectorAll(".cv")], btns = (i) => [...rows[i].querySelectorAll(".btn")];
@@ -1620,6 +1663,10 @@ __SF.SF_HOOK.tr = (lang, key) => {
       if (!btns(0).slice(0, 3).some((b) => b.dataset.confirm)) fail("room: the open / close buttons of a garage door must ask for a confirmation");
       btns(0)[1].click(); if (!calls.some((c) => c[0] === "cover.stop_cover" && c[1].entity_id === "cover.rm_garage")) fail("room: stop must stay one press");
       btns(2)[0].click(); if (!calls.some((c) => c[0] === "cover.open_cover" && c[1].entity_id === "cover.rm_blind")) fail("room: a shutter must keep opening on one press");
+      const r3 = mk2({ area: "lr", covers: ["cover.rm_brama", "cover.rm_cancello", "cover.rm_puerta", "cover.rm_poort"] }); await wait(40); calls.length = 0;
+      for (const row of r3.shadowRoot.querySelectorAll(".cv")) { const b = [...row.querySelectorAll(".btn")]; b[0].click(); b[2].click(); if (!b[0].dataset.confirm || !b[2].dataset.confirm) fail("room: a cover named Brama / Cancello / Puerta / Poort listed by hand must ask for a second press"); }
+      if (calls.some((c) => /^cover\.(open|close)_cover$/.test(c[0]))) fail("room: the first press on a Brama / Cancello / Puerta / Poort cover opened or closed it");
+      r3.remove();
       r2.remove(); }
     // several temperature probes in the area and none set on it: the one that reads like a room wins over a freezer or an unknown value
     { const st3 = { ...st, "sensor.a_freezer": S(-19, { device_class: "temperature", unit_of_measurement: "°C" }), "sensor.b_unknown": S("unknown", { device_class: "temperature" }), "sensor.c_room": S(21, { device_class: "temperature", unit_of_measurement: "°C" }) };
@@ -1689,6 +1736,10 @@ __SF.SF_HOOK.tr = (lang, key) => {
     if (v2.getAttribute("accent") !== "pink") fail("accent: the card option wins over the theme variable"); host.remove();
     { const cfg = { rooms: [{ name: "A", climate: "climate.ghost" }, { name: "B", climate: "climate.real" }] }, has = { "climate.real": S("heat") };
       const w1 = __SF.sfValidate("sf-climate-card", cfg, has); if (w1.length !== 1 || !/'climate.ghost' does not exist in Home Assistant/.test(w1[0].msg)) fail("validate: an entity that does not exist is reported in the editor: " + JSON.stringify(w1));
+      { const V = (it) => __SF.sfValidate("sf-console-card", { groups: [{ items: [{ kind: "toggle", entity: "light.lamp", ...it }] }] });
+        if (V({ tap_action: { action: "perform-action", perform_action: "script.turn_on" }, hold_action: { action: "more-info" } }).length) fail("validate: the object format of tap_action / hold_action is not a mistake");
+        const hv = V({ hold_action: { action: "toggle" } }); if (hv.length !== 1 || !/long press/.test(hv[0].msg)) fail("validate: a hold_action the card does not support must be reported: " + JSON.stringify(hv));
+        if (V({ hold_action: "perform-action" }).length !== 1) fail("validate: a short hold_action the card does not support must be reported"); }
       if (__SF.sfValidate("sf-climate-card", cfg).length) fail("validate: without states (console check), existence is not checked");
       { const w2 = __SF.sfValidate("sf-climate-card", cfg, has, { "climate.ghost": { entity_id: "climate.ghost" } }); if (w2.length !== 1 || !/is disabled in Home Assistant/.test(w2[0].msg)) fail("validate: a disabled entity (in the registry, not in the states) is called disabled: " + JSON.stringify(w2)); }
       if (__SF.sfValidate("sf-climate-card", cfg, {}).length) fail("validate: empty states (not loaded yet) are not a reason to report");

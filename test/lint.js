@@ -117,7 +117,11 @@ lines.forEach((l, i) => { if (/subscribe(Message|Events)\(/.test(l) && !/_fcFail
 // 12. An <img> whose address comes from an entity (camera snapshots, album art, a robot's map) must not send the dashboard's address as a referrer to the
 // server that serves it: every <img> of the cards says referrerpolicy="no-referrer".
 lines.forEach((l, i) => { if (/<img[\s>]/.test(l) && !/^\s*(\/\/|\*)/.test(l) && !/referrerpolicy="no-referrer"/.test(l)) bad.push(`${at(i)} : <img> without referrerpolicy="no-referrer"`); });
-// 13. Text in the "inactive" look uses --sf-grey-text (4.5:1, rule 7), not --sf-grey (decorative: 2.9 to 3.7:1 on the dark theme). Known text selectors must not go back to it.
-lines.forEach((l, i) => { if (/\.(muted|nofeed)\s*\{[^}]*color:\s*\$\{SF_C\.grey\}/.test(l)) bad.push(`${at(i)} : text colour uses SF_C.grey (use SF_C.greyText)`); });
+// 13. Text in the "inactive" look uses --sf-grey-text (4.5:1, rule 7), not --sf-grey (decorative: 2.9 to 3.7:1 on the dark theme). A `color:` that takes SF_C.grey
+// is flagged (a comparison with SF_C.grey is not a use); the only decorative exception is the charger plug icon of the hangar card.
+lines.forEach((l, i) => {
+  if (/\.(muted|nofeed)\s*\{[^}]*color:\s*\$\{SF_C\.grey\}/.test(l)) bad.push(`${at(i)} : text colour uses SF_C.grey (use SF_C.greyText)`);
+  else if (!/class="plug/.test(l) && /(^|[^-\w])color:\s*\$\{[^}]*SF_C\.grey(?!Text)/.test(l.replace(/[=!]==?\s*SF_C\.grey(?!Text)/g, ""))) bad.push(`${at(i)} : a text colour takes SF_C.grey (use SF_C.greyText; SF_C.grey is for strokes and icons)`);
+});
 if (bad.length) { console.log("FAIL lint: " + bad.length + " problem(s)"); bad.forEach((b) => console.log(" - " + b)); process.exit(1); }
 console.log("OK: reliability rules respected");

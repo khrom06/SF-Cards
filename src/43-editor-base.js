@@ -113,7 +113,10 @@ class SfEditorBase extends HTMLElement {
   _form(data, schemaFn, labels, onChange, item) {   // `item`: the form of one list entry (for the help texts)
     const f = document.createElement("ha-form");
     f.hass = this._hass;
-    f.data = data;
+    // tap_action / hold_action written in YAML as objects: the drop-down shows "set in YAML" and the object is given back untouched unless the user picks another choice.
+    const keep = {}; for (const k of ["tap_action", "hold_action"]) if (data[k] && typeof data[k] === "object" && !Array.isArray(data[k])) keep[k] = data[k];
+    const shown = () => (Object.keys(keep).length ? { ...data, ...Object.fromEntries(Object.keys(keep).map((k) => [k, "__yaml"])) } : data);
+    f.data = shown();
     f.schema = this._trSchema(schemaFn(data));
     f.computeLabel = (s) => this._t(labels[s.name] ?? s.name);
     const tag = sfCanon(this.localName.replace(/-editor$/, ""));
@@ -121,7 +124,8 @@ class SfEditorBase extends HTMLElement {
     sfRedReq(f);
     f.addEventListener("value-changed", (ev) => {
       ev.stopPropagation();
-      const v = ev.detail.value || {};
+      const v = { ...(ev.detail.value || {}) };
+      for (const k of Object.keys(keep)) { if (v[k] === "__yaml") v[k] = keep[k]; else delete keep[k]; }
       for (const k of Object.keys(data)) if (!(k in v)) delete data[k];
       Object.assign(data, v);
       if (data._device) {   // "Fill from a device" field: we fill the empty fields, then forget the choice
@@ -129,7 +133,7 @@ class SfEditorBase extends HTMLElement {
         delete data._device;
         if (fld) {
           const had = Object.keys(data).length, hasInv = !!(this._hass && this._hass.entities);
-          sfAutofill(this._hass, data, dv, fld.sfFill); f.data = { ...data };
+          sfAutofill(this._hass, data, dv, fld.sfFill); f.data = { ...shown() };
           const n = Object.keys(data).length - had;
           const msg = !hasInv ? this._t("editor.fill_unavailable_entity_registry_missing")
             : n > 0 ? this._t("editor.filled_n_field_s_please_check").replace("{n}", n) : this._t("editor.no_entity_recognised_or_fields_already_f");
