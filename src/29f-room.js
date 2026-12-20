@@ -65,6 +65,9 @@ class SfRoomCard extends SfBase {
       if ((e.area_id || (dev && dev.area_id)) !== area) continue;
       const s = h.states[id]; if (!s) continue;
       const d = id.split(".")[0], dc = s.attributes && s.attributes.device_class;
+      // A garage door, a gate or a door is a security matter, not a shutter: the same rule as the automatic dashboard (src/31-strategy.js) keeps it out of the
+      // area's covers. It can still be listed in `covers:` by hand, and its open / close buttons then ask for a second press.
+      if (d === "cover" && !sfHomeCoverList(id, dc, String(s.attributes.friendly_name || ""))) continue;
       const k = d === "sensor" ? (["temperature", "humidity", "carbon_dioxide", "power"].includes(dc) ? dc : "")
         : d === "binary_sensor" ? (SF_ROOM_OCC.includes(dc) ? "occupancy" : SF_ROOM_OPEN.includes(dc) ? "windows" : "")
         : ["light", "cover", "climate", "media_player", "switch", "fan"].includes(d) ? d : "";
@@ -234,7 +237,8 @@ class SfRoomCard extends SfBase {
   _covers(m) {
     return m.covers.map((id) => {
       const s = this.st(id), ok = this.ok(id), p = ok && isFinite(Number(s.attributes.current_position)) && s.attributes.current_position !== null ? Number(s.attributes.current_position) : ok ? (s.state === "closed" ? 0 : s.state === "open" ? 100 : null) : null;
-      const b = (svc, ic, key) => `<span class="btn" title="${this.esc(this.t(key))}" ${this.call(`cover.${svc}`, { entity_id: id })}>${this.icon(ic, 16)}</span>`;
+      const risky = ok && !sfHomeCoverList(id, s.attributes.device_class, String(s.attributes.friendly_name || ""));   // garage door, gate, door: opening or closing needs a second press
+      const b = (svc, ic, key) => `<span class="btn" title="${this.esc(this.t(key))}" ${this.call(`cover.${svc}`, { entity_id: id }, risky && svc !== "stop_cover" ? this.t("editor.confirm") : "")}>${this.icon(ic, 16)}</span>`;
       return `<div class="cv"><span class="nm click" data-e="${this.esc(id)}">${this.esc(this._fname(id, m.name))}</span><div class="tr"><i style="width:${p === null ? 0 : Math.max(0, Math.min(100, p))}%"></i></div>
         <span class="val">${p === null ? "—" : `${this.nf(p, 0)} %`}</span>${b("open_cover", "mdi:arrow-up", "room.cover_open")}${b("stop_cover", "mdi:stop", "room.cover_stop")}${b("close_cover", "mdi:arrow-down", "room.cover_close")}</div>`;
     }).join("");

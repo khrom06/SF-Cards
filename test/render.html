@@ -1563,6 +1563,23 @@ __SF.SF_HOOK.tr = (lang, key) => {
     const oc = calls.find((c) => c[0] === "light.turn_off"); if (!oc || oc[1].entity_id.join() !== m.lights.join()) fail("room: all off must turn off the lights of this room only");
     if (!/1 open/.test(a._summary(m).text) || !/1 light/.test(a._summary(m).text)) fail("room: the summary counts lights on and openings: " + a._summary(m).text);
     a.remove();
+    // A garage door, a gate and a door are not shutters: the area never lists them (same rule as the automatic dashboard), and one listed by hand asks for a second press.
+    { const st2 = { ...st, "cover.rm_blind": S("open", { device_class: "blind", current_position: 50, friendly_name: "Living room blind" }), "cover.rm_garage": S("closed", { device_class: "garage", friendly_name: "Garage" }),
+        "cover.rm_gate": S("closed", { device_class: "gate", friendly_name: "Gate" }), "cover.rm_front": S("closed", { friendly_name: "Front door" }), "cover.rm_portail": S("closed", { friendly_name: "Portail" }) };
+      const hs2 = { ...hs, ...HASS(st2, "en"), callService: hs.callService, entities: { ...hs.entities, ...Object.fromEntries(["rm_blind", "rm_garage", "rm_gate", "rm_front", "rm_portail"].map((n) => e("cover." + n, "lr"))) } };
+      const mk2 = (cfg) => { const el = document.createElement("sf-room-card"); el.setConfig(cfg); document.body.appendChild(el); el.hass = hs2; return el; };
+      const r1 = mk2({ area: "lr" }); await wait(40);
+      if (r1._m().covers.join() !== "cover.rm,cover.rm_blind") fail("room: the area must not list a garage door, a gate or a door among its covers: " + r1._m().covers.join());
+      if (/Garage|Gate|Front door|Portail/.test(r1.shadowRoot.innerHTML)) fail("room: a garage door / gate / door of the area is shown with open / close buttons"); r1.remove();
+      calls.length = 0;
+      const r2 = mk2({ area: "lr", covers: ["cover.rm_garage", "cover.rm_front", "cover.rm_blind"] }); await wait(40);
+      const rows = [...r2.shadowRoot.querySelectorAll(".cv")], btns = (i) => [...rows[i].querySelectorAll(".btn")];
+      for (const i of [0, 1]) { btns(i)[0].click(); btns(i)[2].click(); }
+      if (calls.some((c) => /^cover\.(open|close)_cover$/.test(c[0]) && /garage|front/.test(c[1].entity_id))) fail("room: the first press on a garage door / door opened or closed it");
+      if (!btns(0).slice(0, 3).some((b) => b.dataset.confirm)) fail("room: the open / close buttons of a garage door must ask for a confirmation");
+      btns(0)[1].click(); if (!calls.some((c) => c[0] === "cover.stop_cover" && c[1].entity_id === "cover.rm_garage")) fail("room: stop must stay one press");
+      btns(2)[0].click(); if (!calls.some((c) => c[0] === "cover.open_cover" && c[1].entity_id === "cover.rm_blind")) fail("room: a shutter must keep opening on one press");
+      r2.remove(); }
     // several temperature probes in the area and none set on it: the one that reads like a room wins over a freezer or an unknown value
     { const st3 = { ...st, "sensor.a_freezer": S(-19, { device_class: "temperature", unit_of_measurement: "°C" }), "sensor.b_unknown": S("unknown", { device_class: "temperature" }), "sensor.c_room": S(21, { device_class: "temperature", unit_of_measurement: "°C" }) };
       const h3 = { ...HASS(st3, "en"), areas: { z: { area_id: "z", name: "Zone" } }, devices: {}, entities: Object.fromEntries([e("sensor.a_freezer", "z"), e("sensor.b_unknown", "z"), e("sensor.c_room", "z")]) };
