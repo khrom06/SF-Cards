@@ -5,7 +5,7 @@
 <meta property="og:title" content="SF Cards — sci-fi HUD cards for Home Assistant">
 <meta property="og:description" content="30 Lovelace cards, an automatic dashboard, visual editors, 11 languages, a 480×480 wall-panel dashboard. Try them live.">
 <meta property="og:image" content="https://khrom06.github.io/SF-Cards/social.png">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css" integrity="sha384-HphS8cQyN+eYiJ5PMbzShG6qZdRtvHPVLPkYb8JwMkmNgaIxrFVDhQe3jIbq3EZ2" crossorigin="anonymous">
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box}
 body{margin:0;background:radial-gradient(ellipse at 50% -10%,#10304a 0%,#06101d 50%,#03080f 100%);color:#cfefff;font:16px/1.5 system-ui,sans-serif;min-height:100vh}
@@ -16,29 +16,33 @@ header p{max-width:680px;color:#9fc3d9}
 .bar a,.bar select,.bar button{font:inherit;color:#00e5ff;background:rgba(0,229,255,.08);border:1px solid rgba(0,229,255,.45);border-radius:10px;padding:8px 14px;text-decoration:none;cursor:pointer}
 .bar a:hover,.bar button:hover{background:rgba(0,229,255,.18)}
 .bar .pri{background:#00e5ff;color:#03080f;font-weight:700}
-main{max-width:1100px;margin:0 auto;padding:0 20px 60px;display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:20px}
+main{max-width:1100px;margin:0 auto;padding:0 20px 60px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:20px}
 section{min-width:0}section h2{font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:#7fa3bd;margin:10px 0 6px}
 section.wide{grid-column:1/-1}.modes button{font:inherit;color:#00e5ff;background:rgba(0,229,255,.08);border:1px solid rgba(0,229,255,.45);border-radius:10px;padding:8px 14px;cursor:pointer}
 #ns{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
-#nsframe{width:480px;height:480px;border:10px solid #0b1626;border-radius:28px;overflow:hidden;box-shadow:0 0 40px rgba(0,229,255,.25);position:relative;flex:0 0 auto}
+#nsframe{width:480px;max-width:100%;aspect-ratio:1;height:auto;border:10px solid #0b1626;border-radius:28px;overflow:hidden;box-shadow:0 0 40px rgba(0,229,255,.25);position:relative;flex:0 0 auto}
 #nsframe sf-ns-card{display:block;width:100%;height:100%}
 .modes{display:flex;gap:8px;flex-wrap:wrap}.modes button.on{background:#00e5ff;color:#03080f}
 .note{color:#7fa3bd;font-size:14px;max-width:460px}
+.lead{max-width:680px;color:#9fc3d9;font-size:15px;margin:0 0 6px}
+#ns>div{min-width:0}
 footer{max-width:1100px;margin:0 auto;padding:0 20px 40px;color:#7fa3bd;font-size:14px}
 footer a{color:#00e5ff}
 </style></head><body>
 <script>
 class FakeIcon extends HTMLElement{static get observedAttributes(){return["icon"]}connectedCallback(){this.r()}attributeChangedCallback(){this.r()}
  r(){if(!this.shadowRoot)this.attachShadow({mode:"open"});const n=(this.getAttribute("icon")||"").replace("mdi:","");
- this.shadowRoot.innerHTML='<style>@import url(https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css);:host{display:inline-block;width:var(--mdc-icon-size,24px);height:var(--mdc-icon-size,24px);line-height:0}i{font-size:var(--mdc-icon-size,24px);line-height:1;display:block}</style><i class="mdi mdi-'+n+'"></i>'}}
+ this.shadowRoot.innerHTML='<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css" integrity="sha384-HphS8cQyN+eYiJ5PMbzShG6qZdRtvHPVLPkYb8JwMkmNgaIxrFVDhQe3jIbq3EZ2" crossorigin="anonymous"><style>:host{display:inline-block;width:var(--mdc-icon-size,24px);height:var(--mdc-icon-size,24px);line-height:0}i{font-size:var(--mdc-icon-size,24px);line-height:1;display:block}</style><i class="mdi mdi-'+n+'"></i>'}}
 customElements.define("ha-icon",FakeIcon);
 </script>
 <script src="sf-cards.js"></script>
 <header>
 <h1>SF CARDS</h1>
-<p>Sci-fi HUD cards for Home Assistant: an animated energy core, room dials, alerts, a wall-panel dashboard… Everything below is live, with <b>fake data</b>. Nothing leaves your browser.</p>
+<p>Sci-fi HUD cards for Home Assistant: an animated energy core, room dials, alerts, a wall-panel dashboard… Everything below is live, with <b>fake data</b>. Nothing leaves your browser. Start with the <b>automatic dashboard</b> just below: it is built on its own from your rooms, with no card to place. The most common cards follow; the wall-panel screen is at the very end.</p>
 <div class="bar">
-<a class="pri" href="https://my.home-assistant.io/redirect/hacs_repository/?owner=khrom06&repository=SF-Cards&category=dashboard" target="_blank" rel="noopener">Add to HACS</a>
+<a class="pri" href="https://github.com/khrom06/SF-Cards#installation" target="_blank" rel="noopener">Install from the Marketplace (Home Assistant 2026.11+)</a>
+<a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=khrom06&repository=SF-Cards&category=dashboard" target="_blank" rel="noopener">or with HACS (older versions)</a>
+<a href="https://github.com/khrom06/SF-Cards#which-card-do-i-need" target="_blank" rel="noopener">Which card do I need?</a>
 <a href="https://github.com/khrom06/SF-Cards" target="_blank" rel="noopener">GitHub</a>
 <a href="https://github.com/khrom06/SF-Cards/discussions/categories/ideas" target="_blank" rel="noopener">💬 Ideas &amp; feedback</a>
 <label>Language <select id="lang"></select></label>
@@ -218,7 +222,10 @@ Object.entries(LANGS).forEach(([k, v]) => sel.add(new Option(v, k)));
 sel.value = (navigator.language || "en").slice(0, 2) in LANGS ? (navigator.language || "en").slice(0, 2) : "en";
 let theme = "dark"; const els = [];
 const gal = document.getElementById("gallery");
-Object.entries(FULL).forEach(([key, cfg]) => {
+// The most common cards first; the wall-panel screen (a tablet on a wall) comes last.
+const FIRST = ["sf-room-card", "sf-home-banner-card", "sf-weather-card", "sf-energy-flow-card", "sf-trend-card", "sf-agenda-card", "sf-climate-card", "sf-media-card", "sf-report-card", "sf-alert-card"];
+const rank = (k) => { const i = FIRST.indexOf(k.split("@")[0]); return i < 0 ? FIRST.length : i; };
+Object.entries(FULL).map((e, i) => [e, i]).sort((a, b) => rank(a[0][0]) - rank(b[0][0]) || a[1] - b[1]).map((x) => x[0]).forEach(([key, cfg]) => {
   const tag = key.split("@")[0];   // "sf-trend-card@2": a second example of the same card
   if (!customElements.get(tag)) return;
   const sec = document.createElement("section"); sec.innerHTML = `<h2>${tag.replace("sf-", "").replace("-card", "")}${cfg.size ? " · " + cfg.size : ""}${cfg.look ? " · " + cfg.look : ""}</h2>`;
@@ -228,7 +235,7 @@ Object.entries(FULL).forEach(([key, cfg]) => {
 const nsSec = document.createElement("section"); nsSec.className = "wide";
 nsSec.innerHTML = `<h2>sf-ns-card · wall panel 480×480 (NSPanel Pro and similar)</h2><div id="ns"><div id="nsframe"><iframe id="nsif" title="NSPanel simulator" style="width:100%;height:100%;border:0"></iframe></div>
 <div><div class="modes" id="modes"></div><p class="note">The card follows the time of day: <b>morning</b> (weather, 12 h rain chart, vehicles), <b>day</b> (solar orb, consumption, charger, grid price), <b>evening</b> (ambience tiles, today's energy and cost) and <b>night</b> (all-clear sentinel). Real panels switch automatically, or from an <code>input_select</code>.</p></div></div>`;
-gal.prepend(nsSec);
+gal.appendChild(nsSec);   // last: it is for a wall tablet
 let nsMode = "Jour"; const nsif = document.getElementById("nsif");
 const nsLoad = () => { nsif.src = "ns.html?mode=" + nsMode + "&lang=" + sel.value; };
 ["Matin", "Jour", "Soir", "Nuit"].forEach((m) => { const b = document.createElement("button"); b.textContent = { Matin: "Morning", Jour: "Day", Soir: "Evening", Nuit: "Night" }[m];
@@ -250,8 +257,8 @@ const autoHass = () => { const h = HASS2(A, sel.value);
     Object.values(autoEls).forEach((el) => { el.hass = autoHass(); }); return Promise.resolve(); };
   return h; };
 const autoSec = document.createElement("section"); autoSec.className = "wide";
-autoSec.innerHTML = `<h2>automatic dashboard · lights and covers views</h2><div id="autoview" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:14px"></div><p class="note">Two optional views of <code>strategy: custom:sf-home</code> (add <code>lights</code> and <code>covers</code> to <code>views</code>): every light and shutter by floor and room, built from your areas and floors. <b>Press "All off" or "Close all" twice</b> (the first press asks to confirm). Garage doors and gates are never listed, and never moved by the bulk buttons.</p>`;
-nsSec.after(autoSec);
+autoSec.innerHTML = `<h2>SF · Home (automatic) dashboard · lights and covers views</h2><p class="lead">In Home Assistant: <b>Settings → Dashboards → Add dashboard → SF · Home (automatic)</b>. It builds a welcome banner, one tile per room, climate, energy and security views from your areas. Two optional views are shown here.</p><div id="autoview" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:14px"></div><p class="note">Two optional views of <code>strategy: custom:sf-home</code> (add <code>lights</code> and <code>covers</code> to <code>views</code>): every light and shutter by floor and room, built from your areas and floors. <b>Press "All off" or "Close all" twice</b> (the first press asks to confirm). Garage doors and gates are never listed, and never moved by the bulk buttons.</p>`;
+gal.prepend(autoSec);   // first: the whole dashboard, built on its own
 const autoRender = async () => { const Strat = customElements.get("ll-strategy-dashboard-sf-home"); if (!Strat) return;
   for (const which of ["lights", "covers"]) { try { const d = await Strat.generate({ views: [which], theme: theme === "light" ? "light" : "" }, autoHass()), c = d.views[0] && d.views[0].sections[0].cards[0]; if (!c) continue;
     const { type, grid_options, ...cfg } = c; let el = autoEls[which]; if (!el) { el = autoEls[which] = document.createElement("sf-controls-card"); document.getElementById("autoview").appendChild(el); }
