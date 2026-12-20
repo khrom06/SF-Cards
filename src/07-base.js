@@ -158,11 +158,15 @@ class SfBase extends HTMLElement {
   // Toggle an entity according to its domain (script: run).
   toggleCall(id) {
     const d = (id || "").split(".")[0];
+    // A lock, an alarm panel, a valve and a garage door / gate / door are security matters: toggling them asks for a second press.
+    if (["lock", "alarm_control_panel", "valve"].includes(d) || (d === "cover" && this._riskyCover(id))) return this.call("homeassistant.toggle", { entity_id: id }, this.t("editor.confirm"));
     if (d === "script") return this.call("script.turn_on", { entity_id: id });
     if (d === "scene") return this.call("scene.turn_on", { entity_id: id });
     if (d === "button") return this.call("button.press", { entity_id: id });
     return this.call(["light", "switch", "fan", "input_boolean", "automation"].includes(d) ? `${d}.toggle` : "homeassistant.toggle", { entity_id: id });
   }
+  // A cover that is not a shutter, a blind, a curtain…: a garage door, a gate, a door (same rule as the automatic dashboard, src/31-strategy.js).
+  _riskyCover(id) { const s = this.st(id); return !!s && !sfHomeCoverList(id, s.attributes && s.attributes.device_class, String((s.attributes && s.attributes.friendly_name) || "")); }
   isOn(id) { const s = this.st(id); return !!s && ["on", "open", "home", "playing", "cleaning", "heat", "cool", "dry", "fan_only", "heat_cool"].includes(s.state); }
   // Power in W whatever the declared unit (some meters publish in kW).
   watts(id) {
@@ -178,19 +182,44 @@ class SfBase extends HTMLElement {
     const p = x && x.navigation_path;
     return typeof p === "string" && p.length <= 200 && /^\/(?!\/)[A-Za-z0-9\-._~\/?=&%#:+@!$,;]*$/.test(p) ? p : "";
   }
-  // Attribute of an item for a normal tap, when `tap_action` replaces the default one: the entity's page, or a dashboard page (`navigation_path`).
-  tapAttr(x, dflt) {
-    const a = x && x.tap_action;
-    if (a === "more-info" && x.entity) return `data-e="${this.esc(x.entity)}"`;
-    if (a === "navigate" && this.navPath(x)) return `data-nav="${this.esc(this.navPath(x))}"`;
-    return dflt;
+  // `tap_action` / `hold_action` as Home Assistant writes them, `{ action: more-info | navigate | none | toggle | perform-action | call-service, … }`, or
+  // as the short string of the first versions ("more-info", "navigate"). null: not set, the card's own default applies. An action this card does not
+  // support is never replaced by the default one (a typo or a `url` action must not switch something on or off): it does nothing, and the console says so.
+  _act(raw) {
+    if (raw === undefined || raw === null || raw === "") return null;
+    const o = typeof raw === "string" ? { action: raw } : raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+    return { name: typeof o.action === "string" ? o.action : "", o };
   }
-  // Attribute of an item that reacts to a long press: `hold_action: more-info` opens the entity's page, `navigate` opens `navigation_path`.
+  _badAction(what, raw) {
+    const seen = (SfBase._warned = SfBase._warned || new Set());
+    let key = ""; try { key = what + ":" + (typeof raw === "string" ? raw : JSON.stringify(raw)); } catch (e) { key = what; }
+    if (seen.has(key) || seen.size > 50) return;
+    seen.add(key); console.warn(`SF Cards: ${what} ${key.slice(what.length + 1, 120)} is not supported here (more-info, navigate, toggle, perform-action, none): nothing is done.`);
+  }
+  // Attribute of an item for a normal tap, when `tap_action` replaces the default one: the entity's page, a dashboard page, a toggle, a service call, or nothing.
+  tapAttr(x, dflt) {
+    const a = x && this._act(x.tap_action); if (!a) return dflt;
+    const o = a.o, ent = typeof o.entity === "string" && SF_EID.test(o.entity) ? o.entity : x.entity;
+    switch (a.name) {
+      case "none": return "";
+      case "more-info": if (ent && SF_EID.test(ent)) return `data-e="${this.esc(ent)}"`; break;
+      case "navigate": { const p = this.navPath({ navigation_path: o.navigation_path ?? x.navigation_path }); return p ? `data-nav="${this.esc(p)}"` : dflt; }   // no valid path: the tile behaves as usual (documented)
+      case "toggle": if (x.entity) return this.toggleCall(x.entity); break;
+      case "perform-action": case "call-service": {
+        const svc = typeof o.perform_action === "string" ? o.perform_action : o.service, data = { ...(o.data && typeof o.data === "object" ? o.data : {}), ...(o.target && typeof o.target === "object" ? o.target : {}) };
+        const conf = o.confirmation ? (o.confirmation && typeof o.confirmation === "object" && typeof o.confirmation.text === "string" && o.confirmation.text ? o.confirmation.text : this.t("editor.confirm")) : "";
+        const c = typeof svc === "string" ? this.call(svc, data, conf) : ""; if (c) return c; break;
+      }
+    }
+    this._badAction("tap_action", x.tap_action); return "";
+  }
+  // Attribute of an item that reacts to a long press: `more-info` opens the entity's page, `navigate` opens `navigation_path`, `none` does nothing.
   holdAttr(x) {
-    const a = x && x.hold_action;
-    if (a === "more-info" && x.entity) return `data-hold="${this.esc(x.entity)}"`;
-    if (a === "navigate" && this.navPath(x)) return `data-hold-nav="${this.esc(this.navPath(x))}"`;
-    return "";
+    const a = x && this._act(x.hold_action); if (!a || a.name === "none") return "";
+    const o = a.o, ent = typeof o.entity === "string" && SF_EID.test(o.entity) ? o.entity : x.entity;
+    if (a.name === "more-info" && ent && SF_EID.test(ent)) return `data-hold="${this.esc(ent)}"`;
+    if (a.name === "navigate") { const p = this.navPath({ navigation_path: o.navigation_path ?? x.navigation_path }); if (p) return `data-hold-nav="${this.esc(p)}"`; }
+    this._badAction("hold_action", x.hold_action); return "";
   }
   _navigate(path) {
     try { history.pushState(null, "", path); window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } })); } catch (e) { /* no history: ignore */ }

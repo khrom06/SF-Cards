@@ -7,7 +7,7 @@
  * groups:
  *   - title: Lights
  *     items:
- *       - { kind: toggle, entity: light.x, label: "Living room", icon: mdi:lightbulb, hold_action: more-info }   # hold_action: more-info (entity's page) or navigate (+ navigation_path: /lovelace/0); tap_action: more-info | navigate; dimmer: hold_action only
+ *       - { kind: toggle, entity: light.x, label: "Living room", icon: mdi:lightbulb, hold_action: more-info }   # hold_action: more-info (entity's page) or navigate (+ navigation_path: /lovelace/0); tap_action: more-info | navigate, or Home Assistant's object format ({ action: more-info | navigate | toggle | perform-action | none }); an unsupported action does nothing (never toggles) and warns in the console; dimmer: hold_action only
  *       #   off_if_unavailable: true   (toggle, christmas, dimmer) shows "off" instead of "no data" when the entity is unavailable, e.g. a bulb cut at the wall switch
  *       - { kind: christmas, entity: switch.tree, label: Lights }       # a toggle whose tile blinks like a string of fairy lights while it is on (visual only)
  *       - { kind: action, label: Dimmed, icon: mdi:..., service: scene.turn_on, data: {...}, confirm: "Sure?" }

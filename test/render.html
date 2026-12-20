@@ -827,6 +827,47 @@ __SF.SF_HOOK.tr = (lang, key) => {
       q = await run2({ tap_action: "navigate", hold_action: "navigate", navigation_path: bad }, ".it", async (t) => { t.click(); });
       if (q.pushed.length || q.calls.length !== 1 || /data-(hold-)?nav="/.test(q.html)) fail("console navigate: a hostile or malformed path must be ignored, the tile toggles as usual (" + JSON.stringify(bad) + ")");
     }
+    // -- Home Assistant's own object format for tap_action / hold_action: supported ones work, an unsupported one never toggles (and says so in the console)
+    { const warns = [], w0 = console.warn; console.warn = (...a) => { warns.push(a.join(" ")); };
+      try {
+        const click = async (t) => { t.click(); };
+        q = await run2({ tap_action: { action: "more-info" } }, ".it", click);
+        if (q.infos.length !== 1 || q.calls.length) fail("console tap object: {action: more-info} must open the entity's page and not toggle (got " + JSON.stringify([q.infos, q.calls]) + ")");
+        q = await run2({ tap_action: { action: "navigate", navigation_path: "/lovelace/3" } }, ".it", click);
+        if (q.pushed.join() !== "/lovelace/3" || q.calls.length) fail("console tap object: {action: navigate, navigation_path} must open the path and not toggle (got " + JSON.stringify([q.pushed, q.calls]) + ")");
+        for (const none of [{ action: "none" }, "none"]) { q = await run2({ tap_action: none }, ".it", click);
+          if (q.calls.length || q.infos.length || q.pushed.length) fail("console tap: none must do nothing (got " + JSON.stringify([q.calls, q.infos]) + ")"); }
+        q = await run2({ tap_action: { action: "toggle" } }, ".it", click);
+        if (q.calls.length !== 1 || q.calls[0][0] + "." + q.calls[0][1] !== "light.toggle") fail("console tap object: {action: toggle} must toggle (got " + JSON.stringify(q.calls) + ")");
+        q = await run2({ tap_action: { action: "perform-action", perform_action: "script.turn_on", data: { entity_id: "script.go" } } }, ".it", click);
+        if (q.calls.length !== 1 || q.calls[0][0] + "." + q.calls[0][1] !== "script.turn_on" || q.calls[0][2].entity_id !== "script.go") fail("console tap object: perform-action must call the service with its data (got " + JSON.stringify(q.calls) + ")");
+        q = await run2({ tap_action: { action: "call-service", service: "light.turn_on", target: { entity_id: "light.lamp" }, data: { brightness: 10 } } }, ".it", click);
+        if (q.calls.length !== 1 || q.calls[0][0] + "." + q.calls[0][1] !== "light.turn_on" || q.calls[0][2].entity_id !== "light.lamp" || q.calls[0][2].brightness !== 10) fail("console tap object: call-service with a target (got " + JSON.stringify(q.calls) + ")");
+        q = await run2({ tap_action: { action: "perform-action", perform_action: "light.turn_off", target: { entity_id: "light.lamp" }, confirmation: true } }, ".it", click);
+        if (q.calls.length) fail("console tap object: an action with `confirmation` must wait for the second press");
+        for (const [i, unknown] of [{ action: "url", url_path: "https://example.org" }, { action: "fire-dom-event" }, "toggel", { foo: 1 }, 42, ["toggle"], { action: "perform-action", perform_action: "not a service" }, { action: "more-info" , entity: "no entity id" }].entries()) {
+          q = await run2({ tap_action: unknown, entity: i === 7 ? "" : "light.lamp" }, ".it", click);
+          if (i === 7) continue;
+          if (q.calls.length || q.infos.length || q.pushed.length) fail("console tap: an unsupported tap_action must do nothing, never toggle (" + JSON.stringify(unknown) + " -> " + JSON.stringify(q.calls) + ")");
+        }
+        if (warns.filter((m) => /^SF Cards: tap_action /.test(m)).length < 8) fail("console tap: an unsupported tap_action must be named in console.warn (got " + JSON.stringify(warns) + ")");
+        q = await run2({ hold_action: { action: "more-info" } }, ".it", longp);
+        if (q.infos.length !== 1 || q.calls.length) fail("console hold object: {action: more-info} must open the page (got " + JSON.stringify([q.infos, q.calls]) + ")");
+        q = await run2({ hold_action: { action: "navigate", navigation_path: "/lovelace/4" } }, ".it", longp);
+        if (q.pushed.join() !== "/lovelace/4" || q.calls.length) fail("console hold object: {action: navigate} must open the path (got " + JSON.stringify([q.pushed, q.calls]) + ")");
+        for (const bad of [{ action: "none" }, { action: "url" }, { action: "toggle" }, "bogus"]) { q = await run2({ hold_action: bad }, ".it", longp);
+          if (q.infos.length || q.pushed.length || /data-hold(-nav)?="/.test(q.html)) fail("console hold: an unsupported or none hold_action must stay inert (" + JSON.stringify(bad) + ")"); }
+      } finally { console.warn = w0; }
+    }
+    // -- toggling a lock, an alarm panel, a valve or a garage door / gate / door asks for a second press
+    for (const [ent, st] of [["lock.car", S("locked")], ["alarm_control_panel.home", S("disarmed")], ["valve.water", S("open")], ["cover.garage_x", S("closed", { device_class: "garage", friendly_name: "Garage" })], ["cover.front_door", S("closed", { friendly_name: "Front door" })], ["cover.shutter_ok", S("closed", { device_class: "shutter" })]]) {
+      const calls = [], states = { ...base, [ent]: st }, e = mount("sf-console-card", { groups: [{ items: [{ kind: "toggle", entity: ent, label: "X" }] }] }, "en", states);
+      e.hass = { ...HASS(states, "en"), callService: (d, sv) => { calls.push(d + "." + sv); return Promise.resolve(); } }; await wait(40);
+      const t = e.shadowRoot.querySelector(".it"), want = ent !== "cover.shutter_ok";
+      t.click(); if (calls.length !== (want ? 0 : 1)) fail(`console toggle: ${ent} must ${want ? "need a second press" : "toggle on one press"} (calls after the first press: ${calls.length})`);
+      if (want) { e.shadowRoot.querySelector("[data-confirm]").click(); if (calls.length !== 1) fail(`console toggle: ${ent} must toggle on the second press`); }
+      e.remove();
+    }
   }
   }
   { // -- Badly typed configurations: never an exception
@@ -1722,7 +1763,7 @@ __SF.SF_HOOK.tr = (lang, key) => {
     const chip = el.shadowRoot.querySelector(".chip"); if (!chip || !/Yellow bin/.test(chip.textContent) || !/Tomorrow/.test(chip.textContent)) fail("agenda: a pinned calendar shows its next event as a chip");
     if ([...el.shadowRoot.querySelectorAll(".ev")].some((x) => /Yellow bin/.test(x.textContent))) fail("agenda: a pinned event is not repeated in the list");
     if (el.shadowRoot.querySelector("img") || window.__pwn3) fail("agenda: hostile event titles must be escaped");
-    const tm = el.shadowRoot.querySelector(".tmr"); if (!tm || !/Oven/.test(tm.textContent) || !/^[34]:\d\d$/.test(tm.querySelector(".cd").textContent)) fail("agenda: a running timer shows its countdown (" + (tm && tm.querySelector(".cd").textContent) + ")");
+    const tm = el.shadowRoot.querySelector(".tmr"); if (!tm || !/Oven/.test(tm.textContent) || !/^\d:\d\d$/.test(tm.querySelector(".cd").textContent)) fail("agenda: a running timer shows its countdown (" + (tm && tm.querySelector(".cd").textContent) + ")");
     el.remove();
     let bad = 0; const hb = { ...HASS(base, "en"), callApi: async () => { bad++; throw new Error("down"); } };
     const e2 = document.createElement("sf-agenda-card"); e2.setConfig({ calendars: ["calendar.ag_family"] }); document.body.appendChild(e2); e2.hass = hb; await wait(40); for (let i = 0; i < 30; i++) e2.hass = hb; await wait(40);

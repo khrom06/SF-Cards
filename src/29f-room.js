@@ -237,7 +237,7 @@ class SfRoomCard extends SfBase {
   _covers(m) {
     return m.covers.map((id) => {
       const s = this.st(id), ok = this.ok(id), p = ok && isFinite(Number(s.attributes.current_position)) && s.attributes.current_position !== null ? Number(s.attributes.current_position) : ok ? (s.state === "closed" ? 0 : s.state === "open" ? 100 : null) : null;
-      const risky = ok && !sfHomeCoverList(id, s.attributes.device_class, String(s.attributes.friendly_name || ""));   // garage door, gate, door: opening or closing needs a second press
+      const risky = ok && this._riskyCover(id);   // garage door, gate, door: opening or closing needs a second press
       const b = (svc, ic, key) => `<span class="btn" title="${this.esc(this.t(key))}" ${this.call(`cover.${svc}`, { entity_id: id }, risky && svc !== "stop_cover" ? this.t("editor.confirm") : "")}>${this.icon(ic, 16)}</span>`;
       return `<div class="cv"><span class="nm click" data-e="${this.esc(id)}">${this.esc(this._fname(id, m.name))}</span><div class="tr"><i style="width:${p === null ? 0 : Math.max(0, Math.min(100, p))}%"></i></div>
         <span class="val">${p === null ? "—" : `${this.nf(p, 0)} %`}</span>${b("open_cover", "mdi:arrow-up", "room.cover_open")}${b("stop_cover", "mdi:stop", "room.cover_stop")}${b("close_cover", "mdi:arrow-down", "room.cover_close")}</div>`;
