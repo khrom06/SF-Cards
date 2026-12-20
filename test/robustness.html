@@ -103,6 +103,13 @@ async function run(label, tag, cfg, hass, then, rawCheck) {
     const DATA = "data:image/png;base64,iVBORw0KGgo="; const el = document.createElement("sf-camera-card"); el.setConfig(FULL["sf-camera-card"]); document.body.appendChild(el);
     el.hass = mkHass({ ...base, "camera.front": { state: "idle", attributes: { entity_picture: DATA } } }); await wait(80); seen.length = 0; el._refresh(); window.Image = RI;
     if (!seen.length) fails.push("camera: test setup, no inline picture requested"); else if (seen[0] !== DATA) fails.push("camera: an inline image was modified: " + seen[0].slice(0, 60)); el.remove(); }
+  // num(): the whole state must be a number (optionally followed by the entity's unit or "%"). parseFloat() read the beginning of anything:
+  // a date gave its year, a time its hour, "3 days" gave 3.
+  { const need = (c, m) => { if (!c) fails.push(m); }, el = document.createElement("sf-health-card"); el.setConfig(FULL["sf-health-card"]);
+    const N = (state, unit) => { el.hass = HASS({ "sensor.n": { state, attributes: unit ? { unit_of_measurement: unit } : {} } }, "en"); return el.num("sensor.n"); };
+    for (const [st, unit, want] of [["21.5", "", 21.5], ["-3", "", -3], [" 7 ", "", 7], ["1e3", "", 1000], [".5", "", 0.5], ["21.5 °C", "°C", 21.5], ["62 %", "", 62], ["62%", "%", 62], ["12 W", "W", 12],
+      ["2026-12-20T10:00", "", null], ["12:30", "", null], ["12:30:00", "", null], ["3 days", "", null], ["3 days", "h", null], ["Infinity", "", null], ["0x10", "", null], ["1 2", "", null], ["", "", null], ["1,5", "", null], ["abc", "", null], ["unknown", "", null]])
+      need(N(st, unit) === want, `num(${JSON.stringify(st)}, unit ${JSON.stringify(unit)}) gave ${N(st, unit)}, expected ${want}`); }
   // The radiators accent is written into <style>: even if a hostile value reaches the card without going through the normaliser it must not break out
   { const el = document.createElement("sf-radiators-card"); el.setConfig(FULL["sf-radiators-card"]); el._config.accent = 'red}</style><img src=x onerror="window.__x=1">'; document.body.appendChild(el); el.hass = mkHass(base); await wait(80);
     if (el.shadowRoot.querySelectorAll("img").length) fails.push("radiators: the accent value broke out of the <style> element"); el.remove(); }

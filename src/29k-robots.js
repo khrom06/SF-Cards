@@ -125,7 +125,7 @@ class SfRobotsCard extends SfBase {
     const tbl = SF_RB_STATES[r.dom], row = !off && Object.prototype.hasOwnProperty.call(tbl, st) ? tbl[st] : null;
     const name = r.name || (typeof a.friendly_name === "string" && a.friendly_name.trim() ? a.friendly_name.trim().slice(0, 60) : sfRbHuman(r.id));
     let bat = null;
-    if (r.battery) bat = this.num(r.battery); else { const v = typeof a.battery_level === "number" || typeof a.battery_level === "string" ? parseFloat(a.battery_level) : NaN; bat = Number.isFinite(v) ? v : null; }
+    if (r.battery) bat = this.num(r.battery); else { bat = this.numAttr(a.battery_level); }
     if (bat !== null) bat = Math.max(0, Math.min(100, bat));
     const low = sfRbNum(c.low_battery, 15), thr = sfRbNum(c.returning_alert, 30);
     const i = { id: r.id, dom: r.dom, mapId: r.map, mapBad: r.mapBad, a, st, name, bat, low: bat !== null && bat < low, kind: off ? "off" : row ? row.k : "unk", cls: off ? "off" : row ? row.c : "unk", icon: r.icon || (r.dom === "lawn_mower" ? "mdi:robot-mower" : "mdi:robot-vacuum") };

@@ -24,7 +24,7 @@ const SF_ROOM_OPEN = ["window", "door", "opening", "garage_door"], SF_ROOM_OCC =
 const SF_TEMP_NOT = /dew|frost|feel|apparent|heat_?index|humidex|wet_?bulb|wind_?chill|set_?point|consigne|target|threshold|limit|alarm|offset|delta|(^|_)(min|max|avg|average)(_|$)|cpu|soil|water|pool|probe|freez|fridge|congel|frigo|battery|boiler/;
 function sfTempRank(ids, states) {
   const txt = (id) => (id.split(".")[1] + " " + String((states[id] && states[id].attributes && states[id].attributes.friendly_name) || "")).toLowerCase().replace(/[\s-]+/g, "_");
-  const plaus = (id) => { const s = states[id], v = s ? parseFloat(s.state) : NaN, f = /F/.test(String((s && s.attributes.unit_of_measurement) || "")); return isFinite(v) && v >= (f ? 41 : 5) && v <= (f ? 104 : 40) ? 2 : 0; };
+  const plaus = (id) => { const s = states[id], v = s ? sfParseNum(s.state, s.attributes.unit_of_measurement) ?? NaN : NaN, f = /F/.test(String((s && s.attributes.unit_of_measurement) || "")); return isFinite(v) && v >= (f ? 41 : 5) && v <= (f ? 104 : 40) ? 2 : 0; };
   const sc = (id) => plaus(id) + (/(^|_)(temperature|temp)$/.test(id.split(".")[1]) ? 1 : 0);
   const ok = ids.filter((id) => !SF_TEMP_NOT.test(txt(id))).map((id, i) => ({ id, i, s: sc(id) })).sort((p, q) => q.s - p.s || p.i - q.i);
   const top = ok.length ? ok[0].s : 0, best = ok.filter((x) => x.s === top).map((x) => x.id);

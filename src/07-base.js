@@ -1,3 +1,18 @@
+// A state read as a number, strictly: the whole text must be a number, optionally followed by the entity's own unit or "%" ("21.5 °C", "62 %").
+// parseFloat() read the beginning of anything ("2026-12-20T10:00" gave 2026, "12:30" gave 12, "3 days" gave 3). A decimal comma ("1,5") is not guessed:
+// it is ambiguous with a thousands separator, and Home Assistant itself publishes numeric states with a point.
+function sfParseNum(raw, unit) {
+  if (typeof raw === "number") return Number.isFinite(raw) ? raw : null;
+  if (typeof raw !== "string") return null;
+  let t = raw.trim();
+  if (!t) return null;
+  const u = typeof unit === "string" ? unit.trim() : "";
+  if (u && t.length > u.length && t.endsWith(u)) t = t.slice(0, -u.length).trim();
+  else if (t.endsWith("%")) t = t.slice(0, -1).trim();
+  if (!/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(t)) return null;   // not Infinity, 0x10, "1 2", a date or a time
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
+}
 class SfBase extends HTMLElement {
   setConfig(config) {
     if (!config) throw new Error(`${this.localName} : config required`);
@@ -216,7 +231,7 @@ class SfBase extends HTMLElement {
   }
   st(id) { return id && this._hass && this._hass.states && Object.prototype.hasOwnProperty.call(this._hass.states, id) ? this._hass.states[id] : undefined; }
   ok(id) { const s = this.st(id); return !!s && !["unknown", "unavailable"].includes(s.state); }
-  num(id) { if (!this.ok(id)) return null; const n = parseFloat(this.st(id).state); return Number.isFinite(n) ? n : null; }
+  num(id) { return this.ok(id) ? sfParseNum(this.st(id).state, this.unit(id)) : null; }
   // The state as a person reads it: our own words when we have them (map: state -> text id), then Home Assistant's translation of the
   // state (it knows every integration's own states: "sweeping", "charging_completed"…), and the raw state only as a last resort.
   stateText(id, map) {
