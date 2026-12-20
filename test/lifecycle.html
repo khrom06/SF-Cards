@@ -47,6 +47,25 @@ const hassWithConn = (states, delay) => { const h = HASS(states, "en");
     // a card rendered before being attached must still count down once it is attached
     const c = document.createElement("sf-machines-card"); c.setConfig(cfg); c.hass = HASS(st, "en"); await wait(60); document.body.appendChild(c); await wait(60);
     need(liveIv.size === n0 + 1, "machines: a card rendered detached then attached did not start its countdown"); c.remove(); await wait(30); }
+  // 1c. A one-second tick only exists while something is moving: the agenda card with no running timer and the media card with nothing playing keep no interval.
+  { const mk = async (tag, cfg, st) => { const el = document.createElement(tag); el.setConfig(cfg); el.hass = HASS(st, "en"); document.body.appendChild(el); await wait(60); return el; };
+    const n0 = liveIv.size, fut = () => new Date(Date.now() + 600000).toISOString();
+    const idle = await mk("sf-agenda-card", { timers: ["timer.ag_oven"] }, { ...base, "timer.ag_oven": { state: "idle", attributes: { friendly_name: "Oven", duration: "0:20:00" } } });
+    need(liveIv.size === n0, `agenda: ${liveIv.size - n0} interval(s) with no running timer (none expected)`);
+    idle.hass = HASS({ ...base, "timer.ag_oven": { state: "active", attributes: { friendly_name: "Oven", duration: "0:20:00", finishes_at: fut() } } }, "en"); await wait(60);
+    need(liveIv.size === n0 + 1, "agenda: a running timer must start the countdown tick");
+    idle.hass = HASS({ ...base, "timer.ag_oven": { state: "idle", attributes: { friendly_name: "Oven", duration: "0:20:00" } } }, "en"); await wait(60);
+    need(liveIv.size === n0, "agenda: the tick must stop when the timer is no longer running");
+    idle.remove(); await wait(30);
+    const mp = (state) => ({ ...base, "media_player.mp_a": { state, attributes: { ...base["media_player.mp_a"].attributes, media_position_updated_at: new Date().toISOString() } } });
+    const media = await mk("sf-media-card", { entity: "media_player.mp_a" }, mp("paused"));
+    need(liveIv.size === n0, `media: ${liveIv.size - n0} interval(s) while nothing plays (none expected)`);
+    media.hass = HASS(mp("playing"), "en"); await wait(60);
+    need(liveIv.size === n0 + 1, "media: playing with a progress bar must start the tick");
+    media.hass = HASS(mp("paused"), "en"); await wait(60);
+    need(liveIv.size === n0, "media: the tick must stop when playback stops");
+    media.hass = HASS(mp("playing"), "en"); await wait(60); media.remove(); await wait(30);
+    need(liveIv.size === n0, "media: interval left after removal"); }
   // 2. Home Assistant subscriptions: removal while the subscription is still being set up must not leave it open.
   for (const [tag, cfg] of [["sf-air-card", FULL["sf-air-card"]], ["sf-weather-card", FULL["sf-weather-card"]], ["sf-ns-card", FULL["sf-ns-card"]]]) {
     liveSubs = 0; subCalls = 0;

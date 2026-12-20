@@ -47,7 +47,6 @@ const SF_RB_MAPDOM = ["camera", "image"];
 function sfRbMapUrl(u) { if (typeof u !== "string") return ""; const x = sfSafeUrl(u); if (/^https?:/i.test(x)) return ""; return x.length > (/^data:/i.test(x) ? 300000 : 8192) ? "" : x; }
 // The one rule for a robot's `map` (the card and sfValidate use it): a trimmed string, camera.* or image.*.
 function sfRbMapOk(m) { return typeof m === "string" && SF_EID.test(m.trim()) && SF_RB_MAPDOM.includes(m.trim().split(".")[0]); }
-const SF_RB_WORK = new Set(["cleaning", "sweeping", "mopping", "mowing", "returning"]);
 // The configured robots: strings or objects, a valid vacuum / lawn_mower entity id each, no duplicate, at most 12.
 function sfRbList(c) {
   const raw = c && Array.isArray(c.robots) ? c.robots : c && c.robots ? [c.robots] : [], seen = new Set(), out = [];
