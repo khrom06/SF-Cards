@@ -98,7 +98,7 @@ class SfMediaCard extends SfBase {
     }
     const chips = ps.length > 1 ? `<div class="chips">${ps.map((p, i) => `<span data-i="${i}" class="btn tile ${p === id ? "on" : ""} ${(this.st(p) || {}).state === "playing" ? "pl" : ""}" data-p="${this.esc(p)}"><i></i>${this.esc(name(p))}</span>`).join("")}</div>` : "";
     return this.frame(this.esc(c.title || this.t("media.title")), id ? this.esc(name(id)) : "", `<div class="${this.layoutKey(this.width || 400)} ${playing ? "play" : ""}">
-      <div class="np"><div class="art click" data-e="${this.esc(id)}">${pic ? `<img src="${this.esc(pic)}" alt="">` : this.icon(a.icon || (a.device_class === "tv" ? "mdi:television" : "mdi:music"), 34)}</div>
+      <div class="np"><div class="art click" data-e="${this.esc(id)}">${pic ? `<img src="${this.esc(pic)}" alt="" referrerpolicy="no-referrer">` : this.icon(a.icon || (a.device_class === "tv" ? "mdi:television" : "mdi:music"), 34)}</div>
         <div class="inf"><div class="ti">${this.esc(ti)}</div><div class="ar">${this.esc(ar)}</div>${al && al !== ti ? `<div class="al">${this.esc(al)}</div>` : ""}</div></div>
       ${q ? `<div class="pr"><span class="t0">${this._clock(q.p)}</span><div class="pg"><i style="width:${((q.p / q.d) * 100).toFixed(1)}%"></i></div><span>${this._clock(q.d)}</span></div>` : ""}
       ${ctl.length || vg.length ? `<div class="ctl">${ctl.length ? `<div>${ctl.join("")}</div>` : ""}${vg.length ? `<div class="vg">${vg.join("")}</div>` : ""}</div>` : ""}${chips}</div>`);

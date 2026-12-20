@@ -89,6 +89,13 @@ const unsafe = (root) => [...root.querySelectorAll("*")].filter((e) => e.localNa
   { const el = document.createElement("sf-health-card"), o = { toString() { return PAY; } };
     for (const v of [PAY, o, [PAY]]) need(!/[<>"']/.test(el.nf(v, 1)), `nf(): a non-numeric value came back unescaped (${typeof v})`);
     need(el.numAttr(PAY) === null && el.numAttr([5]) === null && el.numAttr(true) === null && el.numAttr("") === null && el.numAttr("42") === 42 && el.numAttr(7.5) === 7.5, "numAttr(): only a finite number or a numeric string gives a number"); }
+  // 2e. An image whose address comes from an entity never sends the dashboard's address as a referrer.
+  { const pics = Object.fromEntries(Object.entries({ ...base, "binary_sensor.door": { state: "on", attributes: {} } }).map(([id, s]) => [id, { ...s, attributes: { ...s.attributes, entity_picture: "/local/x.png?a=1" } }]));
+    let seen = 0;
+    for (const tag of tags()) { const el = document.createElement(tag); el.setConfig(tag === "sf-alert-card" ? { ...FULL[tag], snapshot: "camera.front", ring: "binary_sensor.door" } : FULL[tag]); document.body.appendChild(el); el.hass = HASS(pics, "en"); await wait(60);
+      for (const img of el.shadowRoot ? el.shadowRoot.querySelectorAll("img") : []) { seen++; need(img.getAttribute("referrerpolicy") === "no-referrer", `${tag}: an <img> from an entity picture has no referrerpolicy="no-referrer"`); }
+      el.remove(); }
+    need(seen >= 2, `referrer policy: test setup, only ${seen} image(s) rendered`); }
   // 3. A prototype-pollution key in the config must not reach Object.prototype.
   { const el = document.createElement("sf-health-card"); el.setConfig(JSON.parse('{"title":"T","__proto__":{"polluted":1},"checks":[{"entity":"sensor.temp","constructor":{"prototype":{"polluted":1}}}]}')); document.body.appendChild(el); el.hass = HASS(base, "en"); await wait(60);
     need(({}).polluted === undefined, "prototype pollution through the card configuration"); el.remove(); }

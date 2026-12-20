@@ -113,5 +113,8 @@ lines.forEach((l, i) => { if (/subscribe(Message|Events)\(/.test(l) && !/_fcFail
     for (const id of Object.keys(T)) if (id.startsWith("help.") && !new RegExp(`"${id.replace(/\./g, "\\.")}"`).test(help) && !/^help\.(open|open_tip|ui\.)/.test(id)) bad.push(`${id}: a help text that nothing uses`);
   }
 }
+// 12. An <img> whose address comes from an entity (camera snapshots, album art, a robot's map) must not send the dashboard's address as a referrer to the
+// server that serves it: every <img> of the cards says referrerpolicy="no-referrer".
+lines.forEach((l, i) => { if (/<img[\s>]/.test(l) && !/^\s*(\/\/|\*)/.test(l) && !/referrerpolicy="no-referrer"/.test(l)) bad.push(`${at(i)} : <img> without referrerpolicy="no-referrer"`); });
 if (bad.length) { console.log("FAIL lint: " + bad.length + " problem(s)"); bad.forEach((b) => console.log(" - " + b)); process.exit(1); }
 console.log("OK: reliability rules respected");
