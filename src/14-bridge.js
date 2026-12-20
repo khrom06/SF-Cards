@@ -22,7 +22,7 @@ function sfCheckList(v) { return (Array.isArray(v) ? v : v === undefined || v ==
 function sfCheckEval(card, c) {
     const st = card.st(c.entity), crit = String(c.severity).toLowerCase() === "critical", bad = crit ? "critical" : "warning";
     if (!st || ["unavailable", "unknown"].includes(st.state)) return { lvl: bad, why: ["indisponible", {}] };
-    const s = String(st.state).toLowerCase(), ok = sfCheckList(c.ok), no = sfCheckList(c.bad), n = parseFloat(st.state), u = st.attributes.unit_of_measurement || "";
+    const s = String(st.state).toLowerCase(), ok = sfCheckList(c.ok), no = sfCheckList(c.bad), n = sfParseNum(st.state, st.attributes.unit_of_measurement) ?? NaN, u = st.attributes.unit_of_measurement || "";
     if (no.includes(s)) return { lvl: bad, why: ["état : {s}", { s: st.state }] };
     if (ok.length && !ok.includes(s)) return { lvl: bad, why: ["état : {s}", { s: st.state }] };
     if (c.min !== undefined && c.min !== null && c.min !== "" && isFinite(n) && n < Number(c.min)) return { lvl: bad, why: ["{v} sous le minimum ({m})", { v: `${card.nf(n, 1)} ${u}`.trim(), m: card.nf(Number(c.min), 1) }] };

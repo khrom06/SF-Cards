@@ -92,7 +92,9 @@ const once = () => { const r1 = run("page.html"), r2 = run("render.html"); const
 const first = once();
 const verdict = first.verdict, cov = first.cov;
 // Interpolations that are not HTML: console messages / textContent of the editors, a URL assigned to a DOM property (never parsed as markup)
-const notHtml = (s) => /^46-validate\.js$/.test(s.file) || (s.file === "18-camera.js" && /^base$/.test(s.expr));
+// A unit text that is only built into a string handed to this.t() (bridge reasons, the host card's free-space note): the consumers (chip(), _bar()) escape it, read 2026-12-20.
+const notHtml = (s) => /^46-validate\.js$/.test(s.file) || (s.file === "18-camera.js" && /^base$/.test(s.expr))
+  || (s.file === "14-bridge.js" && /^u$/.test(s.expr)) || (s.file === "29a-host.js" && /^this\.unit\(c\.disk_free\) \|\| "GB"$/.test(s.expr));
 const bad = RUNS.flatMap((o) => o.cov.raw).map((id) => sites[id]).filter((s) => !s.ie && !notHtml(s));
 const ran = new Set(RUNS.flatMap((o) => o.cov.cov)), ranBenign = new Set(RUNS.flatMap((o) => o.cov2.cov)), live = sites.filter((s) => !s.ie);
 const recompute = () => { RUNS.forEach((o) => o.cov.cov.forEach((id) => ran.add(id))); RUNS.forEach((o) => o.cov2.cov.forEach((id) => ranBenign.add(id))); };

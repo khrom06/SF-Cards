@@ -4,6 +4,31 @@ All notable changes to SF Cards. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+### Security
+- **Controls card: the position of a cover could run script.** `current_position` was written into the page without escaping, so a cover entity publishing text there (an integration, a compromised device name…) executed it in the dashboard. Fixed, and `nf()` (used by most cards for numbers) now escapes anything that is not a number instead of returning it as is.
+- **Wider test of hostile attributes.** The security and taint tests used to change only the string attributes and left `unit_of_measurement` / `device_class` alone. They now turn every attribute, known or not, into a string, a number-looking string, a list and an object, on every card and in every "active" state.
+- **Garage doors, gates and doors are no longer offered by the room card's `area:` mode** (same rule as the automatic dashboard). One you list by hand in `covers:` still works, but opening or closing it asks for a second press; the same two presses apply to the controls card's `cover` item. Without a device class, the id / name words are now recognised in the 11 languages (whole words: `Tor`, `Rolltor`, `Tür`, `Eingangstür`, `Voordeur`, `Schuifpoort`, `cancello`, `brama`, `puerta`, `ворота`, `门`, `بوابة`, `portão`…, not `Motor`, `Stor`, `Autorité`, `Doorstep` or `Gateway`). The protection depends on the device class and the name: see `SECURITY.md`.
+- **A lock, an alarm panel, a valve or a garage door / gate / door tile now asks for a second press** before it is toggled (it used to toggle on one tap).
+- **`tap_action` / `hold_action` no longer fall back to a toggle.** Anything the card does not support (`url`, a typo, a number, a list…) does nothing and says so in the browser console, instead of switching the entity.
+- **Entity pictures are loaded with `referrerpolicy="no-referrer"`** on every card (the alert and media cards did not), so the dashboard's address is not sent to the server that hosts a picture.
+- **The launcher popup keeps keyboard focus inside** (Tab and Shift+Tab wrap), and Escape closes it when focus is in it or on nothing (`<body>`): it no longer closes under a Home Assistant dialog opened from one of its cards. Focus returns to the tile even if the launcher redrew meanwhile.
+- `SECURITY.md` no longer overstates: it says which tests run and what they cannot prove, that pictures are requested by the browser from whatever host their address names, and that the launcher's `users:` option is not a security boundary.
+
+### Changed
+- **`tap_action` / `hold_action` accept Home Assistant's object format** (controls card): `{ action: more-info | navigate | toggle | perform-action | call-service | none }`, with `navigation_path`, `perform_action` / `service`, `data`, `target` and `confirmation`. The short strings (`more-info`, `navigate`) work as before. `hold_action` supports `more-info`, `navigate` and `none` only (a long press cannot toggle or call a service); the configuration check now says so for anything else. **Behaviour change:** `tap_action: none` (and any unsupported value) used to toggle the entity; it now does nothing. `{ action: navigate }` with no valid path does nothing too. Only the short string `tap_action: navigate` with no valid `navigation_path` keeps its documented behaviour (the tile behaves as usual). `perform-action` with a `data` or `target` that is not an object sends nothing.
+- **Numbers read from a state are read strictly.** `2026-12-20T10:00` used to be read as 2026, `12:30` as 12 and `3 days` as 3; a state must now be a number, optionally followed by a short unit (`21.5 °C`, `21.5°C`, `23.5C`, `62 %`, `12 kWh`, `3 mm/h`), otherwise the card shows "no data" as for any non-numeric state. A decimal comma (`1,5`) was never read as 1.5 and still is not guessed.
+- **Two-press buttons keep their name** ("Confirm? — Reboot") and announce the question to screen readers.
+- **Visual editor:** a `tap_action` / `hold_action` written in YAML as an object shows as "Set in YAML (unchanged)" and is no longer lost when you edit another field.
+- **Dark theme: inactive text is readable.** New `--sf-grey-text` (4.6:1 or more) for the "no feed", muted, "disabled" and inactive value texts; `--sf-grey` is unchanged for strokes, dots and dimmed icons.
+- **Camera card:** a picture that fails to load says "offline" instead of staying on screen, a picture that stopped arriving says "frozen for N min / N h", each refresh makes one request, made by the image itself, and renders no longer multiply requests. One failed request is tolerated (the last picture is put back); the card says "offline" after two in a row, and the "frozen" notice does not blink while new requests are pending. New texts in the 11 languages.
+- The agenda and media cards no longer keep a one-second timer running when no countdown is shown / nothing is playing.
+- CI: the Home Assistant version of the end-to-end workflow reaches the script through `env:` (and is checked), and Playwright is pinned.
+
+#### For developers
+- `FUZZ()` in `test/fixtures.js` (attribute fuzz, used by `security.html` and `taint.html`); lint rules 12 (`referrerpolicy` on every `<img>`) and 13 (text colours use `--sf-grey-text`); new robustness, accessibility, lifecycle and render checks for each fix above, each of which fails without its fix.
+- `sfParseNum()` (strict number from a state), `numAttr()` (finite number from an attribute), `_act()` (tap / hold action reader) in `src/07-base.js`.
+- Removed the unused `SF_RB_WORK`. `SF_DEPRECATED` / `sfWarnDeprecated` are empty but wired (editor banner, console warning) and were kept for the next deprecation.
+
 ### Documentation
 - **README shortened for newcomers.** It now holds the pitch, two screenshots, numbered installation steps (Marketplace first, HACS and manual install folded away), a troubleshooting section, a *Which card do I need?* table with a separate *Prerequisites* column, and a *Too flashy? `look: calm`* box. The per-card options and YAML moved to `docs/cards.md`; the editor, languages, themes and layout moved to `docs/customization.md`; the terms (entity, area, helper, resource, power sensor…) to `docs/glossary.md`. Each card keeps its `#sf-…-card` anchor in the README, because the card picker's help link points there.
 - **New *It doesn't work?* section:** `Custom element doesn't exist`, a missing or wrongly typed resource, forcing a reload (and the phone app cache), a stale `.gz` file served instead of the `.js`, entities with other names (grey "—" / "no data"), and the *Card to complete* frame.
@@ -12,6 +37,7 @@ All notable changes to SF Cards. Versions follow [semantic versioning](https://s
 - **One name per card** (energy flow, vehicles, home banner, controls); the original names are mentioned once as aliases. The button panel card is called the *console buttons card* and told apart from the separate *SF Controls* repository.
 - **Launcher `users` option:** the documentation now says it only hides tiles in the browser and is not an access control.
 - **Live demo (`docs/index.html`):** starts on the automatic dashboard and the most common cards, the wall-tablet screen is last; the main button points to the Marketplace (HACS as the alternative); no horizontal scroll on a 390 px screen; the icon stylesheet is loaded with a Subresource Integrity hash.
+- **Kept in step with the security and robustness changes:** the object format of `tap_action` / `hold_action`, a second press for locks, alarm panels, valves, garage doors and gates, the room card's area mode skipping them, the camera card's *offline* / *frozen* notices, strictly-read numbers (troubleshooting) and the launcher popup keyboard behaviour are described for newcomers; the README links `SECURITY.md`.
 - Translations other than French and English are stated to be written by Claude, with native-speaker corrections welcome.
 
 ## [1.35.2] - 2026-12-12

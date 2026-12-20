@@ -3,15 +3,15 @@
 // space-separated channels for translucent variants: rgb(var(--sf-cyan-rgb) / .25).
 const SF_C = {
   cyan: "var(--sf-cyan)", amber: "var(--sf-amber)", red: "var(--sf-red)", green: "var(--sf-green)",
-  grey: "var(--sf-grey)", text: "var(--sf-text)", dim: "var(--sf-dim)",
+  grey: "var(--sf-grey)", greyText: "var(--sf-grey-text)", text: "var(--sf-text)", dim: "var(--sf-dim)",
 };
-const SF_VARS_DARK = `--sf-cyan:#00e5ff; --sf-amber:#ffb300; --sf-red:#ff3b60; --sf-green:#2bff88; --sf-grey:#5b6b7d; --sf-text:#cfefff; --sf-dim:#7fa3bd;
+const SF_VARS_DARK = `--sf-cyan:#00e5ff; --sf-amber:#ffb300; --sf-red:#ff3b60; --sf-green:#2bff88; --sf-grey:#5b6b7d; --sf-grey-text:#7d90a4; --sf-text:#cfefff; --sf-dim:#7fa3bd;
     --sf-cyan-rgb:0 229 255; --sf-amber-rgb:255 179 0; --sf-red-rgb:255 59 96; --sf-green-rgb:43 255 136; --sf-fg-rgb:255 255 255; --sf-strong:#fff; --sf-white:#fff;
     --sf-bg0:#0d2440; --sf-bg1:#06101d; --sf-bg2:#03080f; --sf-bg-rgb:3 8 15; --sf-scrim-rgb:1 4 9; --sf-sheet0:#071426; --sf-shade-rgb:0 0 0; --sf-on-accent:#03080f;
     --sf-alert0:#4a0714; --sf-alert1:#1a0308; --sf-alert2:#0a0104;
     --sf-orange:#ff7a45; --sf-heat:#ff7043; --sf-cool:#4fc3f7; --sf-dry:#ffca28; --sf-fan:#66bb6a; --sf-auto:#b388ff; --sf-pink:#ff4fd8; --sf-pink-rgb:255 79 216; --sf-yellow:#ffd54f; --sf-halo:#000;`;
 // Light palette: accents re-tuned for contrast on a light surface (>= 4.5:1 against white for text), neutral overlays darken instead of lighten.
-const SF_VARS_LIGHT = `--sf-cyan:#00758b; --sf-amber:#9e5900; --sf-red:#c8173d; --sf-green:#08783f; --sf-grey:#52687a; --sf-text:#1c3a4e; --sf-dim:#37536a;
+const SF_VARS_LIGHT = `--sf-cyan:#00758b; --sf-amber:#9e5900; --sf-red:#c8173d; --sf-green:#08783f; --sf-grey:#52687a; --sf-grey-text:#52687a; --sf-text:#1c3a4e; --sf-dim:#37536a;
     --sf-cyan-rgb:0 117 139; --sf-amber-rgb:158 89 0; --sf-red-rgb:200 23 61; --sf-green-rgb:8 120 63; --sf-fg-rgb:4 40 62; --sf-strong:#04141f; --sf-white:#fff;
     --sf-bg0:#fbfdff; --sf-bg1:#eef5fb; --sf-bg2:#e2edf6; --sf-bg-rgb:255 255 255; --sf-scrim-rgb:206 220 232; --sf-sheet0:#f6fafd; --sf-shade-rgb:40 90 125; --sf-on-accent:#fff;
     --sf-alert0:#ffe1e7; --sf-alert1:#ffd0d9; --sf-alert2:#ffc2ce;
@@ -59,7 +59,7 @@ const SF_CSS = `
   @keyframes blink { 50% { opacity:.25; } }
   .click { cursor:pointer; }
   .click:hover { filter:brightness(1.25); }
-  .muted { color:${SF_C.grey}; }
+  .muted { color:${SF_C.greyText}; }
   .lbl { font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:${SF_C.dim}; }
   .val { font-family:Orbitron, sans-serif; font-weight:500; }
   [data-call] { cursor:pointer; user-select:none; -webkit-tap-highlight-color:transparent;

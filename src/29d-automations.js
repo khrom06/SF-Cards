@@ -122,7 +122,7 @@ class SfAutomationsCard extends SfBase {
     const dn = `<div class="dn" style="color:${tone}"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="46" fill="none" stroke="rgb(var(--sf-fg-rgb) / .07)" stroke-width="9"/>${arcs}<circle class="rot" cx="60" cy="60" r="57"/></svg>
       <div class="mid"><div><b>${k.ok}<span style="font-size:13px;letter-spacing:0">/${A.n - k.off}</span></b><br><span>${this.esc(this.t("auto.healthy"))}</span></div></div></div>`;
     const kp = `<div class="kp"><div style="color:${SF_C.red}"><b>${k.bad}</b><span>${this.esc(this.t("auto.broken"))}</span></div><div style="color:${SF_C.amber}"><b>${k.warn}</b><span>${this.esc(this.t("auto.to_check"))}</span></div>
-      <div style="color:${SF_C.grey}"><b>${k.off}</b><span>${this.esc(this.t("auto.disabled_n"))}</span></div><div class="${k.run ? "live" : ""}" style="color:${SF_C.cyan}"><b>${k.run}</b><span>${this.esc(this.t("auto.running"))}</span></div></div>`;
+      <div style="color:${SF_C.greyText}"><b>${k.off}</b><span>${this.esc(this.t("auto.disabled_n"))}</span></div><div class="${k.run ? "live" : ""}" style="color:${SF_C.cyan}"><b>${k.run}</b><span>${this.esc(this.t("auto.running"))}</span></div></div>`;
     // 24 h pulse: one stroke per traced run (HA keeps the latest traces of each automation), coloured by its outcome.
     const now = Date.now(), t0 = now - 86400000, W = 1000;
     const runs = A.tr.filter((x) => x.t >= t0), col = (x) => x.exec === "error" || x.err ? SF_C.red : x.exec === "failed_conditions" || x.exec === "failed_single" ? SF_C.grey : x.exec === "aborted" || x.exec === "cancelled" ? SF_C.amber : SF_C.cyan;

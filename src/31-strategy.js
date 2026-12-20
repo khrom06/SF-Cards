@@ -19,7 +19,13 @@
  * Floors (Home Assistant "floors") order the rooms, and title them in the rooms view, when they are defined (and `areas` is not used).
  */
 const SF_HOME_MAXITEMS = 150, SF_HOME_COVER_LIST = ["shutter", "blind", "curtain", "shade", "awning", "window"], SF_HOME_COVER_BULK = ["shutter", "blind", "curtain", "shade", "awning"];
-const SF_HOME_COVER_RISKY = /garage|portail|portillon|portal|barri(?:er|[eè]re)|gates?(?!way)|(?:^|[^a-z]|front|back|side|main|garden|entry|entrance|house)doors?|porte(?![-_ ]?f[eê]n)/i;   // not "outdoor", "indoor" nor a French "porte-fenêtre" blind
+// Garage doors, gates and doors, by the words people use in the 11 languages of the project (a cover with no device class carries only its id and its name). The French and English
+// words are matched inside a word as before (garage_door, portail_nord); every other word must be a whole word, so that "Motor", "Autorité" or "Doorstep" are plain covers while "Tor",
+// "cancello_nord" or "brama garażowa" are not. Chinese has no word boundaries: 门 anywhere. Not "outdoor", "indoor" nor a "porte-fenêtre" / "puerta ventana" blind.
+const SF_HOME_COVER_RISKY = new RegExp("garage|portail|portillon|portal|barri(?:er|[eè]re)|gates?(?!way)|(?:^|[^a-z]|front|back|side|main|garden|entry|entrance|house)doors?(?![a-z])|(?:^|[^\\p{L}])porte[sx]?(?![-_ ]?f[eê]n)(?![\\p{L}])|[\u95e8\u9580]|(?:^|[^\\p{L}\\p{N}])(?:"
+  + ["cancell\\p{L}*", "canc[ae]l\\p{L}*", "puert\\p{L}*(?![-_ ]?ventan)", "port[oó]n\\p{L}*", "garaj\\p{L}*", "(?:schuif|draai|roll|tuin|oprit|inrit|garage)?poort\\p{L}*", "\\p{L}*deur\\p{L}*", "(?:roll|sektional|sektions|garagen|hof|garten|einfahrts|schiebe|dreh|kipp|schwing)?tor(?:e|en)?", "\\p{L}*t\u00fcr(?:en?)?", "(?:[a-z]*)tuer(?:en?)?", "port[aã]o", "port[oõ]es", "porta(?![-_ ]?(?:finestr|janela|ventan))",
+    "bram[aąyę]", "brán\\p{L}*", "furtk\\p{L}*", "drzwi", "gara[żz]\\p{L}*", "ворот\\p{L}*", "калитк\\p{L}*", "двер\\p{L}*", "гараж\\p{L}*", "بوابة", "بوّابة", "بوابه", "باب", "مرآب", "كراج"].join("|")
+  + ")(?![\\p{L}\\p{N}])", "iu");
 // A garage door or a gate is a security matter. The covers view lists the covers whose device class is a shutter, blind, curtain, shade, awning or window, and the covers with no device class
 // (Shelly, ESPHome, MQTT…) unless their id or name looks like a garage, gate or door. The bulk buttons only ever act on the classes SF_HOME_COVER_BULK (a window is listed, never opened in bulk),
 // and Open all / Close all only name the covers that support that service (a cover that only tilts would make Home Assistant refuse the whole call).

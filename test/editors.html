@@ -105,6 +105,31 @@ async function pass(label, tag, cfg, hass, act) {
       ed.remove(); }
     for (const [n, l] of Object.entries(seen)) { const other = l.filter((t, i) => i > 1 && t === l[1]).length; if (l[0] === l[1] || other > 3) fails.push(`bridge checks editor: '${n}' is not translated (${l.join(" | ")})`); }   // …and not one text for everybody (a few languages may share a word)
     const req = await mk("sf-bridge-card", { checks: [{}] }), rf = flat(lastForm(req).schema); if (rf.find((x) => x.name === "entity").required !== true || rf.some((x) => x.name !== "entity" && x.required)) fails.push("bridge checks editor: the entity (only) must be required"); req.remove();
+    // tap_action written in YAML as a Home Assistant object: the drop-down says so, and the object comes out untouched unless another choice is made
+    { const obj = { action: "perform-action", perform_action: "script.turn_on", data: { entity_id: "script.go" } }, cfg = { groups: [{ title: "G", items: [{ kind: "toggle", entity: "light.lamp", label: "Lamp", tap_action: obj, hold_action: { action: "navigate" } }] }] };
+      const ed = await mk("sf-console-card", cfg), out = []; ed.addEventListener("config-changed", (e) => out.push(e.detail.config));
+      const form = [...ed.shadowRoot.querySelectorAll("ha-form")].find((x) => x.data && x.data.kind === "toggle");
+      if (!form) fails.push("console editor: test setup, the item form was not found");
+      else {
+        if (form.data.tap_action !== "__yaml") fails.push("console editor: an object tap_action must show as 'set in YAML' (" + JSON.stringify(form.data.tap_action) + ")");
+        const opts = (n) => { let o; const find = (sc) => sc.forEach((x) => { if (x.schema) find(x.schema); else if (x.name === n) o = x; }); find(form.schema); return o ? o.selector.select.options.map((x) => x.value) : []; };
+        if (!opts("tap_action").includes("__yaml")) fails.push("console editor: the tap_action list needs the 'set in YAML' entry for an object");
+        if (!flat(form.schema).some((x) => x.name === "navigation_path")) fails.push("console editor: a navigate object with no path of its own must show the navigation_path field");
+        form.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...form.data, label: "Renamed" } }, bubbles: true })); await wait(30);
+        const it = () => out[out.length - 1] && out[out.length - 1].groups[0].items[0];
+        if (!it() || it().label !== "Renamed" || J(it().tap_action) !== J(obj) || J(it().hold_action) !== J({ action: "navigate" })) fails.push("console editor: editing another field must leave an object tap_action / hold_action untouched: " + J(it()));
+        // as ha-form does (ha-form.ts): this.data = { ...this.data, [name]: value }, then it fires value-changed with this.data
+        const pick = async (name, value) => { form.data = { ...form.data, [name]: value }; form.dispatchEvent(new CustomEvent("value-changed", { detail: { value: form.data }, bubbles: true })); await wait(30); };
+        await pick("tap_action", "more-info");
+        if (!it() || it().tap_action !== "more-info") fails.push("console editor: choosing another action must replace the object: " + J(it()));
+        await pick("tap_action", "__yaml");   // the entry is chosen again after another choice
+        if (!it() || J(it().tap_action) !== J(obj)) fails.push("console editor: choosing 'set in YAML' again must give the original object back: " + J(it()));
+        await pick("hold_action", "__yaml");
+        if (!it() || J(it().hold_action) !== J({ action: "navigate" })) fails.push("console editor: the hold_action object must survive too: " + J(it()));
+        await pick("label", "Again");
+        if (/__yaml/.test(J(out))) fails.push("console editor: '__yaml' must never be written into the configuration");
+      }
+      ed.remove(); }
     // another option changes: `checks` comes out as it went in (a single check is wrapped into a list)
     const change = async (tag, cfg, act) => { const ed = await mk(tag, cfg), out = []; ed.addEventListener("config-changed", (e) => out.push(e.detail.config)); if (act) await act(ed); else { const f = ([...ed.shadowRoot.querySelectorAll("ha-form")].find((x) => JSON.stringify(x.schema).includes('"name":"theme"')) || ed.shadowRoot.querySelector("ha-form")); f.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...f.data, theme: "light" } }, bubbles: true })); } await wait(10); const r = { cfg: out.pop(), rows: ed.shadowRoot.querySelectorAll("details").length, txt: [...ed.shadowRoot.querySelectorAll("details summary .t")].map((x) => x.textContent) }; ed.remove(); return r; };
     const one = { name: "F", entity: "sensor.f", max: -15 }, map = { freezer: { entity: "sensor.f", max: -15 }, cellar: { entity: "sensor.g" } };

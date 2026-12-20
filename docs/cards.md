@@ -192,6 +192,8 @@ actions:
 #   - { entity: switch.tv, name: Television, icon: mdi:television }
 ```
 
+**Garage doors, gates and doors are never picked up from the area** (the same rule as the automatic dashboard), so a stray tap cannot open one. If you list such a cover yourself in `covers:`, it still works, but opening or closing it asks for a second press.
+
 Without an area the card works with the entities you list. In a sections view, `grid_options: { columns: 6 }` puts two tiles side by side.
 
 ### sf-media-card
@@ -472,10 +474,13 @@ Press options, like Home Assistant's own tiles:
 - `hold_action: navigate` with `navigation_path: /lovelace/0`: the long press opens that dashboard page instead.
 - `tap_action: more-info` or `navigate` (on `toggle` and `christmas`): a normal tap opens the entity's page, or the dashboard page, instead of switching it.
 - `navigation_path` must start with a single `/` (same site only, no address, no `//`); anything else is ignored and the tile behaves as usual.
+- **Home Assistant's object format also works** for `tap_action` and `hold_action`: `tap_action: { action: more-info }`, `{ action: navigate, navigation_path: /lovelace/0 }`, `{ action: toggle }`, `{ action: perform-action, perform_action: script.turn_on, target: { entity_id: script.movie } }` (or `call-service`), `{ action: none }`. A long press (`hold_action`) can only be `more-info`, `navigate` or `none`.
+- **A value the card does not understand does nothing.** A typo, `url`, `tap_action: none`… no longer switches the entity (older versions toggled it); the browser console (F12 → Console) says what was ignored.
+- **Risky tiles ask twice.** Toggling a **lock, an alarm panel, a valve, a garage door, a gate or a door** (including a `cover` item) needs a second press: the tile asks "Confirm?" with its name, in your language, and screen readers hear the question. Whether a cover is a garage door or a gate is read from its `device_class` and, when it has none, from words in its id or name (in the 11 languages); give such a cover a device class in Home Assistant if the card does not ask twice for it.
 
 - `off_if_unavailable: true` (on `toggle`, `christmas` and `dimmer`): an entity with no state (unavailable or unknown) reads "off" instead of dimmed "no data". For a Zigbee bulb that is cut at the wall switch.
 
-Without these options nothing changes.
+Without these options nothing changes (a plain tap on a light still switches it).
 
 ```yaml
       - { kind: toggle, entity: light.living_room, label: Living room, hold_action: more-info }
@@ -521,6 +526,8 @@ tiles:
 ```
 
 > **`users` is not a protection.** It only hides a tile in the browser of the people who are not listed. Anyone who can open the dashboard can still read its configuration and talk to Home Assistant directly, so never use `users` to keep an entity, a camera or an action away from someone. To keep something private, do not give that person access to it (a separate dashboard restricted to administrators, a separate account) and read Home Assistant's own documentation on users and permissions.
+
+**Keyboard.** While a popup is open, Tab and Shift+Tab stay inside it, and Esc closes it (it does not close a Home Assistant dialog opened on top of it); focus then goes back to the tile you pressed.
 
 `summary: health` shows the verdict of a health card's checks on the tile ("All good" / "2 anomalies" + the first names; red and pulsing when a critical check fails): put the `sf-health-card` config in the tile's `card`.
 
@@ -1027,6 +1034,8 @@ refresh: 5
 cameras:
   - { entity: camera.front, name: Front, motion: binary_sensor.front_motion, persons: sensor.front_person_count, review: sensor.front_review_status }
 ```
+
+**When a picture does not arrive.** A camera whose picture fails to load says **offline**; one that is still reachable but has stopped sending new pictures says **frozen for N min / N h**. A single missed picture is tolerated (the last one stays), the card says *offline* after two in a row. Each refresh is one request, made by the picture itself.
 
 `motion` takes one sensor, or a list: any of them being on shows **MOTION**. Cameras with AI detection often raise their *person* sensor without the generic motion one, so list both:
 
