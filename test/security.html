@@ -37,6 +37,14 @@ const unsafe = (root) => [...root.querySelectorAll("*")].filter((e) => e.localNa
     if (el.shadowRoot) need(unsafe(el.shadowRoot) === 0, `${tag}: active content injected from an entity state / attribute`);
     el.remove();
   }
+  // 1b. Hostile-attribute fuzz (see FUZZ in fixtures.js): every attribute, known or not, unit and device class included, as a string, a number-looking
+  // string, a list and an object. A number or a list an integration publishes must never reach the markup unescaped either.
+  for (const shape of ["str", "numstr", "arr", "obj"]) for (const tag of tags()) {
+    const el = document.createElement(tag); try { el.setConfig(FULL[tag]); document.body.appendChild(el); el.hass = HASS(FUZZ(base, PAY, shape), "en"); await wait(60); } catch (e) { fails.push(`${tag}: throws on hostile ${shape} attributes: ${e.message}`); }
+    if (el.shadowRoot) need(unsafe(el.shadowRoot) === 0, `${tag}: active content injected from a hostile ${shape} attribute`);
+    el.remove();
+  }
+  need(window.__x === 0, `attribute fuzz: a payload executed ${window.__x} time(s)`);
   // 2. Hostile configuration: colours / accents (CSS context), names (text), image URLs.
   const colKeys = /^(color|colour|accent)$/i, urlKeys = /^(snapshot|image|picture|url|src|thumbnail)$/i, txtKeys = /^(name|title|label|text|subtitle|unit|tag|description|confirm)$/i;
   const mut = (o, mode) => Array.isArray(o) ? o.map((x) => mut(x, mode)) : o && typeof o === "object"
@@ -77,6 +85,10 @@ const unsafe = (root) => [...root.querySelectorAll("*")].filter((e) => e.localNa
       need(chips.length >= 1 && chips.every((c) => !c.dataset.e && !c.classList.contains("click")), `bridge malformed: chips expected, none clickable (${JSON.stringify(Object.keys(cfg))})`);
       need(unsafe(el.shadowRoot) === 0 && !el.shadowRoot.querySelector("img, svg") && !el.shadowRoot.innerHTML.includes(PAY), `bridge malformed: a hostile entry reached the markup (${JSON.stringify(Object.keys(cfg))})`); el.remove(); }
     need(infos.length === 0 && window.__x === 0, `bridge malformed: nothing must open or run (${infos.length} / ${window.__x})`); }
+  // 2d. nf() gets something that is not a number: it is text then, and its result goes straight into markup.
+  { const el = document.createElement("sf-health-card"), o = { toString() { return PAY; } };
+    for (const v of [PAY, o, [PAY]]) need(!/[<>"']/.test(el.nf(v, 1)), `nf(): a non-numeric value came back unescaped (${typeof v})`);
+    need(el.numAttr(PAY) === null && el.numAttr([5]) === null && el.numAttr(true) === null && el.numAttr("") === null && el.numAttr("42") === 42 && el.numAttr(7.5) === 7.5, "numAttr(): only a finite number or a numeric string gives a number"); }
   // 3. A prototype-pollution key in the config must not reach Object.prototype.
   { const el = document.createElement("sf-health-card"); el.setConfig(JSON.parse('{"title":"T","__proto__":{"polluted":1},"checks":[{"entity":"sensor.temp","constructor":{"prototype":{"polluted":1}}}]}')); document.body.appendChild(el); el.hass = HASS(base, "en"); await wait(60);
     need(({}).polluted === undefined, "prototype pollution through the card configuration"); el.remove(); }

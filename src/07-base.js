@@ -230,9 +230,11 @@ class SfBase extends HTMLElement {
   unit(id) { const s = this.st(id), u = s && s.attributes.unit_of_measurement; return typeof u === "string" ? u : ""; }   // always a string, whatever an integration publishes
   // A list attribute or option: always an array (an integration may publish a string, a number or nothing).
   arr(v) { return Array.isArray(v) ? v : []; }
+  // An attribute that should be a number: a finite number (or a numeric string), otherwise null. Never the raw value: it may be anything an integration publishes.
+  numAttr(v) { if (typeof v === "string" && v.trim() === "") return null; const n = typeof v === "number" || typeof v === "string" ? Number(v) : NaN; return Number.isFinite(n) ? n : null; }
   // Number displayed according to the HA profile language (comma or point decimal), Latin digits, no thousands separator.
   nf(v, d = 0) {
-    let n = Number(v); if (!isFinite(n)) return String(v);
+    let n = Number(v); if (!isFinite(n)) return this.esc(v);   // not a number: shown as text, escaped (callers put the result straight into the HTML)
     if (Math.abs(n) < 0.5 * Math.pow(10, -(Math.min(20, Math.max(0, d | 0))))) n = 0;   // jamais « -0.00 »
     try {
       const cache = (SfBase._nf = SfBase._nf || {}), key = `${this.loc}|${d}`;

@@ -49,6 +49,18 @@ const base = {
 };
 // As in HA, every state carries its entity_id.
 const withIds = (states) => Object.fromEntries(Object.entries(states).map(([id, st]) => [id, { entity_id: id, last_changed: new Date().toISOString(), ...st }]));
+// Hostile-attribute fuzz: every attribute of every entity (the unit and the device class included, and the ones a fixture does not list: a Proxy answers for
+// them) becomes the payload, in the shape `shape` says: a string, a number-looking string, a list or an object. Home Assistant states are JSON, so an
+// integration can publish any of these for any attribute; a card must never turn one of them into markup.
+const FUZZ = (states, payload, shape, state) => {   // `state`: forces every state (to open the branches that only run when something is on, open, playing...)
+  const mutate = (v) => shape === "arr" ? [payload, payload] : shape === "obj" ? { a: payload, toString() { return payload; }, valueOf() { return payload; } } : shape === "numstr" ? "5" + payload : payload;
+  const out = {};
+  for (const [id, s] of Object.entries(states)) {
+    const attrs = new Proxy({ ...(s.attributes || {}) }, { get: (t, k) => typeof k === "symbol" || k in Object.prototype || k === "toJSON" ? Reflect.get(t, k) : mutate(t[k]) });
+    out[id] = { state: state !== undefined ? state : isNaN(parseFloat(s.state)) ? payload : shape === "numstr" ? "5" + payload : s.state, attributes: attrs };
+  }
+  return out;
+};
 const HASS = (states, language) => ({ states: withIds(states), locale: { language }, language, callService: () => Promise.resolve() });
 
 // One full configuration per card (the identifiers above are fictitious).

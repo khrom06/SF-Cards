@@ -72,10 +72,10 @@ class SfConsoleCard extends SfBase {
           <span class="big" style="font-size:14px">${v === null ? (s && this.ok(x.entity) ? this.esc(s.state) : "—") : this.nf(v, x.digits ?? 0)}<span class="sv"> ${this.esc(x.unit ?? this.unit(x.entity))}</span></span></div>`;
       }
       case "cover": {
-        const pos = s && s.attributes.current_position;
+        const pos = s ? this.numAttr(s.attributes.current_position) : null;   // an attribute is whatever the integration publishes: only a finite number is shown
         const txt = !s ? "—" : Object.assign(Object.create(null), { open: this.t("common.open"), closed: this.t("common.closed"), opening: this.t("console.opening"), closing: this.t("console.closing") })[s.state] || this.esc(s.state);
         return `<div class="it wide"><div class="row"><span class="click" data-e="${this.esc(x.entity)}">${ic("mdi:window-shutter")}</span>
-          <div class="grow"><div class="nm">${this.esc(x.label)}</div><div class="sv">${txt}${pos !== undefined && pos !== null ? ` · ${pos} %` : ""}</div></div>
+          <div class="grow"><div class="nm">${this.esc(x.label)}</div><div class="sv">${txt}${pos !== null ? ` · ${this.nf(pos)} %` : ""}</div></div>
           <span class="btn" ${this.call("cover.open_cover", { entity_id: x.entity })}>${this.icon("mdi:arrow-up", 16)}</span>
           <span class="btn" ${this.call("cover.stop_cover", { entity_id: x.entity })}>${this.icon("mdi:stop", 16)}</span>
           <span class="btn" ${this.call("cover.close_cover", { entity_id: x.entity })}>${this.icon("mdi:arrow-down", 16)}</span></div></div>`;
