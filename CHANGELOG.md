@@ -4,6 +4,29 @@ All notable changes to SF Cards. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+### Security
+- **Controls card: the position of a cover could run script.** `current_position` was written into the page without escaping, so a cover entity publishing text there (an integration, a compromised device name…) executed it in the dashboard. Fixed, and `nf()` (used by most cards for numbers) now escapes anything that is not a number instead of returning it as is.
+- **Wider test of hostile attributes.** The security and taint tests used to change only the string attributes and left `unit_of_measurement` / `device_class` alone. They now turn every attribute, known or not, into a string, a number-looking string, a list and an object, on every card and in every "active" state.
+- **Garage doors, gates and doors are no longer offered by the room card's `area:` mode** (same rule as the automatic dashboard). One you list by hand in `covers:` still works, but opening or closing it asks for a second press.
+- **A lock, an alarm panel, a valve or a garage door / gate / door tile now asks for a second press** before it is toggled (it used to toggle on one tap).
+- **`tap_action` / `hold_action` no longer fall back to a toggle.** Anything the card does not support (`url`, a typo, a number, a list…) does nothing and says so in the browser console, instead of switching the entity.
+- **Entity pictures are loaded with `referrerpolicy="no-referrer"`** on every card (the alert and media cards did not), so the dashboard's address is not sent to the server that hosts a picture.
+- **The launcher popup keeps keyboard focus inside** (Tab and Shift+Tab wrap), and Escape closes it only when focus is in it: it no longer closes under a Home Assistant dialog opened from one of its cards.
+- `SECURITY.md` no longer overstates: it says which tests run and what they cannot prove, that pictures are requested by the browser from whatever host their address names, and that the launcher's `users:` option is not a security boundary.
+
+### Changed
+- **`tap_action` / `hold_action` accept Home Assistant's object format** (controls card): `{ action: more-info | navigate | toggle | perform-action | call-service | none }`, with `navigation_path`, `perform_action` / `service`, `data`, `target` and `confirmation`. The short strings (`more-info`, `navigate`) work as before. **Behaviour change:** `tap_action: none` (and any unsupported value) used to toggle the entity; it now does nothing. `navigate` without a valid `navigation_path` still behaves as the tile usually does.
+- **Numbers read from a state are read strictly.** `2026-12-20T10:00` used to be read as 2026, `12:30` as 12 and `3 days` as 3; a state must now be a number, optionally followed by its own unit or `%`, otherwise the card shows "no data" as for any non-numeric state. A decimal comma (`1,5`) was never read as 1.5 and still is not guessed.
+- **Dark theme: inactive text is readable.** New `--sf-grey-text` (4.6:1 or more) for the "no feed", muted, "disabled" and inactive value texts; `--sf-grey` is unchanged for strokes, dots and dimmed icons.
+- **Camera card:** a picture that fails to load says "offline" instead of staying on screen, a picture that stopped arriving says "frozen for N min / N h", each refresh makes one request (it made two), and renders no longer multiply requests. New texts in the 11 languages.
+- The agenda and media cards no longer keep a one-second timer running when no countdown is shown / nothing is playing.
+- CI: the Home Assistant version of the end-to-end workflow reaches the script through `env:` (and is checked), and Playwright is pinned.
+
+#### For developers
+- `FUZZ()` in `test/fixtures.js` (attribute fuzz, used by `security.html` and `taint.html`); lint rules 12 (`referrerpolicy` on every `<img>`) and 13 (text colours use `--sf-grey-text`); new robustness, accessibility, lifecycle and render checks for each fix above, each of which fails without its fix.
+- `sfParseNum()` (strict number from a state), `numAttr()` (finite number from an attribute), `_act()` (tap / hold action reader) in `src/07-base.js`.
+- Removed the unused `SF_RB_WORK`. `SF_DEPRECATED` / `sfWarnDeprecated` are empty but wired (editor banner, console warning) and were kept for the next deprecation.
+
 ## [1.35.2] - 2026-12-12
 **Declared minimum Home Assistant version, and a calmer automations card.**
 
