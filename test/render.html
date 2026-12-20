@@ -896,8 +896,8 @@ __SF.SF_HOOK.tr = (lang, key) => {
       const live = e.shadowRoot.querySelector("[data-live]"); if (!live || !/Sure\? — .*Reboot/.test(live.textContent) || live.getAttribute("aria-live") !== "polite") fail("confirm: the question must be announced in a live region (" + (live && live.textContent) + ")");
       e.remove(); }
     // -- the same words in the other languages: a cover with no device class is a gate / garage door / door, not a shutter (whole words: Motor, Autorité, Doorstep are plain covers)
-    { const risky = ["cover.brama", "cover.cancello", "cover.puerta", "cover.poort", "cover.x Brama garażowa", "cover.x Garagentor", "cover.tor_1", "cover.x Ворота", "cover.x 车库门", "cover.x بوابة", "cover.x Portão", "cover.x Cancello nord", "cover.x Brána", "cover.x Haustür", "cover.x Deur", "cover.front_door"];
-      const plain = ["cover.motor", "cover.x Motor", "cover.x Autorité", "cover.x Doorstep", "cover.outdoor_blind", "cover.x Puerta ventana", "cover.lr_shutter", "cover.x Porte-fenêtre", "cover.x Importer", "cover.x Rolluik", "cover.x Persiana"];
+    { const risky = ["cover.brama", "cover.cancello", "cover.puerta", "cover.poort", "cover.x Brama garażowa", "cover.x Garagentor", "cover.tor_1", "cover.x Ворота", "cover.x 车库门", "cover.x بوابة", "cover.x Portão", "cover.x Cancello nord", "cover.x Brána", "cover.x Haustür", "cover.x Deur", "cover.front_door", "cover.x Tür", "cover.x Tür 1", "cover.x Terrassentür", "cover.x Eingangstür", "cover.x Wohnungstür", "cover.x Rolltor", "cover.x Sektionaltor", "cover.x Voordeur", "cover.x Achterdeur", "cover.x Schuifpoort"];
+      const plain = ["cover.motor", "cover.x Motor", "cover.x Autorité", "cover.x Doorstep", "cover.outdoor_blind", "cover.x Puerta ventana", "cover.lr_shutter", "cover.x Porte-fenêtre", "cover.x Importer", "cover.x Rolluik", "cover.x Persiana", "cover.x Tormenta", "cover.x Doortje", "cover.x Portico", "cover.x Stor", "cover.x Gateway", "cover.x Report", "cover.x Portafinestra"];
       for (const x of risky) { const [id, ...nm] = x.split(" "); if (__SF.sfHomeCoverList(id, "", nm.join(" "))) fail(`strategy: "${x}" must be taken for a gate / door (kept out of the covers)`); }
       for (const x of plain) { const [id, ...nm] = x.split(" "); if (!__SF.sfHomeCoverList(id, "", nm.join(" "))) fail(`strategy: "${x}" must stay an ordinary cover (no false positive)`); }
       if (__SF.sfHomeCoverList("cover.x", "garage", "") || !__SF.sfHomeCoverList("cover.garage", "shutter", "Garage")) fail("strategy: a device class decides alone when there is one"); }
@@ -1649,12 +1649,13 @@ __SF.SF_HOOK.tr = (lang, key) => {
     // A garage door, a gate and a door are not shutters: the area never lists them (same rule as the automatic dashboard), and one listed by hand asks for a second press.
     { const st2 = { ...st, "cover.rm_blind": S("open", { device_class: "blind", current_position: 50, friendly_name: "Living room blind" }), "cover.rm_garage": S("closed", { device_class: "garage", friendly_name: "Garage" }),
         "cover.rm_gate": S("closed", { device_class: "gate", friendly_name: "Gate" }), "cover.rm_front": S("closed", { friendly_name: "Front door" }), "cover.rm_portail": S("closed", { friendly_name: "Portail" }),
-        "cover.rm_brama": S("closed", { friendly_name: "Brama" }), "cover.rm_cancello": S("closed", { friendly_name: "Cancello" }), "cover.rm_puerta": S("closed", { friendly_name: "Puerta" }), "cover.rm_poort": S("closed", { friendly_name: "Poort" }), "cover.rm_motor": S("open", { friendly_name: "Motor" }) };
-      const hs2 = { ...hs, ...HASS(st2, "en"), callService: hs.callService, entities: { ...hs.entities, ...Object.fromEntries(["rm_blind", "rm_garage", "rm_gate", "rm_front", "rm_portail", "rm_brama", "rm_cancello", "rm_puerta", "rm_poort", "rm_motor"].map((n) => e("cover." + n, "lr"))) } };
+        "cover.rm_brama": S("closed", { friendly_name: "Brama" }), "cover.rm_cancello": S("closed", { friendly_name: "Cancello" }), "cover.rm_puerta": S("closed", { friendly_name: "Puerta" }), "cover.rm_poort": S("closed", { friendly_name: "Poort" }), "cover.rm_motor": S("open", { friendly_name: "Motor" }), "cover.rm_stor": S("open", { friendly_name: "Stor" }),
+        "cover.rm_voordeur": S("closed", { friendly_name: "Voordeur" }), "cover.rm_tur": S("closed", { friendly_name: "Tür 1" }), "cover.rm_schuif": S("closed", { friendly_name: "Schuifpoort" }), "cover.rm_rolltor": S("closed", { friendly_name: "Rolltor" }) };
+      const hs2 = { ...hs, ...HASS(st2, "en"), callService: hs.callService, entities: { ...hs.entities, ...Object.fromEntries(["rm_blind", "rm_garage", "rm_gate", "rm_front", "rm_portail", "rm_brama", "rm_cancello", "rm_puerta", "rm_poort", "rm_motor", "rm_stor", "rm_voordeur", "rm_tur", "rm_schuif", "rm_rolltor"].map((n) => e("cover." + n, "lr"))) } };
       const mk2 = (cfg) => { const el = document.createElement("sf-room-card"); el.setConfig(cfg); document.body.appendChild(el); el.hass = hs2; return el; };
       const r1 = mk2({ area: "lr" }); await wait(40);
-      if (r1._m().covers.join() !== "cover.rm,cover.rm_blind,cover.rm_motor") fail("room: the area must not list a garage door, a gate or a door (Brama, Cancello, Puerta, Poort…) among its covers, and keeps Motor: " + r1._m().covers.join());
-      if (/Garage|Gate|Front door|Portail|Brama|Cancello|Puerta|Poort/.test(r1.shadowRoot.innerHTML)) fail("room: a garage door / gate / door of the area is shown with open / close buttons"); r1.remove();
+      if (r1._m().covers.join() !== "cover.rm,cover.rm_blind,cover.rm_motor,cover.rm_stor") fail("room: the area must not list a garage door, a gate or a door (Brama, Cancello, Puerta, Poort, Voordeur, Tür, Rolltor…) among its covers, and keeps Motor and Stor: " + r1._m().covers.join());
+      if (/Garage|Gate|Front door|Portail|Brama|Cancello|Puerta|Poort|Voordeur|Tür|Schuifpoort|Rolltor/.test(r1.shadowRoot.innerHTML)) fail("room: a garage door / gate / door of the area is shown with open / close buttons"); r1.remove();
       calls.length = 0;
       const r2 = mk2({ area: "lr", covers: ["cover.rm_garage", "cover.rm_front", "cover.rm_blind"] }); await wait(40);
       const rows = [...r2.shadowRoot.querySelectorAll(".cv")], btns = (i) => [...rows[i].querySelectorAll(".btn")];
@@ -1667,6 +1668,10 @@ __SF.SF_HOOK.tr = (lang, key) => {
       for (const row of r3.shadowRoot.querySelectorAll(".cv")) { const b = [...row.querySelectorAll(".btn")]; b[0].click(); b[2].click(); if (!b[0].dataset.confirm || !b[2].dataset.confirm) fail("room: a cover named Brama / Cancello / Puerta / Poort listed by hand must ask for a second press"); }
       if (calls.some((c) => /^cover\.(open|close)_cover$/.test(c[0]))) fail("room: the first press on a Brama / Cancello / Puerta / Poort cover opened or closed it");
       r3.remove();
+      const r4 = mk2({ area: "lr", covers: ["cover.rm_voordeur", "cover.rm_tur", "cover.rm_schuif", "cover.rm_rolltor"] }); await wait(40); calls.length = 0;
+      for (const row of r4.shadowRoot.querySelectorAll(".cv")) { const b = [...row.querySelectorAll(".btn")]; b[0].click(); b[2].click(); if (!b[0].dataset.confirm || !b[2].dataset.confirm) fail("room: a cover named Voordeur / Tür 1 / Schuifpoort / Rolltor listed by hand must ask for a second press"); }
+      if (calls.some((c) => /^cover\.(open|close)_cover$/.test(c[0]))) fail("room: the first press on a Voordeur / Tür / Schuifpoort / Rolltor cover opened or closed it");
+      r4.remove();
       r2.remove(); }
     // several temperature probes in the area and none set on it: the one that reads like a room wins over a freezer or an unknown value
     { const st3 = { ...st, "sensor.a_freezer": S(-19, { device_class: "temperature", unit_of_measurement: "°C" }), "sensor.b_unknown": S("unknown", { device_class: "temperature" }), "sensor.c_room": S(21, { device_class: "temperature", unit_of_measurement: "°C" }) };

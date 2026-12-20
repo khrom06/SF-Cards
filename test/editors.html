@@ -118,8 +118,16 @@ async function pass(label, tag, cfg, hass, act) {
         form.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...form.data, label: "Renamed" } }, bubbles: true })); await wait(30);
         const it = () => out[out.length - 1] && out[out.length - 1].groups[0].items[0];
         if (!it() || it().label !== "Renamed" || J(it().tap_action) !== J(obj) || J(it().hold_action) !== J({ action: "navigate" })) fails.push("console editor: editing another field must leave an object tap_action / hold_action untouched: " + J(it()));
-        form.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...form.data, tap_action: "more-info" } }, bubbles: true })); await wait(30);
+        // as ha-form does (ha-form.ts): this.data = { ...this.data, [name]: value }, then it fires value-changed with this.data
+        const pick = async (name, value) => { form.data = { ...form.data, [name]: value }; form.dispatchEvent(new CustomEvent("value-changed", { detail: { value: form.data }, bubbles: true })); await wait(30); };
+        await pick("tap_action", "more-info");
         if (!it() || it().tap_action !== "more-info") fails.push("console editor: choosing another action must replace the object: " + J(it()));
+        await pick("tap_action", "__yaml");   // the entry is chosen again after another choice
+        if (!it() || J(it().tap_action) !== J(obj)) fails.push("console editor: choosing 'set in YAML' again must give the original object back: " + J(it()));
+        await pick("hold_action", "__yaml");
+        if (!it() || J(it().hold_action) !== J({ action: "navigate" })) fails.push("console editor: the hold_action object must survive too: " + J(it()));
+        await pick("label", "Again");
+        if (/__yaml/.test(J(out))) fails.push("console editor: '__yaml' must never be written into the configuration");
       }
       ed.remove(); }
     // another option changes: `checks` comes out as it went in (a single check is wrapped into a list)

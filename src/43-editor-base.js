@@ -114,8 +114,10 @@ class SfEditorBase extends HTMLElement {
     const f = document.createElement("ha-form");
     f.hass = this._hass;
     // tap_action / hold_action written in YAML as objects: the drop-down shows "set in YAML" and the object is given back untouched unless the user picks another choice.
-    const keep = {}; for (const k of ["tap_action", "hold_action"]) if (data[k] && typeof data[k] === "object" && !Array.isArray(data[k])) keep[k] = data[k];
-    const shown = () => (Object.keys(keep).length ? { ...data, ...Object.fromEntries(Object.keys(keep).map((k) => [k, "__yaml"])) } : data);
+    // The original objects are kept for good: "__yaml" is only ever what the drop-down shows, it is never written into the configuration (choosing it again after another
+    // choice gives the object back).
+    const orig = {}; for (const k of ["tap_action", "hold_action"]) if (data[k] && typeof data[k] === "object" && !Array.isArray(data[k])) orig[k] = data[k];
+    const shown = () => { const o = { ...data }; for (const k of Object.keys(orig)) if (data[k] && typeof data[k] === "object") o[k] = "__yaml"; return Object.keys(orig).length ? o : data; };
     f.data = shown();
     f.schema = this._trSchema(schemaFn(data));
     f.computeLabel = (s) => this._t(labels[s.name] ?? s.name);
@@ -125,7 +127,7 @@ class SfEditorBase extends HTMLElement {
     f.addEventListener("value-changed", (ev) => {
       ev.stopPropagation();
       const v = { ...(ev.detail.value || {}) };
-      for (const k of Object.keys(keep)) { if (v[k] === "__yaml") v[k] = keep[k]; else delete keep[k]; }
+      for (const k of ["tap_action", "hold_action"]) if (v[k] === "__yaml") { if (orig[k]) v[k] = orig[k]; else delete v[k]; }
       for (const k of Object.keys(data)) if (!(k in v)) delete data[k];
       Object.assign(data, v);
       if (data._device) {   // "Fill from a device" field: we fill the empty fields, then forget the choice
