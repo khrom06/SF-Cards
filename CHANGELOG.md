@@ -4,6 +4,9 @@ All notable changes to SF Cards. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+## [1.37.0] - 2026-12-21
+**Easier for newcomers: cards that fill themselves in from your real sensors, plain-language editors, bigger text and bigger buttons.**
+
 ### Added
 - **Home Assistant 2026.11 names.** Cards read an entity's `friendly_name`, then `hass.formatEntityName(stateObj, [device, entity])` when Home Assistant provides it (only when the entity has no `friendly_name`, and asked for the device and the entity name explicitly: without that list Home Assistant drops the device name, "Temperature" for every room), then the entity id; a `name:` / `label:` written in the card still wins. The garage door / gate / door rule of the controls card and the automatic dashboard, and the room thermometer choice, also read the device name, so a cover called "Position" on the device "Garage door" is still kept out of the shutters.
 - **Cards from the card picker arrive filled from your real power sensors:** the energy flow card (grid, solar, battery power and charge, devices from the Energy settings' `stat_rate` sensors, or from the sensors of device class `power` told apart by name; never a forecast, a hidden sensor, or one of several candidates), the device tiles, the vehicles card (a charger and a car, only when their names say so) and the wall tablet screen. The energy flow card's empty state, and the ledger's and set points' ones, now carry a tip.
