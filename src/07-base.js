@@ -1,4 +1,4 @@
-// A state read as a number, strictly: the whole text must be a number, optionally followed by a short unit ("21.5 °C", "21.5°C", "23.5C", "62 %", "12 kWh", "3 mm/h").
+// A state read as a number, strictly: the whole text must be a number, optionally followed by a short unit ("21.5 °C", "21.5°C", "12 ℃", "23.5C", "62 %", "12 kWh", "3 mm/h"). A price with its currency sign ("5 €", "5€") is read only when that sign is the entity's own unit.
 // parseFloat() read the beginning of anything ("2026-12-20T10:00" gave 2026, "12:30" gave 12, "3 days" gave 3). Refused: times, dates, a word of time ("3 days"),
 // "1 234", "0x10", "1.5.2", Infinity. A decimal comma ("1,5") is not guessed: it is ambiguous with a thousands separator, and Home Assistant publishes numeric states with a point.
 const SF_UNIT_WORD = /^(?:days?|hours?|minutes?|seconds?|weeks?|months?|years?|jours?|heures?|tage?|stunden?|dias?|d[ií]as?)$/i;
@@ -9,7 +9,7 @@ function sfParseNum(raw, unit) {
   if (!t) return null;
   const u = typeof unit === "string" ? unit.trim() : "";
   if (u && t.length > u.length && t.endsWith(u)) t = t.slice(0, -u.length).trim();   // the entity's own unit, whatever it looks like
-  const m = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)(?:(\s*)([\p{L}°%µ²³/·\x27\x22]{1,8}))?$/u.exec(t);
+  const m = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)(?:(\s*)([\p{L}°℃℉%µ²³/·\x27\x22]{1,8}))?$/u.exec(t);
   if (!m || /^[+-]?0[xXbBoO]/.test(t)) return null;   // not Infinity, 0x10, "1 2", a date or a time
   if (m[3] !== undefined) {
     const sp = m[2].length > 0, suf = m[3];

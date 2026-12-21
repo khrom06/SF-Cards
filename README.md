@@ -151,7 +151,7 @@ Separate repositories in the same look, each installed on its own from the Marke
 
 - **Home Assistant** — three different things:
   - **Supported (declared minimum): 2024.11 and later.** This is the oldest release the automated end-to-end test is run against; a bug on 2024.11 or later is a bug to report.
-  - **Tested end to end** (a real Home Assistant, all cards rendered, every editor opened, the automatic dashboard): 2024.11, 2025.6, 2026.1, 2026.10 and 2026.11. The continuous integration runs the latest stable, 2026.1, 2025.6 and 2024.11 on every change, and the beta for information only.
+  - **Tested end to end** (a real Home Assistant, all cards rendered, every editor opened, the automatic dashboard): 2024.11, 2025.6, 2026.1, 2026.10, 2026.11 and 2026.12 (2026.12.3, the latest stable at the time: the end-to-end workflow of 2026-12-21 passed on it). The continuous integration runs the latest stable, 2026.1, 2025.6 and 2024.11 on every change, and the beta for information only.
   - **Not verified:** anything older than 2024.11 (it may work, nothing checks it; the *Fill from a device* editor feature needs the entity registry in the frontend, about 2023.3 and newer), and the iOS / Android companion apps beyond the web view they use (they follow the browser line below).
 - **Browser**: Chrome / Edge 111+, Safari 16.2+, Firefox 113+ (the cards use `color-mix`; the Home Assistant mobile apps follow their system web view).
 - No extra resources: the cards and their fonts are one file; they only load what your Home Assistant provides (for instance camera pictures).
