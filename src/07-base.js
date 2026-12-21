@@ -20,17 +20,18 @@ function sfParseNum(raw, unit) {
   return Number.isFinite(n) ? n : null;
 }
 
-// The name of an entity as a person reads it. Home Assistant 2026.11 names entities "device + entity" and is moving away from the `friendly_name` attribute; its own
-// helper `hass.formatEntityName(stateObj)` (no other argument: the default name) gives the same name as its cards. Used when it exists and returns a non-empty
-// string; otherwise `friendly_name`, otherwise `fallback`, otherwise the entity id. A name written in a card's configuration always wins: callers test it first.
+// The name of an entity as a person reads it: its `friendly_name` attribute first (what the cards have always shown); when there is none, the name Home Assistant
+// 2026.11 computes through `hass.formatEntityName(stateObj, [{type:"device"},{type:"entity"}])`; then `fallback`; then the entity id. The list is explicit on purpose:
+// called with the state object alone, the helper follows its own context and OMITS the device name when the entity has a name of its own ("Temperature" instead of
+// "Living room thermostat Temperature"), which says nothing in a list of entities. A name written in a card's configuration always wins: callers test it first.
 function sfEntityName(hass, id, fallback) {
   const own = Object.prototype.hasOwnProperty, sts = hass && hass.states && typeof hass.states === "object" ? hass.states : null;
   const s = sts && typeof id === "string" && own.call(sts, id) ? sts[id] : null;
-  if (s && hass && typeof hass.formatEntityName === "function") {
-    try { const n = hass.formatEntityName(s); if (typeof n === "string" && n.trim()) return n.trim(); } catch (e) { /* a failing helper: use the attribute */ }
-  }
   const f = s && s.attributes && typeof s.attributes === "object" ? s.attributes.friendly_name : "";
   if (typeof f === "string" && f.trim()) return f.trim();
+  if (s && hass && typeof hass.formatEntityName === "function") {
+    try { const n = hass.formatEntityName(s, [{ type: "device" }, { type: "entity" }]); if (typeof n === "string" && n.trim()) return n.trim(); } catch (e) { /* a failing helper: use the id */ }
+  }
   return fallback !== undefined && fallback !== null ? String(fallback) : String(id === undefined || id === null ? "" : id);
 }
 // The words that say what a cover is, for the garage door / gate / door rule (sfHomeCoverList): its name, and the name of its device (the name Home Assistant gives

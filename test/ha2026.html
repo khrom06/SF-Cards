@@ -28,32 +28,49 @@ const mountWith = async (tag, cfg, hass) => { const el = document.createElement(
     if (N(h0, "sensor.b") !== "sensor.b" || N(h0, "sensor.c") !== "sensor.c" || N(h0, "sensor.d") !== "sensor.d") fail("name: no name at all -> the entity id");
     if (N(h0, "sensor.b", "Fallback") !== "Fallback" || N(h0, "sensor.zz") !== "sensor.zz" || N(h0, "sensor.zz", "x y") !== "x y") fail("name: fallback argument, unknown entity");
     if (N(undefined, "sensor.a") !== "sensor.a" || N({}, "sensor.a") !== "sensor.a" || N(null, null) !== "") fail("name: no hass, no states");
+    // The attribute is read first; the helper is only asked when there is no friendly_name, and with an EXPLICIT [device, entity] list (called with the state alone, the
+    // real helper follows its context and drops the device name: see the emulation below).
     const calls = [];
     const h1 = { states: withIds(st), formatEntityName: function () { calls.push([...arguments]); return "  Thermostat Temperature "; } };
-    if (N(h1, "sensor.a") !== "Thermostat Temperature") fail("name: formatEntityName wins over friendly_name (and is trimmed): " + N(h1, "sensor.a"));
-    if (calls.length !== 1 || calls[0].length !== 1 || calls[0][0] !== h1.states["sensor.a"]) fail("name: formatEntityName is called with the state object and NO other argument: " + JSON.stringify(calls.map((c) => c.length)));
+    if (N(h1, "sensor.a") !== "Plain name") fail("name: friendly_name comes before formatEntityName: " + N(h1, "sensor.a"));
+    if (calls.length) fail("name: formatEntityName is not even called when there is a friendly_name");
+    if (N(h1, "sensor.b") !== "Thermostat Temperature") fail("name: without friendly_name, formatEntityName (trimmed): " + N(h1, "sensor.b"));
+    if (calls.length !== 1 || calls[0].length !== 2 || calls[0][0] !== h1.states["sensor.b"] || JSON.stringify(calls[0][1]) !== '[{"type":"device"},{"type":"entity"}]') fail("name: formatEntityName is called with the state object and the explicit [device, entity] list: " + JSON.stringify(calls.map((c) => c.slice(1))));
     if (N(h1, "sensor.zz", "Fb") !== "Fb") fail("name: formatEntityName is not asked about an entity that does not exist");
     for (const bad of ["", "   ", null, undefined, 5, {}, [], true, () => "x"]) {
       const hb = { states: withIds(st), formatEntityName: () => bad };
-      if (N(hb, "sensor.a") !== "Plain name") fail("name: an empty or non-string result (" + String(typeof bad) + ") falls back to friendly_name");
+      if (N(hb, "sensor.a") !== "Plain name") fail("name: friendly_name stays when the helper gives " + String(typeof bad));
       if (N(hb, "sensor.b") !== "sensor.b") fail("name: an empty or non-string result falls back to the id when there is no friendly_name");
     }
     const hx = { states: withIds(st), formatEntityName: () => { throw new Error("boom"); } };
-    if (N(hx, "sensor.a") !== "Plain name") fail("name: a throwing formatEntityName falls back to friendly_name");
-    const hn = { states: withIds(st), formatEntityName: "not a function" }; if (N(hn, "sensor.a") !== "Plain name") fail("name: formatEntityName that is not a function is ignored");
+    if (N(hx, "sensor.a") !== "Plain name" || N(hx, "sensor.b") !== "sensor.b") fail("name: a throwing formatEntityName falls back to friendly_name, then the id");
+    const hn = { states: withIds(st), formatEntityName: "not a function" }; if (N(hn, "sensor.a") !== "Plain name" || N(hn, "sensor.b") !== "sensor.b") fail("name: formatEntityName that is not a function is ignored");
+    // The real helper (transcribed from the Home Assistant frontend 20261028.5): without a list, an entity that has a name of its own loses its device name.
+    {
+      const R = { devices: { d1: { name: "Thermostat salon" } }, entities: { "sensor.salon_temperature": { entity_id: "sensor.salon_temperature", device_id: "d1", original_name: "Temperature" }, "sensor.salon_battery": { entity_id: "sensor.salon_battery", device_id: "d1", original_name: "Battery" } } };
+      const real = (stateObj, parts) => {
+        const e = R.entities[stateObj.entity_id], d = R.devices[e.device_id], follow = !Array.isArray(parts);
+        const o = { entity: e.original_name, device: follow && e.original_name ? undefined : d.name };
+        return (Array.isArray(parts) ? parts.map((x) => o[x.type]) : [o.device, o.entity]).filter(Boolean).join(" ");
+      };
+      const ss2 = { "sensor.salon_temperature": S(21, {}), "sensor.salon_battery": S(80, {}) };
+      const hr = { states: withIds(ss2), formatEntityName: real };
+      if (real(hr.states["sensor.salon_temperature"]) !== "Temperature") fail("test emulation: the helper without a list drops the device name");
+      if (N(hr, "sensor.salon_temperature") !== "Thermostat salon Temperature" || N(hr, "sensor.salon_battery") !== "Thermostat salon Battery") fail("name: with the real helper two entities of one device stay distinguishable: " + N(hr, "sensor.salon_temperature") + " / " + N(hr, "sensor.salon_battery"));
+    }
 
     // Cards use it: the name Home Assistant gives, and a name written in the configuration still wins.
-    const fmt = (s) => ({ "sensor.t_one": "Hall Thermostat Temperature", "sensor.t_two": "Kitchen Probe" }[s.entity_id] || "");
-    const ss = { "sensor.t_one": S(20, { unit_of_measurement: "%", device_class: "battery", friendly_name: "OLD one" }), "sensor.t_two": S(30, { unit_of_measurement: "%", device_class: "battery", friendly_name: "OLD two" }) };
+    const fmt = (s) => ({ "sensor.t_one": "Hall Thermostat Temperature", "sensor.t_two": "Kitchen Probe" }[s.entity_id] || "");   // t_two has a friendly_name: it must win over this
+    const ss = { "sensor.t_one": S(20, { unit_of_measurement: "%", device_class: "battery" }), "sensor.t_two": S(30, { unit_of_measurement: "%", device_class: "battery", friendly_name: "OLD two" }) };
     for (const withFmt of [true, false]) {
       const hh = { ...HASS(ss, "en"), ...(withFmt ? { formatEntityName: fmt } : {}) };
       const tr = await mountWith("sf-cells-card", {}, hh), t = [...sr(tr).querySelectorAll(".nm")].map((x) => x.textContent).join("|");
-      if (!t.includes(withFmt ? "Hall Thermostat" : "OLD one")) fail(`name: cells card shows the HA name (formatEntityName: ${withFmt}) -- ${t}`);
-      if (t.includes(withFmt ? "OLD one" : "Hall Thermostat")) fail("name: cells card shows the wrong source (formatEntityName: " + withFmt + ") -- " + t);
+      if (!t.includes(withFmt ? "Hall Thermostat" : "sensor.t_one")) fail(`name: cells card shows the HA name (formatEntityName: ${withFmt}) -- ${t}`);
+      if (t.includes(withFmt ? "sensor.t_one" : "Hall Thermostat")) fail("name: cells card shows the wrong source (formatEntityName: " + withFmt + ") -- " + t);
       tr.remove();
       const hl = await mountWith("sf-health-card", { checks: [{ entity: "sensor.t_one", max: 5 }, { entity: "sensor.t_two", max: 5, name: "Configured name" }] }, hh);
       const ht = sr(hl).textContent;
-      if (!ht.includes(withFmt ? "Hall Thermostat Temperature" : "OLD one")) fail(`name: health card shows the HA name (formatEntityName: ${withFmt}) -- ${ht.replace(/\s+/g, " ").slice(-200)}`);
+      if (!ht.includes(withFmt ? "Hall Thermostat Temperature" : "sensor.t_one")) fail(`name: health card shows the HA name (formatEntityName: ${withFmt}) -- ${ht.replace(/\s+/g, " ").slice(-200)}`);
       if (!ht.includes("Configured name") || ht.includes("Kitchen Probe") || ht.includes("OLD two")) fail("name: a configured name wins over the HA one (health)");
       hl.remove();
       const cc = await mountWith("sf-trend-card", { series: [{ entity: "sensor.t_one" }, { entity: "sensor.t_two", name: "Mine" }] }, hh);
