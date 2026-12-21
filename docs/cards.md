@@ -443,7 +443,7 @@ extras:
 
 <img src="../assets/anim/console.webp" alt="Console buttons card" width="640">
 
-**A panel of buttons you choose and group yourself** — lights, dimmers, shutters, scripts, the vacuum, a few sensors. In this documentation it is called the **console buttons card** (`sf-controls-card`; in the card picker it is labelled *SF · Controls*; its original name `sf-console-card` still works).
+**A panel of buttons you choose and group yourself** — lights, dimmers, shutters, scripts, the vacuum, a few sensors. In this documentation it is called the **console buttons card** (`sf-controls-card`; in the card picker it is labelled *SF · Console buttons*; its original name `sf-console-card` still works).
 
 > **Not the same as the *SF Controls* repository.** [SF Controls](https://github.com/khrom06/SF-Controls) is a separate download from [the SF family](../README.md#the-sf-family) that adds three other cards: a fan card, a bar gauge card and a to-do card. The console buttons card described here is part of **SF Cards** itself. For lights room by room, use the [room card](#sf-room-card) or the *Lights* view of the [automatic dashboard](#automatic-dashboard).
 

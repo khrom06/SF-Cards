@@ -217,6 +217,16 @@ const mountWith = async (tag, cfg, hass) => { const el = document.createElement(
     const en = (fr) => T[FR[fr]][1];
     if (en("Puissance du réseau (positive quand la maison en consomme)") !== "Grid power (positive when the house draws from the grid)") fail("editor label: grid power in plain English");
   }
+
+  // ---- F. The card picker does not call the console buttons card "SF · Controls" (the name of another repository).
+  {
+    const e = (window.customCards || []).find((x) => x.type === "sf-controls-card");
+    if (!e || e.name !== "SF · Console buttons") fail("picker: the console buttons card is labelled 'SF · Console buttons' (English): " + (e && e.name));
+    const def = __SF.SF_DEFS.find((d) => d[0] === "sf-console-card"); if (!def || def[2] !== "SF · Console buttons") fail("picker: the registry label is 'SF · Console buttons'");
+    const names = __SF.SF_T["picker.console_name"]; if (names.length !== 11 || names.some((x) => ["SF · Commandes", "SF · Controls", "SF · Controles", "SF · Steuerung", "SF · Bediening", "SF · Comandi", "SF · Controlos", "SF · Sterowanie", "SF · Управление", "SF · 控制", "SF · التحكم"].includes(x))) fail("picker: no language keeps the old 'Controls' label: " + names.join(" | "));
+    if (new Set(names).size !== 11) fail("picker: 11 different labels");
+    if (window.customCards.some((x) => x.type !== "sf-controls-card" && x.name === e.name)) fail("picker: another card has the same label");
+  }
   for (const e of window.__errors) fail(`JavaScript error: ${e}`);
 } catch (e) { fail(`the test crashed: ${e && e.stack || e}`); }
 finally {
