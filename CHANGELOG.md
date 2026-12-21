@@ -4,6 +4,26 @@ All notable changes to SF Cards. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+### Added
+- **Home Assistant 2026.11 names.** Cards read an entity's name through `hass.formatEntityName(stateObj)` when Home Assistant provides it (the "device + entity" name its own cards show), then `friendly_name`, then the entity id; a `name:` / `label:` written in the card still wins. The garage door / gate / door rule of the controls card and the automatic dashboard, and the room thermometer choice, also read the device name, so a cover called "Position" on the device "Garage door" is still kept out of the shutters.
+- **Cards from the card picker arrive filled from your real power sensors:** the energy flow card (grid, solar, battery power and charge, devices from the Energy settings' `stat_rate` sensors, or from the sensors of device class `power` told apart by name; never a forecast, a hidden sensor, or one of several candidates), the device tiles, the vehicles card (a charger and a car, only when their names say so) and the wall tablet screen. The energy flow card's empty state, and the ledger's and set points' ones, now carry a tip.
+- **The automatic dashboard tells a new user what to do** when no room has anything to show ("Assign your devices to areas: Settings → Areas") and when energy, climate and security are all absent (11 languages). The default views are unchanged.
+- **A card says when an entity it is configured with does not exist** ("1 entity not found: sensor.x") when all of its entities are missing, or, while the dashboard is edited, when some are. Nothing on a healthy card.
+- `12 ℃` and `68 ℉` are read as temperatures.
+
+### Changed
+- **The card picker calls the console buttons card "SF · Console buttons"** (it was "SF · Controls", easy to confuse with the separate SF-Controls repository). Only the label changes; the tags are the same.
+- **The energy flow card's picker text no longer says to set up the Energy dashboard first**: it needs power sensors in watts (11 languages).
+- **Editor labels in plain language:** no "YAML : entity, icon", "positif = soutirage" or "entité lock"; peak (hp) and off-peak (hc) are explained; four battery / energy flow labels that were never translated now are.
+- **Text is 12 px at least** (it was 8 to 11 px in 115 places); the buttons of a touch screen are 44 px, the set point +/- buttons 32 px with a mouse (22 before). Dark red `#ff3b60` → `#ff4d6a`, light cyan `#00758b` → `#006f84`, light amber `#9e5900` → `#9a5700` (the family's canonical tokens, which reach 4.5:1 where the old ones did not).
+
+### Fixed
+- The editor's red marking of required fields cannot throw whatever the form looks like (Web Awesome in Home Assistant 2026.12).
+
+#### For developers
+- `sfEntityName(hass, id, fallback)` / `this.entityName(id)` in `src/07-base.js`; `sfEntityRefs()` in `src/46-validate.js`; stubs in `src/32-stubs.js` (`sfStubPowers`); new test page `test/ha2026.html`; lint rules 14 (12 px text) and a wider rule 7 (contrast on the sheet background and on the 12 % tint); the end-to-end test waits explicitly for the card's Edit button and reloads once before failing.
+- README: Home Assistant 2026.12 added to the versions tested end to end (the end-to-end workflow passed on 2026.12.3, 2026-12-21).
+
 ## [1.36.0] - 2026-12-20
 **A safer SF Cards: no accidental garage-door taps, clearer cameras, and a much easier README.**
 
