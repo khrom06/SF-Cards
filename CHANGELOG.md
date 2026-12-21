@@ -4,6 +4,9 @@ All notable changes to SF Cards. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+## [1.36.0] - 2026-12-20
+**A safer SF Cards: no accidental garage-door taps, clearer cameras, and a much easier README.**
+
 ### Security
 - **Controls card: the position of a cover could run script.** `current_position` was written into the page without escaping, so a cover entity publishing text there (an integration, a compromised device name…) executed it in the dashboard. Fixed, and `nf()` (used by most cards for numbers) now escapes anything that is not a number instead of returning it as is.
 - **Wider test of hostile attributes.** The security and taint tests used to change only the string attributes and left `unit_of_measurement` / `device_class` alone. They now turn every attribute, known or not, into a string, a number-looking string, a list and an object, on every card and in every "active" state.
