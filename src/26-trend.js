@@ -109,26 +109,27 @@ class SfTrendCard extends SfBase {
   css() {
     return `
       .rgs { display:flex; gap:6px; margin:0 0 10px; flex-wrap:wrap; }
-      .rg { font:inherit; font-size:11px; padding:4px 10px; border-radius:12px; cursor:pointer; color:${SF_C.dim}; background:rgb(var(--sf-cyan-rgb) / .04); border:1px solid rgb(var(--sf-cyan-rgb) / .18); }
+      .rg { font:inherit; font-size:12px; padding:4px 10px; border-radius:12px; cursor:pointer; color:${SF_C.dim}; background:rgb(var(--sf-cyan-rgb) / .04); border:1px solid rgb(var(--sf-cyan-rgb) / .18); }
       .rg.on { color:${SF_C.cyan}; border-color:${SF_C.cyan}; background:rgb(var(--sf-cyan-rgb) / .12); }
+      @media (pointer: coarse) { .rg { min-height:44px; min-width:44px; } }   /* a finger needs 44 px */
       .plot { position:relative; margin-bottom:6px; touch-action:pan-y; }
       .plot svg { width:100%; display:block; border-radius:6px; background:rgb(var(--sf-cyan-rgb) / .025); }
       .gl { stroke:rgb(var(--sf-cyan-rgb) / .12); stroke-width:1; vector-effect:non-scaling-stroke; }
       .gl.nowl { stroke:rgb(var(--sf-amber-rgb) / .55); stroke-dasharray:3 4; }
       .ln2 { fill:none; stroke-width:2; stroke-linejoin:round; stroke-linecap:round; vector-effect:non-scaling-stroke; }
       .ar { stroke:none; opacity:.14; }
-      .yl { position:absolute; left:6px; font-size:9.5px; color:${SF_C.dim}; pointer-events:none; text-shadow:0 0 4px var(--sf-halo); }
+      .yl { position:absolute; left:6px; font-size:12px; color:${SF_C.dim}; pointer-events:none; text-shadow:0 0 4px var(--sf-halo); }
       .yl.hi { top:3px; } .yl.lo { bottom:3px; } .yl.r { left:auto; right:6px; }
       .cur { position:absolute; top:0; bottom:0; width:1px; background:${SF_C.cyan}; opacity:0; pointer-events:none; }
-      .ro { position:absolute; top:4px; right:6px; font-size:10.5px; padding:3px 7px; border-radius:6px; background:rgb(var(--sf-bg-rgb) / .88); border:1px solid rgb(var(--sf-cyan-rgb) / .3); opacity:0; pointer-events:none; white-space:pre; }
+      .ro { position:absolute; top:4px; right:6px; font-size:12px; padding:3px 7px; border-radius:6px; background:rgb(var(--sf-bg-rgb) / .88); border:1px solid rgb(var(--sf-cyan-rgb) / .3); opacity:0; pointer-events:none; white-space:pre; }
       .plot.hov .cur, .plot.hov .ro { opacity:1; }
-      .xl { display:flex; justify-content:space-between; font-size:9.5px; color:${SF_C.dim}; margin:0 0 8px; }
+      .xl { display:flex; justify-content:space-between; font-size:12px; color:${SF_C.dim}; margin:0 0 8px; }
       .lg { display:flex; flex-wrap:wrap; gap:6px 16px; }
       .lg .it { display:flex; align-items:center; gap:6px; min-width:0; cursor:pointer; }
       .lg .dt { width:9px; height:9px; border-radius:50%; flex:none; box-shadow:0 0 6px currentColor; }
-      .lg .nm { font-size:11px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+      .lg .nm { font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
       .lg .vl { font-family:Orbitron,sans-serif; font-size:12px; }
-      .lg .mm { font-size:9.5px; color:${SF_C.dim}; }
+      .lg .mm { font-size:12px; color:${SF_C.dim}; }
       .empty { color:${SF_C.dim}; text-align:center; padding:26px 0; }`;
   }
   render() {
@@ -167,7 +168,7 @@ class SfTrendCard extends SfBase {
         if (this._range() === "today" && Date.now() > d.t0 && Date.now() < d.t1) grid += `<line class="gl nowl" x1="${X(Date.now()).toFixed(1)}" x2="${X(Date.now()).toFixed(1)}" y1="0" y2="${H}"/>`;
         const uOf = (ids) => (ids.length === 1 ? units[ids[0]] : (ids.every((i) => units[i] === units[ids[0]]) ? units[ids[0]] : ""));
         const lab = (S, ids, cls, colr) => S ? `<span class="yl ${cls} hi" ${colr ? `style="color:${this.esc(colr)}"` : ""}>${this.esc(this.nf(S.hi - S.pad, dgOf(ids)))}${uOf(ids) ? " " + this.esc(uOf(ids)) : ""}</span><span class="yl ${cls} lo" ${colr ? `style="color:${this.esc(colr)}"` : ""}>${this.esc(this.nf(S.lo + S.pad, dgOf(ids)))}${uOf(ids) ? " " + this.esc(uOf(ids)) : ""}</span>` : "";
-        return `<div class="plot" data-p="${this._plots.length - 1}"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${this.esc(idx.map((i) => ser[i].name || (this.st(ser[i].entity) || { attributes: {} }).attributes.friendly_name || ser[i].entity).join(", "))}">${grid}${lines}</svg>
+        return `<div class="plot" data-p="${this._plots.length - 1}"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${this.esc(idx.map((i) => ser[i].name || this.entityName(ser[i].entity)).join(", "))}">${grid}${lines}</svg>
           ${lab(sc.L, two ? L : idx, "l")}${two ? lab(sc.R, R, "r", cols[R[0]]) : ""}
           <i class="cur"></i><span class="ro"></span></div>`;
       }).join("");
@@ -175,7 +176,7 @@ class SfTrendCard extends SfBase {
       body = `${html}<div class="xl"><span>${this.esc(this._fmtT(d.t0, long))}</span><span>${this.esc(this._fmtT((d.t0 + d.t1) / 2, long))}</span><span>${this.esc(this._fmtT(d.t1, long))}</span></div>`;
     }
     const lg = ser.map((s, i) => {
-      const col = cols[i], st = this.st(s.entity), nm = s.name || (st && st.attributes.friendly_name) || s.entity;
+      const col = cols[i], st = this.st(s.entity), nm = s.name || this.entityName(s.entity);
       const pts = d ? this._pts(i, d) : [], vs = pts.map((p) => p[1]), dg = Number.isFinite(Number(s.digits)) ? Number(s.digits) : 1, u = units[i];
       // value now: the entity's state, or for an attribute series the point nearest to now
       let cur = this._attr(s) ? null : this.num(s.entity); if (cur !== null) cur *= this._factor(s);

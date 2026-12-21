@@ -32,12 +32,15 @@ class SfEditorBase extends HTMLElement {
   // "Missing required fields" banner: updated on every change.
   _banner() {
     const root = this.shadowRoot; if (!root) return;
-    const rq = SF_REQ[sfCanon(this.localName.replace(/-editor$/, ""))], miss = rq ? rq(this._config || {}) : [];
+    const rq = SF_REQ[sfCanon(this.localName.replace(/-editor$/, ""))], miss = rq ? sfReqTexts(this._hass, rq(this._config || {})) : [];
     let b = root.querySelector(".req");
     if (!b) { b = document.createElement("div"); b.className = "req"; const w = root.querySelector("div"); if (w) w.prepend(b); }
     b.hidden = !miss.length;
     const soft = miss.length === 1 && miss[0] === "robots.need";   // the robots card asks gently: no scary prefix
     b.textContent = !miss.length ? "" : (soft ? "" : this._t("editor.missing_required_fields") + " : ") + miss.map((m) => this._t(m)).join(" · ");
+    if (miss.includes("common.hint_nopower")) {   // no power sensor in this house: where to read what a card needs
+      const a = document.createElement("a"); a.href = SF_DOCS_SENSORS; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = this._t("common.sensors_doc"); b.append(" ", a);
+    }
     // probable mistakes (typos, wrong types / ranges): informative only, never blocks saving
     const warns = sfValidate(sfCanon(this.localName.replace(/-editor$/, "")), this._config || {}, this._hass && this._hass.states, this._hass && this._hass.entities);
     let w = root.querySelector(".warnings");
@@ -98,12 +101,12 @@ class SfEditorBase extends HTMLElement {
   _tempAsk(wrap) {
     const c = this._config, h = this._hass;
     if (!h || typeof c.area !== "string" || !c.area || c.temperature) return;
-    const amb = sfTempRank(sfAreaTemps(h, c.area), h.states || {}).ambiguous;
+    const amb = sfTempRank(sfAreaTemps(h, c.area), h.states || {}, h).ambiguous;
     if (amb.length < 2) return;
     const box = document.createElement("div"); box.className = "pick"; box.setAttribute("role", "group");
     const hd = document.createElement("div"); hd.textContent = this._t("room_ed.temp_many"); box.appendChild(hd);
     for (const id of amb.slice(0, 8)) {
-      const st = h.states[id], fn = st && st.attributes && st.attributes.friendly_name, b = document.createElement("button"); b.className = "add";
+      const st = h.states[id], fn = sfEntityName(h, id, ""), b = document.createElement("button"); b.className = "add";
       b.textContent = (fn ? String(fn) + " (" + id + ")" : id) + (st && st.state !== undefined ? " · " + String(st.state) : "");
       b.addEventListener("click", () => { c.temperature = id; this._emit(); this._build(); });
       box.appendChild(b);
@@ -122,7 +125,7 @@ class SfEditorBase extends HTMLElement {
     f.schema = this._trSchema(schemaFn(data));
     f.computeLabel = (s) => this._t(labels[s.name] ?? s.name);
     const tag = sfCanon(this.localName.replace(/-editor$/, ""));
-    f.computeHelper = (s) => { const id = sfHelpId(tag, s && s.name, item); return id ? this._t(id) : ""; };   // one short sentence under the option (cards that have help only)
+    f.computeHelper = (s) => { const id = sfHelpId(tag, s && s.name, item) || sfFieldHelpId(tag, s && s.name); return id ? this._t(id) : ""; };   // one short sentence under the option (cards that have help), and the example of an "advanced" field
     sfRedReq(f);
     f.addEventListener("value-changed", (ev) => {
       ev.stopPropagation();

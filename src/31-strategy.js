@@ -49,7 +49,7 @@ function sfHomeScan(c, hass) {
     else if (d === "alarm_control_panel") { if (!G.alarm) G.alarm = id; }
     else if (d === "binary_sensor" && dc === "moisture") G.leaks.push(id);
     else if (d === "binary_sensor" && SF_ROOM_OPEN.includes(dc)) G.openings.push(id);
-    const ad = s && s.attributes || {}, kind = d === "light" && !Array.isArray(ad.entity_id) ? "light" : d === "cover" && sfHomeCoverList(id, dc, String(ad.friendly_name || "")) ? "cover" : "";   // a light group (it lists entity_id) would double its members
+    const ad = s && s.attributes || {}, kind = d === "light" && !Array.isArray(ad.entity_id) ? "light" : d === "cover" && sfHomeCoverList(id, dc, sfCoverWords(hass, id)) ? "cover" : "";   // a light group (it lists entity_id) would double its members
     if (kind && !exA.has(area)) (LC[kind][area] || (LC[kind][area] = [])).push({ id, dim: kind === "light" && Array.isArray(ad.supported_color_modes) && ad.supported_color_modes.some((m) => m !== "onoff" && m !== "unknown"), bulk: kind === "light" || SF_HOME_COVER_BULK.includes(dc), sf: Number.isFinite(ad.supported_features) ? ad.supported_features : null });
     if (!area || exA.has(area)) continue;
     const A = per[area] || (per[area] = { n: 0, climate: "", temp: "", hum: "", hums: [], ts: [] });
@@ -62,14 +62,14 @@ function sfHomeScan(c, hass) {
   const byName = (x) => Object.values(reg).find((a) => a && (a.area_id === x || String(a.name || "").toLowerCase() === x.toLowerCase()));
   const areas = (want.length ? want.map(byName).filter((a, i, all) => a && all.findIndex((b) => b === a) === i) : Object.values(reg).filter((a) => a && !exA.has(a.area_id) && ((per[a.area_id] && per[a.area_id].n > 0) || a.temperature_entity_id)))
     .map((a) => {
-      const P = per[a.area_id] || {}, temp = (SF_EID.test(String(a.temperature_entity_id || "")) && a.temperature_entity_id) || sfTempRank(P.ts || [], states).id, td = temp && ents[temp] ? ents[temp].device_id : "";
+      const P = per[a.area_id] || {}, temp = (SF_EID.test(String(a.temperature_entity_id || "")) && a.temperature_entity_id) || sfTempRank(P.ts || [], states, hass).id, td = temp && ents[temp] ? ents[temp].device_id : "";
       const hum = (SF_EID.test(String(a.humidity_entity_id || "")) && a.humidity_entity_id) || (P.hums || []).find((x) => td && ents[x] && ents[x].device_id === td) || (P.hums || [])[0] || "";   // the hygrometer of the thermometer's device first
       const FL = hass && hass.floors && typeof hass.floors === "object" ? hass.floors : {}, fid = typeof a.floor_id === "string" && a.floor_id ? a.floor_id : "", fl = fid && Object.prototype.hasOwnProperty.call(FL, fid) ? FL[fid] : null;
       return { id: a.area_id, name: String(a.name || a.area_id), climate: P.climate || "", temp, hum, fl: fl && typeof fl === "object" ? { id: fid, ix: Object.keys(FL).indexOf(fid), name: String(fl.name || fid), level: Number.isFinite(fl.level) ? fl.level : 999, icon: typeof fl.icon === "string" && /^[a-z0-9-]+:[a-z0-9-]+$/i.test(fl.icon) ? fl.icon : "mdi:layers-outline" } : null };
     });
   // Floors order the rooms (lowest level first, rooms without a floor last) unless the user chose the order with `areas`; the sort is stable.
   if (!want.length && areas.some((a) => a.fl)) areas.sort((x, y) => (x.fl ? x.fl.level : 1e6) - (y.fl ? y.fl.level : 1e6) || (x.fl && y.fl ? x.fl.ix - y.fl.ix : 0));   // same level: the order chosen in Home Assistant
-  const name = (id) => String((states[id] && states[id].attributes && states[id].attributes.friendly_name) || id.split(".")[1].replace(/_/g, " "));
+  const name = (id) => sfEntityName(hass, id, id.split(".")[1].replace(/_/g, " "));
   return { states, ents, ex, G, LC, reg, want, areas, name };
 }
 // The energy counters of the Energy dashboard settings, in the sf-report-card shape (null when the Energy dashboard is not configured).
@@ -185,6 +185,11 @@ async function sfHomeBuild(c, hass) {
   }
   // --- System: sensor batteries and automations.
   V.system = { title: tr("home.system"), path: "system", icon: "mdi:cog-outline", sections: [sec([sf("sf-cells-card", {}), fam("sf-heartbeat-card", { scan_unavailable: true })]), sec([sf("sf-automations-card", {}), fam("sf-copilot-card", {})])] };
+  // A house the dashboard cannot read yet (devices with no area, nothing for energy, climate or security): the home page says what to do instead of staying nearly empty.
+  {
+    const help = [!areas.length ? tr("home.help_areas") : "", !V.energy && !V.climate && !V.security ? tr("home.help_nothing") : ""].filter(Boolean);
+    if (help.length) V.home.sections.unshift(sec([head(tr("home.start"), "mdi:lightbulb-on-outline"), { type: "markdown", content: help.join("\n\n") }], 4));
+  }
   const order = sfHomeList(c.views).length ? sfHomeList(c.views) : ["home", "rooms", "climate", "energy", "security", "system"];
   const views = order.map((k) => V[k]).filter(Boolean).map((v) => ({ type: "sections", max_columns: 4, ...v }));
   if (Array.isArray(c.extra_views)) views.push(...c.extra_views.filter((x) => x && typeof x === "object"));

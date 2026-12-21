@@ -22,8 +22,9 @@ const SF_ROOM_OPEN = ["window", "door", "opening", "garage_door"], SF_ROOM_OCC =
 // Several sensors of an area share the device class "temperature" without being the air temperature of the room: dew point, feels-like,
 // heat index, set points, probes… `sfTempRank` keeps the real thermometers, best first; `ambiguous` lists the ones it cannot tell apart.
 const SF_TEMP_NOT = /dew|frost|feel|apparent|heat_?index|humidex|wet_?bulb|wind_?chill|set_?point|consigne|target|threshold|limit|alarm|offset|delta|(^|_)(min|max|avg|average)(_|$)|cpu|soil|water|pool|probe|freez|fridge|congel|frigo|battery|boiler/;
-function sfTempRank(ids, states) {
-  const txt = (id) => (id.split(".")[1] + " " + String((states[id] && states[id].attributes && states[id].attributes.friendly_name) || "")).toLowerCase().replace(/[\s-]+/g, "_");
+function sfTempRank(ids, states, hass) {
+  // the id and the name (the one Home Assistant gives: `hass` is optional, without it the `friendly_name` attribute is read)
+  const txt = (id) => (id.split(".")[1] + " " + String(hass ? sfEntityName(hass, id, "") : (states[id] && states[id].attributes && states[id].attributes.friendly_name) || "")).toLowerCase().replace(/[\s-]+/g, "_");
   const plaus = (id) => { const s = states[id], v = s ? sfParseNum(s.state, s.attributes.unit_of_measurement) ?? NaN : NaN, f = /F/.test(String((s && s.attributes.unit_of_measurement) || "")); return isFinite(v) && v >= (f ? 41 : 5) && v <= (f ? 104 : 40) ? 2 : 0; };
   const sc = (id) => plaus(id) + (/(^|_)(temperature|temp)$/.test(id.split(".")[1]) ? 1 : 0);
   const ok = ids.filter((id) => !SF_TEMP_NOT.test(txt(id))).map((id, i) => ({ id, i, s: sc(id) })).sort((p, q) => q.s - p.s || p.i - q.i);
@@ -67,13 +68,13 @@ class SfRoomCard extends SfBase {
       const d = id.split(".")[0], dc = s.attributes && s.attributes.device_class;
       // A garage door, a gate or a door is a security matter, not a shutter: the same rule as the automatic dashboard (src/31-strategy.js) keeps it out of the
       // area's covers. It can still be listed in `covers:` by hand, and its open / close buttons then ask for a second press.
-      if (d === "cover" && !sfHomeCoverList(id, dc, String(s.attributes.friendly_name || ""))) continue;
+      if (d === "cover" && !sfHomeCoverList(id, dc, sfCoverWords(h, id))) continue;
       const k = d === "sensor" ? (["temperature", "humidity", "carbon_dioxide", "power"].includes(dc) ? dc : "")
         : d === "binary_sensor" ? (SF_ROOM_OCC.includes(dc) ? "occupancy" : SF_ROOM_OPEN.includes(dc) ? "windows" : "")
         : ["light", "cover", "climate", "media_player", "switch", "fan"].includes(d) ? d : "";
       if (k) (by[k] || (by[k] = [])).push(id);
     }
-    const tr = sfTempRank(by.temperature || [], h.states);   // not the dew point, not a probe; several real thermometers: the editor asks (_tempAsk)
+    const tr = sfTempRank(by.temperature || [], h.states, h);   // not the dew point, not a probe; several real thermometers: the editor asks (_tempAsk)
     by.temperature = tr.id ? [tr.id] : [];
     const one = (k) => (by[k] || [])[0] || "", reg = (id) => (typeof id === "string" && SF_EID.test(id) && !ex.has(id) ? id : "");
     this._ae = h.entities; this._ad = h.devices; this._aa = h.areas;
@@ -116,7 +117,7 @@ class SfRoomCard extends SfBase {
   }
   _hm(t) { try { return new Intl.DateTimeFormat(this.locLatn, { hour: "2-digit", minute: "2-digit" }).format(new Date(t)); } catch (e) { return new Date(t).toISOString().slice(11, 16); } }
   _fname(id, room) {
-    const s = this.st(id); let n = String((s && s.attributes && s.attributes.friendly_name) || id.split(".")[1].replace(/_/g, " "));
+    const s = this.st(id); let n = this.entityName(id, id.split(".")[1].replace(/_/g, " "));
     if (room && n.length > room.length + 1 && n.toLowerCase().startsWith(room.toLowerCase() + " ")) n = n.slice(room.length + 1);   // "Living room lamp" -> "lamp"
     return n.charAt(0).toUpperCase() + n.slice(1);
   }
@@ -166,15 +167,15 @@ class SfRoomCard extends SfBase {
       .big .val { font-size:34px; line-height:1; color:var(--sf-strong); text-shadow:0 0 14px rgb(var(--sf-cyan-rgb) / .45); }
       .lg .big .val { font-size:44px; }
       .big .u { color:${SF_C.dim}; font-size:13px; }
-      .ln { margin-top:6px; font-size:11px; color:${SF_C.dim}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-      .sm { margin-top:auto; padding-top:8px; font-size:11px; color:${SF_C.dim}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      .ln { margin-top:6px; font-size:12px; color:${SF_C.dim}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      .sm { margin-top:auto; padding-top:8px; font-size:12px; color:${SF_C.dim}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
       .sm.hot { color:${SF_C.amber}; }
       .top { display:flex; align-items:center; gap:16px; margin-bottom:14px; }
       .dl { flex:none; width:104px; height:104px; }
       .dl .dt { fill:none; stroke:rgb(var(--sf-cyan-rgb) / .16); stroke-width:6; stroke-linecap:round; }
       .dl .dv { fill:none; stroke-width:6; stroke-linecap:round; filter:drop-shadow(0 0 4px currentColor); transition:stroke-dasharray .8s ease; }
       .dl .dn { fill:var(--sf-strong); font-family:Orbitron,sans-serif; font-size:22px; text-anchor:middle; }
-      .dl .ds { fill:${SF_C.amber}; font-family:'B612 Mono',monospace; font-size:10px; text-anchor:middle; }
+      .dl .ds { fill:${SF_C.amber}; font-family:'B612 Mono',monospace; font-size:12px; text-anchor:middle; }
       .kp { flex:1; min-width:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(86px,1fr)); gap:12px 16px; }
       .kp > div { min-width:0; }
       .kp .lbl { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; overflow-wrap:normal; }
@@ -196,7 +197,7 @@ class SfRoomCard extends SfBase {
       .hist .li { fill:none; stroke:${SF_C.cyan}; stroke-width:2; vector-effect:non-scaling-stroke; stroke-linejoin:round; }
       .hist .ar { fill:rgb(var(--sf-cyan-rgb) / .10); stroke:none; }
       .hist .tg { stroke:rgb(var(--sf-amber-rgb) / .6); stroke-dasharray:4 4; vector-effect:non-scaling-stroke; }
-      .mm { display:flex; justify-content:space-between; gap:8px; margin:6px 0 12px; font-size:11px; color:${SF_C.dim}; }
+      .mm { display:flex; justify-content:space-between; gap:8px; margin:6px 0 12px; font-size:12px; color:${SF_C.dim}; }
       .mm .tgt { color:${SF_C.amber}; }
       .cols { display:grid; grid-template-columns:repeat(var(--cc,1),minmax(0,1fr)); gap:4px 22px; align-items:start; }
       .cols > div { min-width:0; display:flex; flex-direction:column; }

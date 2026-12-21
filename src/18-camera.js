@@ -70,19 +70,19 @@ class SfCameraCard extends SfBase {
                     radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,.55)); }
       .ov { position:absolute; inset:0; z-index:2; pointer-events:none; padding:10px 12px; display:flex; flex-direction:column; justify-content:space-between; }
       .ov .t, .ov .b { display:flex; justify-content:space-between; align-items:center; gap:8px; }
-      .tag { font-family:Orbitron,sans-serif; font-size:11px; letter-spacing:.18em; color:var(--sf-strong); text-shadow:0 0 6px var(--sf-halo), 0 0 8px ${SF_C.cyan}; }
-      .rec { font-size:10px; color:${SF_C.red}; letter-spacing:.14em; display:flex; align-items:center; gap:5px; text-shadow:0 0 4px var(--sf-halo); }
+      .tag { font-family:Orbitron,sans-serif; font-size:12px; letter-spacing:.108em; color:var(--sf-strong); text-shadow:0 0 6px var(--sf-halo), 0 0 8px ${SF_C.cyan}; }
+      .rec { font-size:12px; color:${SF_C.red}; letter-spacing:.084em; display:flex; align-items:center; gap:5px; text-shadow:0 0 4px var(--sf-halo); }
       .rec::before { content:""; width:8px; height:8px; border-radius:50%; background:${SF_C.red}; box-shadow:0 0 8px ${SF_C.red}; animation: blink 1s infinite; }
-      .pill { font-size:10px; padding:3px 8px; border-radius:10px; background:rgba(0,0,0,.55); border:1px solid rgb(var(--sf-cyan-rgb) / .35); color:${SF_C.text}; }
+      .pill { font-size:12px; padding:3px 8px; border-radius:10px; background:rgba(0,0,0,.55); border:1px solid rgb(var(--sf-cyan-rgb) / .35); color:${SF_C.text}; }
       .pill.hot { border-color:${SF_C.amber}; color:${SF_C.amber}; }
       .pill.red { border-color:${SF_C.red}; color:${SF_C.red}; }
       .ret { position:absolute; left:50%; top:50%; width:46px; height:46px; transform:translate(-50%,-50%); z-index:2; pointer-events:none; opacity:.55; }
       .ret::before, .ret::after { content:""; position:absolute; background:${SF_C.cyan}; }
       .ret::before { left:50%; top:0; bottom:0; width:1px; } .ret::after { top:50%; left:0; right:0; height:1px; }
       .cam .c { z-index:3; }
-      .nofeed { position:absolute; inset:0; display:grid; place-items:center; color:${SF_C.greyText}; font-size:11px; letter-spacing:.2em; }
+      .nofeed { position:absolute; inset:0; display:grid; place-items:center; color:${SF_C.greyText}; font-size:12px; letter-spacing:.12em; }
       .cam.off .nofeed { color:${SF_C.amber}; }
-      .fz { position:absolute; left:50%; bottom:34px; transform:translateX(-50%); z-index:3; pointer-events:none; font-size:10px; padding:3px 8px; border-radius:10px; background:rgba(0,0,0,.55); border:1px solid ${SF_C.amber}; color:${SF_C.amber}; white-space:nowrap; }
+      .fz { position:absolute; left:50%; bottom:34px; transform:translateX(-50%); z-index:3; pointer-events:none; font-size:12px; padding:3px 8px; border-radius:10px; background:rgba(0,0,0,.55); border:1px solid ${SF_C.amber}; color:${SF_C.amber}; white-space:nowrap; }
       .fz[hidden] { display:none; }`;
   }
   render() {

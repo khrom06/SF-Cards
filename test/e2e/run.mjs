@@ -79,6 +79,20 @@ async function main() {
   page.on("console", (m) => { if (m.type() === "error" && !/favicon|net::ERR|Failed to load resource/.test(m.text())) (ours(m.text() + " " + (m.location().url || "")) ? errs : warns).push("console: " + m.text().slice(0, 200)); });
   // A freeze shows as an evaluation that never completes: we require a rAF to come back within 8 s.
   const alive = async (label) => { try { await Promise.race([page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(1)))), sleep(8000).then(() => { throw new Error("gel"); })]); } catch { fails.push(`FREEZE: the page no longer responds after '${label}'`); throw new Error("freeze"); } };
+  // The card's "Edit" button appears once the dashboard has drawn itself in edit mode: on a slow server that takes longer than any fixed sleep, and the first
+  // load sometimes never draws it. So: wait for the button explicitly (20 s), then reload the page once and wait again. Only then is it a failure, and the
+  // message lists the buttons the page really had, so that a changed Home Assistant interface can be told from a slow start.
+  const clickEdit = async (url, label) => {
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      if (attempt === 1) await page.goto(HA + url, { waitUntil: "domcontentloaded" }); else { log(label + ": no 'Edit' button, reloading the page"); await page.reload({ waitUntil: "domcontentloaded" }); }
+      await sleep(2000); await alive("edit mode " + label);
+      const btn = page.getByRole("button", { name: /^edit$/i }).first();
+      try { await btn.waitFor({ state: "visible", timeout: 20000 }); await btn.click({ timeout: 8000 }); return true; } catch { /* second attempt */ }
+    }
+    const seen = await page.getByRole("button").allInnerTexts().then((x) => x.map((t) => t.trim()).filter(Boolean).slice(0, 12).join(" | ")).catch(() => "?");
+    fails.push(`${label}: the card's 'Edit' button was not found after two attempts (HA interface changed? buttons seen: ${seen || "none"})`);
+    return false;
+  };
 
   // 1. Render every card on a real HA.
   await page.goto(HA + "/e2e-test/e2e", { waitUntil: "domcontentloaded" }); await sleep(6000); await alive("chargement du dashboard");
@@ -89,9 +103,7 @@ async function main() {
   log("cards registered:", defined.length + "/" + tags.length);
 
   // 2. Editor: open the editor of the "Pick" card, choose another entity in the real picker, check that the page does not freeze.
-  await page.goto(HA + "/e2e-test/pick?edit=1", { waitUntil: "domcontentloaded" }); await sleep(5000); await alive("edit mode");
-  const editBtn = page.getByRole("button", { name: /^edit$/i }).first();
-  try { await editBtn.click({ timeout: 8000 }); } catch { try { await sleep(3000); await editBtn.click({ timeout: 8000 }); } catch { fails.push("editor: the card's 'Edit' button was not found (HA interface changed?)"); } }   // one retry, as for the new cards below: the view may still be loading (flaky on slow CI runners)
+  await clickEdit("/e2e-test/pick?edit=1", "editor");
   await sleep(3000); await alive("opening the card editor");
   const ed = await page.evaluate(() => { const f = (root, p, acc = []) => { root.querySelectorAll("*").forEach((e) => { if (p(e)) acc.push(e); if (e.shadowRoot) f(e.shadowRoot, p, acc); }); return acc; }; return f(document, (e) => e.localName === "sf-machines-card-editor").length; });
   log("SF editors open:", ed);
@@ -113,10 +125,7 @@ async function main() {
   // 3. Editor of each new card: opens, does not freeze, and an entity choice in its real picker breaks nothing.
   for (const tag of EDIT_TAGS) {
     try {
-      await page.goto(HA + "/e2e-test/ed-" + tag + "?edit=1", { waitUntil: "domcontentloaded" }); await sleep(4000); await alive("edit mode " + tag);
-      const editBtn2 = page.getByRole("button", { name: /^edit$/i }).first();
-      let clicked = false; for (let k = 0; k < 3 && !clicked; k++) { try { await editBtn2.click({ timeout: 8000 }); clicked = true; } catch { await sleep(3000); } }   // up to three tries: the view may still be loading (slower since the demo integration is on)
-      if (!clicked) { fails.push(`${tag}: 'Edit' button not found`); continue; }
+      if (!(await clickEdit("/e2e-test/ed-" + tag + "?edit=1", tag))) continue;
       await sleep(3000); await alive("opening the editor " + tag);
       const n = await page.evaluate((t) => { const f = (root, p, acc = []) => { root.querySelectorAll("*").forEach((e) => { if (p(e)) acc.push(e); if (e.shadowRoot) f(e.shadowRoot, p, acc); }); return acc; }; return f(document, (e) => e.localName === t + "-editor").length; }, tag);
       if (!n) { fails.push(`${tag}: editor missing from the dialog`); continue; }

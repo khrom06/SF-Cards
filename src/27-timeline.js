@@ -74,15 +74,15 @@ class SfTimelineCard extends SfBase {
   css() {
     return `
       .tl { display:flex; flex-direction:column; }
-      .day { font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:${SF_C.dim}; margin:10px 0 4px; }
+      .day { font-size:12px; letter-spacing:.084em; text-transform:uppercase; color:${SF_C.dim}; margin:10px 0 4px; }
       .day:first-child { margin-top:0; }
       .row { display:grid; grid-template-columns: 44px 22px 1fr; gap:8px; align-items:center; padding:5px 4px; border-radius:6px; cursor:pointer; }
       .row:hover { background:rgb(var(--sf-cyan-rgb) / .05); }
-      .row .tm { font-size:11px; color:${SF_C.dim}; font-variant-numeric:tabular-nums; }
+      .row .tm { font-size:12px; color:${SF_C.dim}; font-variant-numeric:tabular-nums; }
       .row .ic { display:grid; place-items:center; }
       .row .tx { min-width:0; font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
       .row .tx b { font-weight:400; color:${SF_C.text}; }
-      .row .n { font-size:10px; color:${SF_C.dim}; margin-left:6px; }
+      .row .n { font-size:12px; color:${SF_C.dim}; margin-left:6px; }
       .empty { color:${SF_C.dim}; text-align:center; padding:22px 0; }`;
   }
   render() {
@@ -111,7 +111,7 @@ class SfTimelineCard extends SfBase {
       for (const e of rows) {
         const dt = new Date(e.t), dk = dt.toDateString();
         if (dk !== curDay) { curDay = dk; let lbl; try { lbl = dk === today ? this.t("common.today") : dk === yest ? this.t("timeline.yesterday") : new Intl.DateTimeFormat(this.locLatn, { weekday: "short", day: "numeric", month: "short" }).format(dt); } catch (er) { lbl = dk; } html += `<div class="day">${this.esc(lbl)}</div>`; }
-        const cfg = cfgOf[e.id] || {}, w = this._what(e, cfg), st = this.st(e.id), nm = cfg.name || (st && st.attributes.friendly_name) || e.id;
+        const cfg = cfgOf[e.id] || {}, w = this._what(e, cfg), st = this.st(e.id), nm = cfg.name || this.entityName(e.id);
         const col = cfg.color || (w.tone === "bad" ? SF_C.red : w.tone === "warn" ? SF_C.amber : w.tone === "dim" ? SF_C.greyText : SF_C.cyan);
         let tm = ""; try { tm = new Intl.DateTimeFormat(this.locLatn, { hour: "2-digit", minute: "2-digit" }).format(dt); } catch (er) { tm = ""; }
         html += `<div class="row" data-e="${this.esc(e.id)}" style="color:${this.esc(col)}"><span class="tm">${this.esc(tm)}</span><span class="ic">${this.icon(w.ico, 16, col)}</span>

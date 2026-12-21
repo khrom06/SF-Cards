@@ -1,4 +1,4 @@
-// A state read as a number, strictly: the whole text must be a number, optionally followed by a short unit ("21.5 °C", "21.5°C", "23.5C", "62 %", "12 kWh", "3 mm/h").
+// A state read as a number, strictly: the whole text must be a number, optionally followed by a short unit ("21.5 °C", "21.5°C", "12 ℃", "23.5C", "62 %", "12 kWh", "3 mm/h"). A price with its currency sign ("5 €", "5€") is read only when that sign is the entity's own unit.
 // parseFloat() read the beginning of anything ("2026-12-20T10:00" gave 2026, "12:30" gave 12, "3 days" gave 3). Refused: times, dates, a word of time ("3 days"),
 // "1 234", "0x10", "1.5.2", Infinity. A decimal comma ("1,5") is not guessed: it is ambiguous with a thousands separator, and Home Assistant publishes numeric states with a point.
 const SF_UNIT_WORD = /^(?:days?|hours?|minutes?|seconds?|weeks?|months?|years?|jours?|heures?|tage?|stunden?|dias?|d[ií]as?)$/i;
@@ -9,7 +9,7 @@ function sfParseNum(raw, unit) {
   if (!t) return null;
   const u = typeof unit === "string" ? unit.trim() : "";
   if (u && t.length > u.length && t.endsWith(u)) t = t.slice(0, -u.length).trim();   // the entity's own unit, whatever it looks like
-  const m = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)(?:(\s*)([\p{L}°%µ²³/·\x27\x22]{1,8}))?$/u.exec(t);
+  const m = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)(?:(\s*)([\p{L}°℃℉%µ²³/·\x27\x22]{1,8}))?$/u.exec(t);
   if (!m || /^[+-]?0[xXbBoO]/.test(t)) return null;   // not Infinity, 0x10, "1 2", a date or a time
   if (m[3] !== undefined) {
     const sp = m[2].length > 0, suf = m[3];
@@ -19,6 +19,40 @@ function sfParseNum(raw, unit) {
   const n = Number(m[1]);
   return Number.isFinite(n) ? n : null;
 }
+
+// The name of an entity as a person reads it: its `friendly_name` attribute first (what the cards have always shown); when there is none, the name Home Assistant
+// 2026.11 computes through `hass.formatEntityName(stateObj, [{type:"device"},{type:"entity"}])`; then `fallback`; then the entity id. The list is explicit on purpose:
+// called with the state object alone, the helper follows its own context and OMITS the device name when the entity has a name of its own ("Temperature" instead of
+// "Living room thermostat Temperature"), which says nothing in a list of entities. A name written in a card's configuration always wins: callers test it first.
+function sfEntityName(hass, id, fallback) {
+  const own = Object.prototype.hasOwnProperty, sts = hass && hass.states && typeof hass.states === "object" ? hass.states : null;
+  const s = sts && typeof id === "string" && own.call(sts, id) ? sts[id] : null;
+  const f = s && s.attributes && typeof s.attributes === "object" ? s.attributes.friendly_name : "";
+  if (typeof f === "string" && f.trim()) return f.trim();
+  if (s && hass && typeof hass.formatEntityName === "function") {
+    try { const n = hass.formatEntityName(s, [{ type: "device" }, { type: "entity" }]); if (typeof n === "string" && n.trim()) return n.trim(); } catch (e) { /* a failing helper: use the id */ }
+  }
+  return fallback !== undefined && fallback !== null ? String(fallback) : String(id === undefined || id === null ? "" : id);
+}
+// The words that say what a cover is, for the garage door / gate / door rule (sfHomeCoverList): its name, and the name of its device (the name Home Assistant gives
+// an entity may now be the entity part only, "Position", while the device is the "Garage door"). The id and the device class stay the first evidence.
+function sfCoverWords(hass, id) {
+  const reg = hass && hass.entities && typeof hass.entities === "object" && Object.prototype.hasOwnProperty.call(hass.entities, id) ? hass.entities[id] : null;
+  const dv = reg && reg.device_id && hass.devices && typeof hass.devices === "object" && Object.prototype.hasOwnProperty.call(hass.devices, reg.device_id) ? hass.devices[reg.device_id] : null;
+  const f = hass && hass.states && hass.states[id] && hass.states[id].attributes && typeof hass.states[id].attributes.friendly_name === "string" ? hass.states[id].attributes.friendly_name : "";
+  return [sfEntityName(hass, id, ""), f, dv && typeof dv.name_by_user === "string" && dv.name_by_user ? dv.name_by_user : dv && typeof dv.name === "string" ? dv.name : ""].filter(Boolean).join(" ");
+}
+
+// A house with no power sensor at all (no entity of device class `power`) cannot follow the tip "pick a power sensor": the card says what is missing instead, and links to the
+// page that lists what each card needs. Nothing is claimed while Home Assistant has not loaded its entities yet.
+const SF_DOCS_SENSORS = "https://github.com/khrom06/SF-Cards/blob/main/docs/cards.md#which-sensors-does-a-card-need";
+function sfNoPower(hass) {
+  const st = hass && hass.states && typeof hass.states === "object" ? hass.states : null; if (!st) return false;
+  let n = 0;
+  for (const id in st) { n++; const a = st[id] && st[id].attributes; if (a && typeof a === "object" && a.device_class === "power") return false; }
+  return n > 0;
+}
+const sfReqTexts = (hass, miss) => (miss.includes("common.hint_power") && sfNoPower(hass) ? miss.map((m) => (m === "common.hint_power" ? "common.hint_nopower" : m)) : miss);
 
 class SfBase extends HTMLElement {
   setConfig(config) {
@@ -51,9 +85,9 @@ class SfBase extends HTMLElement {
       // HA calls `hass` on every state change of the whole house: the DOM is only
       // rewritten if the render really changed, otherwise the animations
       // (3D rotations, flows) would restart from zero several times per second.
-      const rq = SF_REQ[sfCanon(this.localName)], miss = rq && this.localName !== "sf-battery-card" ? rq(this._config) : [];
-      const body = miss.length ? this.frame(this.esc(this.t("common.card_to_complete")), "", `<div style="color:${SF_C.amber};line-height:1.6">${miss.map((m) => `• ${this.esc(this.t(m))}`).join("<br>")}</div>`) : this.render();
-      const html = `<style>${SF_CSS}${this.css ? this.css() : ""}</style>${body}`;
+      const rq = SF_REQ[sfCanon(this.localName)], miss = rq && this.localName !== "sf-battery-card" ? sfReqTexts(this._hass, rq(this._config)) : [];
+      const body = miss.length ? this.frame(this.esc(this.t("common.card_to_complete")), "", `<div style="color:${SF_C.amber};line-height:1.6">${miss.map((m) => `• ${this.esc(this.t(m))}`).join("<br>")}</div>${miss.includes("common.hint_nopower") ? `<div style="margin-top:8px"><a href="${this.esc(SF_DOCS_SENSORS)}" target="_blank" rel="noopener noreferrer" style="color:${SF_C.cyan}">${this.esc(this.t("common.sensors_doc"))}</a></div>` : ""}`) : this.render();
+      const html = `<style>${SF_CSS}${this.css ? this.css() : ""}</style>${body}${miss.length ? "" : this._missNote()}`;
       this.dir = this.lang === "ar" ? "rtl" : "ltr";
       const th = this._theme(); if (this.getAttribute("theme") !== th) this.setAttribute("theme", th);
       this._applyLook();
@@ -74,6 +108,20 @@ class SfBase extends HTMLElement {
         if (el && !el.classList.contains("armed")) this._arm(el, this._armed.until - Date.now());
       }
     });
+  }
+  // A discreet line under the card when an entity it is configured with does not exist in Home Assistant (renamed, removed, disabled): always when every one of its entities
+  // is missing (otherwise the card only shows dashes), and while the dashboard is being edited when only some are. Nothing on a healthy card. Looked up at most every 4 s.
+  _missNote() {
+    const h = this._hass, now = Date.now();
+    if (!this._missAt || this._missCfg !== this._cfgJson || now - this._missAt > 4000) {
+      this._missAt = now; this._missCfg = this._cfgJson;
+      const r = sfEntityRefs(this.localName, this._sfRaw, h && h.states, h && h.entities);
+      this._missList = r.missing; this._missAll = r.seen.length > 0 && r.missing.length === r.seen.length;
+    }
+    const l = this._missList || [];
+    if (!l.length || !(this._missAll || sfEditMode())) return "";
+    const e = l.slice(0, 3).map((x) => String(x).slice(0, 60)).join(", ") + (l.length > 3 ? "…" : "");
+    return `<div class="sf-miss" role="note">${this.esc(this.t(l.length === 1 ? "common.miss_one" : "common.miss_many", { n: l.length, e }))}<br>${this.esc(this.t("common.miss_action"))}</div>`;
   }
   // Every clickable element becomes a real button for the keyboard and screen readers: role, focus, accessible name, Enter / Space.
   _a11y(root) {
@@ -184,7 +232,9 @@ class SfBase extends HTMLElement {
     return this.call(["light", "switch", "fan", "input_boolean", "automation"].includes(d) ? `${d}.toggle` : "homeassistant.toggle", { entity_id: id });
   }
   // A cover that is not a shutter, a blind, a curtain…: a garage door, a gate, a door (same rule as the automatic dashboard, src/31-strategy.js).
-  _riskyCover(id) { const s = this.st(id); return !!s && !sfHomeCoverList(id, s.attributes && s.attributes.device_class, String((s.attributes && s.attributes.friendly_name) || "")); }
+  _riskyCover(id) { const s = this.st(id); return !!s && !sfHomeCoverList(id, s.attributes && s.attributes.device_class, sfCoverWords(this._hass, id)); }
+  // The name to show for an entity: see sfEntityName.
+  entityName(id, fallback) { return sfEntityName(this._hass, id, fallback); }
   isOn(id) { const s = this.st(id); return !!s && ["on", "open", "home", "playing", "cleaning", "heat", "cool", "dry", "fan_only", "heat_cool"].includes(s.state); }
   // Power in W whatever the declared unit (some meters publish in kW).
   watts(id) {

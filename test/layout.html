@@ -32,6 +32,51 @@ const settle = () => wait(200);
 
 (async () => {
   try {
+    // The console card's stepper and dimmer at 340 px: the "-", the value and the "+" stay on one line (the "+" used to drop under the name, the card grew by 250 px). Run with a mouse and with a finger (44 px buttons).
+    const stepperRows = async (tagLabel) => {
+      states["input_number.st"] = { state: "20.5", attributes: { step: 0.5, min: 5, max: 30, unit_of_measurement: "°C" } }; states["light.d"] = { state: "on", attributes: { brightness: 128 } };
+      for (const lang of ["en", "fr", "de"]) {
+        const c = cell(340), cfg = { groups: [{ title: "Rooms", items: [{ kind: "stepper", entity: "input_number.st", label: "Set point of the hallway", unit: "°C" }, { kind: "dimmer", entity: "light.d", label: "Hall lamp" }] }] };
+        const el = mount(c, "sf-console-card", cfg, lang); await wait(60);
+        for (const row of el.shadowRoot.querySelectorAll(".it.wide .row")) {
+          const tops = [...row.querySelectorAll(".btn, .big")].map((n) => { const r = n.getBoundingClientRect(); return Math.round(r.top + r.height / 2); });   // centres: the buttons (44 px with a finger) are taller than the value
+          if (Math.max(...tops) - Math.min(...tops) > 6) lfail(`console ${lang} 340px (${tagLabel}): the − / value / + of a row are on different lines (centres ${tops.join(", ")})`);
+          if (row.getBoundingClientRect().height > 70) lfail(`console ${lang} 340px (${tagLabel}): a stepper / dimmer row is ${Math.round(row.getBoundingClientRect().height)} px high, it wrapped`);
+        }
+        c.remove();
+      }
+    };
+    // 0. Touch pass (test/layout.mjs opens this page a second time with touch emulation, so that (pointer: coarse) is true): a finger needs 44 x 44 px.
+    if (location.search.includes("touch")) {
+      if (!matchMedia("(pointer: coarse)").matches) lfail("touch pass: (pointer: coarse) is not true, the emulation did not work");
+      const big = (r) => r.width >= 43.5 && r.height >= 43.5;
+      for (const [tag, cfg, sel, what] of [
+        ["sf-trend-card", FULL["sf-trend-card"], ".rg", "range buttons"],
+        ["sf-upkeep-card", FULL["sf-upkeep-card"], ".it .rs", "mark as replaced"],
+        ["sf-alert-card", FULL["sf-alert-card"], ".chip", "alert chips"],
+        ["sf-climate-card", FULL["sf-climate-card"], ".rh .tp", "auto regulation / window icons"],
+        ["sf-climate-card", FULL["sf-climate-card"], ".ctl .btn", "target +/-"],
+        ["sf-climate-card", FULL["sf-climate-card"], ".btn.pw", "room on/off"],
+        ["sf-console-card", { groups: [{ title: "L", items: [{ kind: "dimmer", entity: "light.d", label: "Lamp" }, { kind: "stepper", entity: "input_number.st", label: "Step" }] }] }, ".it .btn", "dimmer / stepper +/-"],
+        ["sf-setpoints-card", FULL["sf-setpoints-card"], ".st .btn", "set point +/-"],
+      ]) {
+        const c = cell(390), el = mount(c, tag, cfg); await wait(120);
+        const found = [...el.shadowRoot.querySelectorAll(sel)];
+        if (!found.length) lfail(`touch: ${tag} ${what}: no "${sel}" in the card (the test must reach it)`);
+        for (const n of found) { const r = n.getBoundingClientRect(); if (r.width && !big(r)) lfail(`touch: ${tag} ${what} is ${Math.round(r.width)} x ${Math.round(r.height)} px, a finger needs 44 x 44 (${sel})`); }
+        c.remove();
+      }
+      {   // the round marks of the upkeep timeline are 14 px dots: their hit area is a 44 px square around them (::before)
+        const c = cell(390), el = mount(c, "sf-upkeep-card", FULL["sf-upkeep-card"]); await wait(120);
+        const marks = [...el.shadowRoot.querySelectorAll(".utl .mk")];
+        if (!marks.length) lfail("touch: sf-upkeep-card has no timeline mark to test");
+        for (const m of marks) { const b = getComputedStyle(m, "::before"); if (parseFloat(b.width) < 43.5 || parseFloat(b.height) < 43.5) lfail(`touch: a timeline mark has a hit area of ${b.width} x ${b.height}, a finger needs 44 x 44`); }
+        c.remove();
+      }
+      await stepperRows("touch");
+      for (const e of window.__errors) lfail(`JavaScript error: ${e}`);
+      return;
+    }
     const SfBase = Object.getPrototypeOf(customElements.get("sf-climate-card"));
     const B = (n, m, g, w) => SfBase.prototype.balance.call({}, n, m, g, w);
     // 1. balance(): as many columns as fit, evened out; never an orphan row when it can be avoided.
@@ -170,6 +215,42 @@ const settle = () => wait(200);
         c.remove(); }
     }
 
+    // 6. Narrow phones (340 and 390 px), several languages: no text is cut off (clipped or ended with an ellipsis), nothing sticks out of the card, no word is broken.
+    // The 12 px minimum makes lines longer: a sub-line must wrap (or sit on a second line), never lose its end. A word of up to 12 letters must fit its box; longer ones (German
+      // compounds) may be broken as a last resort, and Chinese is broken between any two characters by design.
+    {
+      const scan = (el) => {
+        const sr = el.shadowRoot, host = el.getBoundingClientRect(), out = [];
+        for (const e of sr.querySelectorAll("*")) {
+          if (e.closest("svg") || /^(STYLE|SCRIPT)$/.test(e.tagName)) continue;
+          if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+          const cs = getComputedStyle(e), r = e.getBoundingClientRect(); if (!r.width) continue;
+          const txt = e.textContent.trim().slice(0, 28);
+          if ((cs.textOverflow === "ellipsis" || (cs.overflow !== "visible" && cs.display !== "inline")) && e.scrollWidth > e.clientWidth + 1) out.push(`cut "${txt}" (${e.className})`);
+          if (r.right > host.right + 1 || r.left < host.left - 1) out.push(`out "${txt}" (${e.className})`);
+          if (cs.overflowWrap === "anywhere" || cs.wordBreak === "break-all") {   // a word wider than its box is broken in the middle: measure each word as it would be written on one line
+            const m = document.createElement("span"); m.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap;overflow-wrap:normal"; e.appendChild(m);
+            const room = r.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+            for (const x of new Set(e.textContent.trim().split(/[\s\-]+/))) { m.textContent = x; if (x.length > 3 && x.length <= 12 && !/[\u3000-\u9fff]/.test(x) && m.getBoundingClientRect().width > room + 1) { out.push(`broken word "${x.slice(0, 20)}" (${e.className})`); break; } }
+            m.remove();
+          }
+        }
+        return [...new Set(out)];
+      };
+      const TAGS = ["sf-room-card", "sf-climate-card", "sf-console-card", "sf-machines-card", "sf-reactor-card", "sf-hangar-card", "sf-bridge-card", "sf-ledger-card", "sf-trend-card", "sf-air-card", "sf-battery-card", "sf-radiators-card", "sf-cells-card", "sf-upkeep-card", "sf-health-card", "sf-cycles-card", "sf-setpoints-card", "sf-alert-card", "sf-weather-card", "sf-agenda-card", "sf-media-card", "sf-robots-card", "sf-automations-card", "sf-host-card", "sf-assistant-card"];
+      for (const lang of ["en", "fr", "de", "ru", "ar", "zh", "es"]) for (const w of [340, 390]) {
+        const c = cell(w);
+        for (const tag of TAGS) {
+          if (FULL[tag] === undefined || !customElements.get(tag)) continue;
+          const el = mount(c, tag, JSON.parse(JSON.stringify(FULL[tag])), lang); await wait(30);
+          const bad = scan(el); if (bad.length) lfail(`${tag} ${lang} ${w}px: ${bad.slice(0, 3).join("; ")}`);
+          el.remove();
+        }
+        c.remove();
+      }
+    }
+
+    await stepperRows("mouse");
     for (const e of window.__errors) lfail(`JavaScript error: ${e}`);
   } catch (e) { lfail(`the test crashed: ${e && e.stack || e}`); }
   finally { const out = document.createElement("pre"); out.id = "result"; out.textContent = JSON.stringify({ ok: problems.length === 0, failures: problems }); document.body.appendChild(out); }

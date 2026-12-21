@@ -1,0 +1,445 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- Home Assistant 2026.x compatibility and first-time-user help (run by run.sh in headless Chrome): entity names as Home Assistant 2026.11 gives them,
+     cards that arrive filled from the real entities, the empty automatic dashboard, missing entities said out loud, editors that survive a changed ha-form.
+     Writes its verdict (JSON) into #result. -->
+<body>
+<script>
+class FakeIcon extends HTMLElement {} customElements.define("ha-icon", FakeIcon);
+window.requestAnimationFrame = (f) => setTimeout(f, 0);
+window.__errors = [];
+window.addEventListener("error", (e) => window.__errors.push(`${e.message} @${(e.filename || "").split("/").pop()}:${e.lineno}`));
+window.addEventListener("unhandledrejection", (e) => window.__errors.push(`unhandled rejection: ${e.reason && e.reason.message || e.reason}`));
+window.__SF_TEST = true;
+</script>
+<script src="i18n-all.js"></script><script src="../dist/sf-cards.js"></script>
+<script src="fixtures.js"></script>
+<script>
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const sr = (el) => el.shadowRoot;
+const mountWith = async (tag, cfg, hass) => { const el = document.createElement(tag); el.setConfig(cfg); document.body.appendChild(el); el.hass = hass; await wait(40); return el; };
+
+(async () => { try {
+  // ---- A. Entity names: hass.formatEntityName(stateObj) when it exists, otherwise friendly_name, otherwise the id.
+  {
+    const N = __SF.sfEntityName, st = { "sensor.a": S(1, { friendly_name: "Plain name" }), "sensor.b": S(2), "sensor.c": S(3, { friendly_name: "  " }), "sensor.d": { state: "1", attributes: null } };
+    const h0 = { states: withIds(st) };
+    if (N(h0, "sensor.a") !== "Plain name") fail("name: without formatEntityName, friendly_name");
+    if (N(h0, "sensor.b") !== "sensor.b" || N(h0, "sensor.c") !== "sensor.c" || N(h0, "sensor.d") !== "sensor.d") fail("name: no name at all -> the entity id");
+    if (N(h0, "sensor.b", "Fallback") !== "Fallback" || N(h0, "sensor.zz") !== "sensor.zz" || N(h0, "sensor.zz", "x y") !== "x y") fail("name: fallback argument, unknown entity");
+    if (N(undefined, "sensor.a") !== "sensor.a" || N({}, "sensor.a") !== "sensor.a" || N(null, null) !== "") fail("name: no hass, no states");
+    // The attribute is read first; the helper is only asked when there is no friendly_name, and with an EXPLICIT [device, entity] list (called with the state alone, the
+    // real helper follows its context and drops the device name: see the emulation below).
+    const calls = [];
+    const h1 = { states: withIds(st), formatEntityName: function () { calls.push([...arguments]); return "  Thermostat Temperature "; } };
+    if (N(h1, "sensor.a") !== "Plain name") fail("name: friendly_name comes before formatEntityName: " + N(h1, "sensor.a"));
+    if (calls.length) fail("name: formatEntityName is not even called when there is a friendly_name");
+    if (N(h1, "sensor.b") !== "Thermostat Temperature") fail("name: without friendly_name, formatEntityName (trimmed): " + N(h1, "sensor.b"));
+    if (calls.length !== 1 || calls[0].length !== 2 || calls[0][0] !== h1.states["sensor.b"] || JSON.stringify(calls[0][1]) !== '[{"type":"device"},{"type":"entity"}]') fail("name: formatEntityName is called with the state object and the explicit [device, entity] list: " + JSON.stringify(calls.map((c) => c.slice(1))));
+    if (N(h1, "sensor.zz", "Fb") !== "Fb") fail("name: formatEntityName is not asked about an entity that does not exist");
+    for (const bad of ["", "   ", null, undefined, 5, {}, [], true, () => "x"]) {
+      const hb = { states: withIds(st), formatEntityName: () => bad };
+      if (N(hb, "sensor.a") !== "Plain name") fail("name: friendly_name stays when the helper gives " + String(typeof bad));
+      if (N(hb, "sensor.b") !== "sensor.b") fail("name: an empty or non-string result falls back to the id when there is no friendly_name");
+    }
+    const hx = { states: withIds(st), formatEntityName: () => { throw new Error("boom"); } };
+    if (N(hx, "sensor.a") !== "Plain name" || N(hx, "sensor.b") !== "sensor.b") fail("name: a throwing formatEntityName falls back to friendly_name, then the id");
+    const hn = { states: withIds(st), formatEntityName: "not a function" }; if (N(hn, "sensor.a") !== "Plain name" || N(hn, "sensor.b") !== "sensor.b") fail("name: formatEntityName that is not a function is ignored");
+    // The real helper (transcribed from the Home Assistant frontend 20261028.5): without a list, an entity that has a name of its own loses its device name.
+    {
+      const R = { devices: { d1: { name: "Thermostat salon" } }, entities: { "sensor.salon_temperature": { entity_id: "sensor.salon_temperature", device_id: "d1", original_name: "Temperature" }, "sensor.salon_battery": { entity_id: "sensor.salon_battery", device_id: "d1", original_name: "Battery" } } };
+      const real = (stateObj, parts) => {
+        const e = R.entities[stateObj.entity_id], d = R.devices[e.device_id], follow = !Array.isArray(parts);
+        const o = { entity: e.original_name, device: follow && e.original_name ? undefined : d.name };
+        return (Array.isArray(parts) ? parts.map((x) => o[x.type]) : [o.device, o.entity]).filter(Boolean).join(" ");
+      };
+      const ss2 = { "sensor.salon_temperature": S(21, {}), "sensor.salon_battery": S(80, {}) };
+      const hr = { states: withIds(ss2), formatEntityName: real };
+      if (real(hr.states["sensor.salon_temperature"]) !== "Temperature") fail("test emulation: the helper without a list drops the device name");
+      if (N(hr, "sensor.salon_temperature") !== "Thermostat salon Temperature" || N(hr, "sensor.salon_battery") !== "Thermostat salon Battery") fail("name: with the real helper two entities of one device stay distinguishable: " + N(hr, "sensor.salon_temperature") + " / " + N(hr, "sensor.salon_battery"));
+    }
+
+    // Cards use it: the name Home Assistant gives, and a name written in the configuration still wins.
+    const fmt = (s) => ({ "sensor.t_one": "Hall Thermostat Temperature", "sensor.t_two": "Kitchen Probe" }[s.entity_id] || "");   // t_two has a friendly_name: it must win over this
+    const ss = { "sensor.t_one": S(20, { unit_of_measurement: "%", device_class: "battery" }), "sensor.t_two": S(30, { unit_of_measurement: "%", device_class: "battery", friendly_name: "OLD two" }) };
+    for (const withFmt of [true, false]) {
+      const hh = { ...HASS(ss, "en"), ...(withFmt ? { formatEntityName: fmt } : {}) };
+      const tr = await mountWith("sf-cells-card", {}, hh), t = [...sr(tr).querySelectorAll(".nm")].map((x) => x.textContent).join("|");
+      if (!t.includes(withFmt ? "Hall Thermostat" : "sensor.t_one")) fail(`name: cells card shows the HA name (formatEntityName: ${withFmt}) -- ${t}`);
+      if (t.includes(withFmt ? "sensor.t_one" : "Hall Thermostat")) fail("name: cells card shows the wrong source (formatEntityName: " + withFmt + ") -- " + t);
+      tr.remove();
+      const hl = await mountWith("sf-health-card", { checks: [{ entity: "sensor.t_one", max: 5 }, { entity: "sensor.t_two", max: 5, name: "Configured name" }] }, hh);
+      const ht = sr(hl).textContent;
+      if (!ht.includes(withFmt ? "Hall Thermostat Temperature" : "sensor.t_one")) fail(`name: health card shows the HA name (formatEntityName: ${withFmt}) -- ${ht.replace(/\s+/g, " ").slice(-200)}`);
+      if (!ht.includes("Configured name") || ht.includes("Kitchen Probe") || ht.includes("OLD two")) fail("name: a configured name wins over the HA one (health)");
+      hl.remove();
+      const cc = await mountWith("sf-trend-card", { series: [{ entity: "sensor.t_one" }, { entity: "sensor.t_two", name: "Mine" }] }, hh);
+      const ct = sr(cc).textContent;
+      if (ct.includes("OLD two") || ct.includes("Kitchen Probe")) fail("name: a name written in the configuration wins over the one of Home Assistant (trend)");
+      if (!ct.includes("Mine")) fail("name: configured series name is shown (trend)");
+      cc.remove();
+    }
+    // Garage doors, gates, doors: the words can now sit in the device name only. The id, the device class and the registry come first.
+    {
+      const covers = { "cover.position_1": S("closed", { friendly_name: "Position" }), "cover.position_2": S("closed", { friendly_name: "Position" }), "cover.position_3": S("closed", {}), "cover.shutter_x": S("open", { device_class: "shutter", friendly_name: "Garage door Position" }) };
+      const mk = (fmtf) => ({ ...HASS(covers, "en"), devices: { d1: { id: "d1", name: "Garage door" }, d2: { id: "d2", name: "Bedroom shutter" }, d3: { id: "d3", name: "Gate", name_by_user: "Volet du salon" } },
+        entities: { "cover.position_1": { entity_id: "cover.position_1", device_id: "d1" }, "cover.position_2": { entity_id: "cover.position_2", device_id: "d2" }, "cover.position_3": { entity_id: "cover.position_3", device_id: "d3" } }, ...(fmtf ? { formatEntityName: fmtf } : {}) });
+      for (const [lab, f] of [["entity part only", () => "Position"], ["device + entity", (s) => ({ "cover.position_1": "Garage door Position", "cover.position_2": "Bedroom shutter Position", "cover.position_3": "Volet du salon Position" }[s.entity_id])], ["no helper", null]]) {
+        const h = mk(f);
+        const w = (id) => __SF.sfCoverWords(h, id), list = (id) => __SF.sfHomeCoverList(id, (covers[id].attributes || {}).device_class || "", w(id));
+        if (list("cover.position_1")) fail(`cover words (${lab}): a cover on the device "Garage door" is a garage door, not a shutter: "${w("cover.position_1")}"`);
+        if (!list("cover.position_2")) fail(`cover words (${lab}): a cover on the device "Bedroom shutter" stays a shutter: "${w("cover.position_2")}"`);
+        if (!list("cover.position_3")) fail(`cover words (${lab}): the name the user gave the device wins over the maker's name ("Volet du salon", not "Gate")? it lists the words of both: "${w("cover.position_3")}"`) ;
+        if (!list("cover.shutter_x")) fail(`cover words (${lab}): a device class decides alone`);
+      }
+    }
+    // Room thermometers: the dew point is recognised by the name Home Assistant gives.
+    {
+      const T = (o) => ({ state: "20", attributes: { device_class: "temperature", unit_of_measurement: "°C", ...o } });
+      const sts = { "sensor.x1": T({}), "sensor.x2": T({}) }, hass = { states: withIds(sts), formatEntityName: (s) => ({ "sensor.x1": "Bureau Dew point", "sensor.x2": "Bureau Temperature" }[s.entity_id]) };
+      const r = __SF.sfTempRank(["sensor.x1", "sensor.x2"], hass.states, hass);
+      if (r.id !== "sensor.x2" || r.ambiguous.length) fail("room temp: a dew point named by the HA helper must lose: " + JSON.stringify(r));
+    }
+  }
+
+  // ---- B. Cards that arrived empty are filled from the real entities (power sensors in W), with and without the Energy settings; nothing invented.
+  {
+    const P = (v, extra) => S(v, { device_class: "power", unit_of_measurement: "W", ...extra });
+    const st = { "sensor.house_grid_power": P(800), "sensor.roof_solar_power": P(1500), "sensor.stor_battery_power": P(-300), "sensor.stor_soc": S(55, { device_class: "battery", unit_of_measurement: "%" }),
+      "sensor.oven_power": P(0), "sensor.dryer_power": P(0, { unit_of_measurement: "kW" }), "sensor.solar_forecast_power": P(900), "sensor.dryer_energy": S(5, { device_class: "energy", unit_of_measurement: "kWh" }),
+      "sensor.ev_wallbox_power": P(0), "binary_sensor.ev_wallbox_plug": S("off", { device_class: "plug" }), "binary_sensor.ev_wallbox_charging": S("off", { device_class: "battery_charging" }), "sensor.car_battery": S(70, { device_class: "battery", unit_of_measurement: "%", friendly_name: "My car battery" }),
+      "sensor.hall_motion_battery": S(90, { device_class: "battery", unit_of_measurement: "%" }),
+      "sensor.meter_a": P(50), "sensor.meter_b": P(60), "sensor.rated_power": P(3000), "sensor.grid_hidden_power": P(1) };
+    const mk = (extra) => ({ ...HASS(st, "en"), entities: { "sensor.grid_hidden_power": { entity_id: "sensor.grid_hidden_power", hidden: true }, "sensor.stor_battery_power": { entity_id: "sensor.stor_battery_power", device_id: "d_bat" }, "sensor.stor_soc": { entity_id: "sensor.stor_soc", device_id: "d_bat" } }, devices: {}, areas: {}, ...extra });
+    const stub = (tag, h) => customElements.get(tag).getStubConfig(h);
+    // without any Energy setting: found by the id and the name, power sensors only
+    const noWS = mk({ callWS: async () => { throw new Error("no energy"); } });
+    let r = await stub("sf-energy-flow-card", noWS);
+    if (r.grid !== "sensor.house_grid_power" || r.solar !== "sensor.roof_solar_power" || r.battery_power !== "sensor.stor_battery_power" || r.battery_soc !== "sensor.stor_soc") fail("stub energy flow (no Energy settings): grid, solar, battery power and charge from the power sensors: " + JSON.stringify(r));
+    if (JSON.stringify(r).includes("forecast") || JSON.stringify(r).includes("hidden") || JSON.stringify(r).includes("energy")) fail("stub energy flow: a forecast, a hidden sensor or an energy counter must never be picked: " + JSON.stringify(r));
+    if (!Array.isArray(r.devices) || r.hide_idle !== true) fail("stub energy flow: the plain stub keys stay");
+    r = await stub("sf-reactor-card", { ...HASS({ "sensor.meter_a": P(50), "sensor.meter_b": P(60) }, "en") });
+    if (r.grid || r.solar || r.devices.length) fail("stub energy flow: sensors that say nothing are not guessed: " + JSON.stringify(r));
+    r = await stub("sf-reactor-card", { ...HASS({ "sensor.grid_a_power": P(5), "sensor.grid_b_power": P(6) }, "en") });
+    if (r.grid) fail("stub energy flow: two candidates for the grid -> none picked, the user chooses: " + JSON.stringify(r));
+    // with the Energy settings (recent Home Assistant: stat_rate power sensors), they win over the names
+    const prefs = { energy_sources: [{ type: "grid", flow_from: [{ stat_energy_from: "sensor.x_kwh" }], power: [{ stat_rate: "sensor.meter_a" }] }, { type: "solar", stat_energy_from: "sensor.y_kwh", stat_rate: "sensor.meter_b" }, { type: "battery", stat_rate: "sensor.nope_not_there" }],
+      device_consumption: [{ stat_consumption: "sensor.dryer_energy", stat_rate: "sensor.dryer_power", name: "Dryer" }, { stat_consumption: "sensor.oven_energy" }, { stat_consumption: "sensor.z", stat_rate: "sensor.dryer_energy" }] };
+    const asked = []; const withWS = mk({ callWS: async (m) => { asked.push(m.type); return prefs; } });
+    r = await stub("sf-energy-flow-card", withWS);
+    if (asked.join() !== "energy/get_prefs") fail("stub energy flow: one request to the Energy settings: " + asked.join());
+    if (r.grid !== "sensor.meter_a" || r.solar !== "sensor.meter_b") fail("stub energy flow: the Energy settings' stat_rate sensors win: " + JSON.stringify(r));
+    if (r.battery_power !== "sensor.stor_battery_power") fail("stub energy flow: a stat_rate that does not exist is ignored and the sensors are used instead: " + JSON.stringify(r));
+    if (!r.devices || r.devices.length !== 1 || r.devices[0].entity !== "sensor.dryer_power" || r.devices[0].name !== "Dryer") fail("stub energy flow: devices of the Energy settings that have a power sensor: " + JSON.stringify(r.devices));
+    // a request that never answers must not block the card picker
+    const t0 = Date.now(); r = await stub("sf-energy-flow-card", mk({ callWS: () => new Promise(() => {}) }));
+    if (Date.now() - t0 > 6000 || r.grid !== "sensor.house_grid_power") fail("stub energy flow: an Energy request that never answers falls back to the sensors after a short wait: " + (Date.now() - t0) + " ms, " + JSON.stringify(r));
+    // the stub renders, no "Card to complete"
+    { const el = await mountWith("sf-energy-flow-card", r, noWS); if (/complete|compléter/i.test(sr(el).textContent.slice(sr(el).textContent.lastIndexOf("}")))) fail("stub energy flow: the filled card must not ask to be completed"); el.remove(); }
+    // machines: the other power sensors, one tile each
+    r = await stub("sf-machines-card", noWS);
+    const mt = (r.tiles || []).map((x) => x.entity).sort().join();
+    if (!mt.includes("sensor.dryer_power") || !mt.includes("sensor.oven_power") || mt.includes("sensor.house_grid_power") || mt.includes("sensor.roof_solar_power") || mt.includes("forecast") || mt.includes("stor_battery")) fail("stub device tiles: other power sensors only, never grid, solar, battery, forecast: " + mt);
+    if ((r.tiles || []).length > 6 || !r.tiles.every((x) => x.label && x.kind === "value")) fail("stub device tiles: at most 6, each with a label");
+    // vehicles: charger and car, only when the ids say so
+    r = await stub("sf-vehicles-card", noWS);
+    if (!r.charger || r.charger.power !== "sensor.ev_wallbox_power" || r.charger.connected !== "binary_sensor.ev_wallbox_plug" || r.charger.charging !== "binary_sensor.ev_wallbox_charging") fail("stub vehicles: charger from its sensors: " + JSON.stringify(r));
+    if (!r.cars || r.cars.length !== 1 || r.cars[0].soc !== "sensor.car_battery" || r.cars[0].name !== "My car") fail("stub vehicles: the car whose battery sensor says it is a car (not the motion sensor's battery): " + JSON.stringify(r.cars));
+    r = await stub("sf-vehicles-card", { ...HASS({ "sensor.hall_motion_battery": S(90, { device_class: "battery", unit_of_measurement: "%" }), "sensor.o_power": P(1) }, "en") });
+    if (r.cars.length || Object.keys(r.charger).length) fail("stub vehicles: nothing that looks like a car or a charger -> the plain stub: " + JSON.stringify(r));
+    // wall tablet
+    { const hn = { ...noWS, states: withIds({ ...st, "weather.home": S("sunny"), "binary_sensor.leak": S("off", { device_class: "moisture", friendly_name: "Leak" }), "sensor.rm_t": S(20, { device_class: "temperature", unit_of_measurement: "°C" }), "sensor.house_consumption_power": P(700) }),
+        areas: { lr: { area_id: "lr", name: "Living room" } }, entities: { ...noWS.entities, "sensor.rm_t": { entity_id: "sensor.rm_t", area_id: "lr" } } };
+      r = await stub("sf-ns-card", hn);
+      if (r.weather !== "weather.home" || !r.rooms || r.rooms[0].entity !== "sensor.rm_t" || r.rooms[0].name !== "Living room" || !r.leaks || r.leaks[0].entity !== "binary_sensor.leak" || !r.energy || r.energy.grid !== "sensor.house_grid_power" || r.energy.solar !== "sensor.roof_solar_power" || r.energy.home !== "sensor.house_consumption_power") fail("stub wall tablet: weather, rooms, leaks and live powers: " + JSON.stringify(r));
+      const sw = __SF.SF_REQ["sf-ns-card"](r); if (sw.length) fail("stub wall tablet: filled, nothing to complete: " + sw); }
+    // the cards that cannot be guessed keep their plain stub and say what to do
+    for (const [tag, hint] of [["sf-ledger-card", "common.hint_ledger"], ["sf-setpoints-card", "common.hint_setpoints"], ["sf-energy-flow-card", "common.hint_power"], ["sf-vehicles-card", "common.hint_power"]]) {
+      const plain = JSON.stringify(customElements.get(tag).getStubConfig()), empty = { ...HASS({}, "en"), callWS: async () => ({}) }, got = JSON.stringify(await stub(tag, empty));
+      if (got !== plain) fail(`stub ${tag}: nothing found = the plain stub`);
+      if (!__SF.SF_REQ[tag === "sf-energy-flow-card" ? "sf-reactor-card" : tag === "sf-vehicles-card" ? "sf-hangar-card" : tag]({}).includes(hint)) fail(`stub ${tag}: the help message carries the hint ${hint}`);
+      const el = await mountWith(tag, JSON.parse(plain), empty), tx = sr(el).textContent;
+      if (!/Tip:/.test(tx)) fail(`stub ${tag}: the empty card says what to do ("Tip:") -- ${tx.slice(-160)}`);
+      el.remove();
+    }
+    const cells = await stub("sf-cells-card", noWS); if (JSON.stringify(cells) !== "{}") fail("stub device batteries: nothing to fill, the card lists every battery sensor itself: " + JSON.stringify(cells));
+  }
+
+  // ---- C. The automatic dashboard of a house the strategy cannot read yet says what to do (11 languages); the default views do not change.
+  {
+    const Strat = customElements.get("ll-strategy-dashboard-sf-home"), collect = (root, pred) => { const out = []; const walk = (o) => { if (Array.isArray(o)) o.forEach(walk); else if (o && typeof o === "object") { if (pred(o)) out.push(o); Object.values(o).forEach(walk); } }; walk(root); return out; };
+    const noArea = { ...HASS({ "light.a": S("on"), "cover.garage_door": S("closed"), "sensor.x": S(1) }, "en"), areas: {}, entities: {}, devices: {}, callWS: async () => { throw new Error("no energy"); } };
+    const d = await Strat.generate({}, noArea), paths = d.views.map((v) => v.path).join();
+    if (paths !== "home,system") fail("empty dashboard: only the home and system views, and lights / covers stay on request (never the garage door): " + paths);
+    const md = collect(d.views[0], (o) => o.type === "markdown"), hd = collect(d.views[0], (o) => o.type === "heading" && o.heading === "Getting started");
+    if (md.length !== 1 || !hd.length || !md[0].content.includes("Create your rooms first") || !md[0].content.includes("[Settings → Areas, labels & zones](/config/areas/dashboard) → Areas → Create area") || !md[0].content.includes("[Energy dashboard](/config/energy)")) fail("empty dashboard: the home page says to CREATE the rooms first, with the real Home Assistant names and real links, and what energy / climate / security each need: " + JSON.stringify(md));
+    if (d.views[0].sections[0].cards[1] !== md[0]) fail("empty dashboard: the help comes first on the home page");
+    if (!d.views.every((v) => v.sections.every((s) => s.type === "grid" && s.cards.length))) fail("empty dashboard: every section has cards");
+    // the names are the ones of Home Assistant's own screens in each language (its frontend translations: Areas, labels & zones / Areas / Create area), and the links are real markdown links
+    for (const [lang, name1, name2, name3] of [["fr", "Paramètres → Pièces, étiquettes et zones", "Pièces → Créer une pièce", "tableau de bord Énergie](/config/energy)"], ["de", "Einstellungen → Bereiche, Labels & Zonen", "Bereiche → Bereich erstellen", "Energie-Dashboard](/config/energy)"], ["es", "Configuración → Áreas, etiquetas y zonas", "Áreas → Crear área", "panel de Energía](/config/energy)"],
+      ["nl", "Instellingen → Ruimtes, labels en zones", "Ruimtes → Ruimte aanmaken", "Energie-dashboard](/config/energy)"], ["it", "Impostazioni → Aree, etichette e zone", "Aree → Crea area", "dashboard Energia](/config/energy)"], ["pt", "Configuração → Áreas, rótulos & zonas", "Áreas → Criar área", "painel de Energia](/config/energy)"],
+      ["pl", "Ustawienia → Obszary, strefy i etykiety", "Obszary → Utwórz obszar", "panelu Energia](/config/energy)"], ["ru", "Настройки → Пространства, зоны и ярлыки", "Пространства → Добавить пространство", "панель «Энергия»](/config/energy)"], ["zh", "设置 → 区域、标签与地点", "区域 → 创建区域", "能源仪表盘](/config/energy)"], ["ar", "الإعدادات ← Areas, labels & zones", "المناطق ← إنشاء منطقة", "لوحة الطاقة](/config/energy)"]]) {
+      const l = await Strat.generate({}, { ...noArea, locale: { language: lang }, language: lang }), c = collect(l.views[0], (o) => o.type === "markdown")[0].content;
+      if (!c.includes("[" + name1 + "](/config/areas/dashboard)") || !c.includes(name2) || !c.includes(name3)) fail(`empty dashboard [${lang}]: the help uses Home Assistant's own names and real links: ${c.slice(0, 300)}`);
+      if (/Settings → Areas\b|Ajustes → Áreas|Paramètres → Pièces\)/.test(c)) fail(`empty dashboard [${lang}]: old wrong menu name`);
+    }
+    // some areas but no energy / climate / security: only the second line
+    const some = { ...noArea, areas: { r: { area_id: "r", name: "Room" } }, entities: { "light.a": { entity_id: "light.a", area_id: "r" } } };
+    const s2 = await Strat.generate({}, some), m2 = collect(s2.views[0], (o) => o.type === "markdown");
+    if (m2.length !== 1 || m2[0].content.includes("/config/areas/dashboard") || !/\*\*Energy\*\*.*power sensor/.test(m2[0].content) || !/\*\*Climate\*\*.*humidity/.test(m2[0].content) || !/\*\*Security\*\*.*camera/.test(m2[0].content) || !m2[0].content.includes("Thermometers alone are not enough")) fail("empty dashboard: rooms found, the help says precisely what energy, climate and security each need: " + JSON.stringify(m2));
+    // a healthy house: no help card
+    const ok = { ...some, states: withIds({ "light.a": S("on"), "camera.c": S("idle") }), areas: some.areas };
+    const s3 = await Strat.generate({}, ok); if (collect(s3, (o) => o.type === "markdown").length) fail("empty dashboard: nothing to say when the house is readable (rooms and a camera)");
+  }
+
+  // ---- D. An entity that does not exist is said out loud on the card (all of them missing, or the dashboard is being edited); a healthy card says nothing.
+  {
+    const note = (el) => { const n = sr(el).querySelector(".sf-miss"); return n ? n.firstChild.textContent : ""; }, act = (el) => { const n = sr(el).querySelector(".sf-miss"); return n && n.querySelector("br") ? n.lastChild.textContent : ""; };
+    const hs = { ...HASS({ "sensor.here": S(5, { unit_of_measurement: "W" }), "sensor.here2": S(6, { unit_of_measurement: "W" }) }, "en"), entities: { "sensor.off_one": { entity_id: "sensor.off_one", disabled_by: "user" } } };
+    // all missing: the note is there with no edit mode
+    let el = await mountWith("sf-energy-flow-card", { grid: "sensor.gone", solar: "sensor.gone_too" }, hs);
+    if (!/^2 entities not found: sensor\.gone(_too)?, sensor\.gone(_too)?$/.test(note(el))) fail("missing entities: all of them missing -> a line under the card: '" + note(el) + "'");
+    el.remove();
+    el = await mountWith("sf-energy-flow-card", { grid: "sensor.gone" }, hs);
+    if (note(el) !== "1 entity not found: sensor.gone") fail("missing entities: singular: '" + note(el) + "'");
+    if (sr(el).querySelector(".sf-miss").getAttribute("role") !== "note") fail("missing entities: the line is a note for screen readers");
+    if (act(el) !== "Check the spelling, or pick the entity again in the editor.") fail("missing entities: the line says what to do: '" + act(el) + "'");
+    el.remove();
+    // some missing, not editing: nothing; healthy: nothing
+    el = await mountWith("sf-energy-flow-card", { grid: "sensor.here", solar: "sensor.gone" }, hs); if (note(el)) fail("missing entities: only one of two missing, outside the edit mode -> nothing: " + note(el)); el.remove();
+    el = await mountWith("sf-energy-flow-card", { grid: "sensor.here", solar: "sensor.here2" }, hs); if (note(el)) fail("missing entities: a healthy card says nothing"); el.remove();
+    // no states yet (Home Assistant still loading): nothing
+    el = await mountWith("sf-energy-flow-card", { grid: "sensor.gone" }, { ...HASS({}, "en") }); if (note(el)) fail("missing entities: no states at all (loading) -> nothing"); el.remove();
+    // a card with no entity configured: nothing; hostile text in the id never reaches the page unescaped
+    el = await mountWith("sf-energy-flow-card", { grid: "sensor.<img src=x onerror=alert(1)>" }, hs); if (sr(el).querySelector(".sf-miss img")) fail("missing entities: an id with markup is escaped"); el.remove();
+    // the French text; the 20+ missing: a short list
+    el = await mountWith("sf-energy-flow-card", { grid: "sensor.a1", solar: "sensor.a2", battery_soc: "sensor.a3", battery_power: "sensor.a4", price: "sensor.a5" }, { ...hs, locale: { language: "fr" }, language: "fr" });
+    if (!/^5 entités introuvables : (sensor\.a\d, ){2}sensor\.a\d…$/.test(note(el))) fail("missing entities: French, three names then an ellipsis: '" + note(el) + "'");
+    if (act(el) !== "Vérifiez l'orthographe, ou choisissez de nouveau l'entité dans l'éditeur.") fail("missing entities: French action: '" + act(el) + "'"); el.remove();
+    // edit mode of the dashboard (?edit=1): a partly missing card says so
+    let edited = false; try { history.replaceState(null, "", location.pathname + "?edit=1"); edited = new URLSearchParams(location.search).get("edit") === "1"; } catch (e) { /* file: pages may refuse */ }
+    if (!edited) fail("missing entities: the test page could not set ?edit=1");
+    else {
+      el = await mountWith("sf-energy-flow-card", { grid: "sensor.here", solar: "sensor.gone" }, hs); if (note(el) !== "1 entity not found: sensor.gone") fail("missing entities: in edit mode a partly missing card says so: '" + note(el) + "'"); el.remove();
+      el = await mountWith("sf-energy-flow-card", { grid: "sensor.here", solar: "sensor.here2" }, hs); if (note(el)) fail("missing entities: a healthy card stays silent in edit mode too"); el.remove();
+      history.replaceState(null, "", location.pathname);
+    }
+  }
+
+  // ---- E. Editor labels in plain language: no "YAML : key, key", no "positif = soutirage", and every label has its translations.
+  {
+    const own = Object.prototype.hasOwnProperty, T = __SF.SF_T, FR = __SF.SF_FR2ID;
+    for (const [id, tr] of Object.entries(T)) for (let k = 0; k < tr.length; k++) {
+      if (/YAML\s*:/.test(tr[k]) || /YAML,\s*(e\.g\.|ex\.|in order|dans l)/.test(tr[k])) fail(`editor label ${id} [${k}] explains the option with YAML jargon: ${tr[k]}`);
+      if (id.startsWith("common.") && /\bhp\b|\bhc\b/.test(tr[k]) && !/[（(]hp[)）]|[（(]hc[)）]/.test(tr[k])) fail(`editor label ${id} [${k}] uses hp / hc without saying what they are: ${tr[k]}`);
+    }
+    for (const bad of ["Réseau (positif = soutirage)", "Décision du pilote de charge (texte)", "Verrou (entité lock)", "Appareils suivis (YAML : entity, icon)"]) if (own.call(FR, bad)) fail("editor label still in the old jargon: " + bad);
+    const miss = [];
+    for (const [tag, spec] of Object.entries(__SF.SF_SPECS)) for (const [k, v] of Object.entries(spec.labels || {})) if (typeof v === "string" && !own.call(T, v) && !own.call(FR, v)) miss.push(tag + "." + k);
+    if (miss.length) fail("editor labels with no translation id (shown in French in every language): " + miss.join(", "));
+    const en = (fr) => T[FR[fr]][1];
+    if (en("Puissance du réseau (positive quand la maison en consomme)") !== "Grid power (positive when the house draws from the grid)") fail("editor label: grid power in plain English");
+  }
+
+  // ---- F. The card picker does not call the console buttons card "SF · Controls" (the name of another repository).
+  {
+    const e = (window.customCards || []).find((x) => x.type === "sf-controls-card");
+    if (!e || e.name !== "SF · Button panel") fail("picker: the button panel card is labelled 'SF · Button panel' (English): " + (e && e.name));
+    if (!e || !/Not the SF-Controls repository \(fan, gauge, to-do cards\)\.$/.test(e.description)) fail("picker: the description says SF-Controls is something else: " + (e && e.description));
+    const def = __SF.SF_DEFS.find((d) => d[0] === "sf-console-card"); if (!def || def[2] !== "SF · Button panel") fail("picker: the registry label is 'SF · Button panel'");
+    const names = __SF.SF_T["picker.console_name"]; if (names.length !== 11 || names.some((x) => ["SF · Commandes", "SF · Controls", "SF · Controles", "SF · Steuerung", "SF · Bediening", "SF · Comandi", "SF · Controlos", "SF · Sterowanie", "SF · Управление", "SF · 控制", "SF · التحكم"].includes(x))) fail("picker: no language keeps the old 'Controls' label: " + names.join(" | "));
+    if (names.some((x) => /console|konsol|consola|consolle|консол|控制台|وحدة التحكم/i.test(x))) fail("picker: no language calls it a console (jargon): " + names.join(" | "));
+    if (new Set(names).size !== 11) fail("picker: 11 different labels");
+    if (window.customCards.some((x) => x.type !== "sf-controls-card" && x.name === e.name)) fail("picker: another card has the same label");
+  }
+
+  // ---- H. The red marking of required fields (ha-form shadow DOM) survives a form that changed under it (Web Awesome in Home Assistant 2026.12): it never throws.
+  {
+    const errs0 = window.__errors.length, R = __SF.sfRedReq;
+    const mkForm = (fill) => { const f = document.createElement("div"), sr = f.attachShadow({ mode: "open" }); fill(sr, f); document.body.appendChild(f); return [f, sr]; };
+    // 1. a simulated ha-form whose fields carry no `required` at all (property or attribute): nothing is marked, nothing breaks
+    let [f1, s1] = mkForm((sr) => { const w = document.createElement("div"); w.innerHTML = "<wa-input label='x'></wa-input><wa-select></wa-select>"; sr.appendChild(w); });
+    try { R(f1); } catch (e) { fail("required marking: threw on a form without any required attribute: " + e); }
+    await wait(200);
+    if (s1.querySelector("[sf-req]")) fail("required marking: nothing is required, nothing may be marked");
+    // 2. only the attribute (no property), inside a nested simulated ha-form
+    [f1, s1] = mkForm((sr) => { const inner = document.createElement("ha-form"); const isr = inner.attachShadow({ mode: "open" }); const a = document.createElement("div"); a.setAttribute("required", ""); a.id = "a"; isr.appendChild(a); sr.appendChild(inner); });
+    try { R(f1); } catch (e) { fail("required marking: threw on a nested form: " + e); }
+    await wait(200);
+    if (!s1.querySelector("ha-form").shadowRoot.querySelector("#a[sf-req]")) fail("required marking: a required attribute inside a nested ha-form is marked");
+    // 3. hostile shapes: no shadow root, a thenable that rejects, getters that throw, elements that answer nothing, a root without querySelectorAll
+    const odd = [
+      null, undefined, 5, "form", {}, document.createElement("div"),
+      { get shadowRoot() { throw new Error("no shadow"); }, updateComplete: Promise.resolve() },
+      { shadowRoot: {}, updateComplete: Promise.reject(new Error("never ready")), addEventListener() { throw new Error("no events"); } },
+      { shadowRoot: { children: null, querySelectorAll: () => [{ get required() { throw new Error("x"); }, hasAttribute() { throw new Error("y"); } }, {}, null] }, updateComplete: { then(a, b) { b(new Error("thenable")); } } },
+      { shadowRoot: { querySelectorAll: () => { throw new Error("detached"); } }, addEventListener() {} },
+    ];
+    for (const [i, f] of odd.entries()) { try { R(f); } catch (e) { fail(`required marking: threw on an unexpected form #${i}: ${e}`); } }
+    // a ha-form that nests itself, without end: depth is bounded
+    { const f = document.createElement("ha-form"); const sr = f.attachShadow({ mode: "open" }); const inner = document.createElement("ha-form"); sr.appendChild(inner);
+      const loop = (n, depth) => { const r = n.attachShadow ? n.attachShadow({ mode: "open" }) : null; if (r && depth < 10) { const c = document.createElement("ha-form"); r.appendChild(c); loop(c, depth + 1); } }; loop(inner, 0);
+      document.body.appendChild(f); try { R(f); } catch (e) { fail("required marking: threw on deeply nested forms: " + e); } await wait(200); f.remove(); }
+    await wait(300);
+    if (window.__errors.length > errs0) fail("required marking: errors raised later (timers, observers, promises): " + window.__errors.slice(errs0).join(" | "));
+    window.__errors.length = errs0;
+  }
+
+  // ---- G. Readability and touch: 12 px text, targets, the canonical colour tokens of the SF family.
+  {
+    const css = async (tag) => { const el = await mountWith(tag, FULL[tag], HASS(base, "en")); const c = sr(el).querySelector("style").textContent; el.remove(); return c; };
+    const base0 = await css("sf-health-card");
+    if (!/@media \(pointer: coarse\) \{ \.btn \{ min-height:44px; min-width:44px; box-sizing:border-box; \} \}/.test(base0)) fail("touch: on a touch screen every button is at least 44 x 44 px");
+    // fine pointer: the compact controls are not tiny any more (they were 22 px high)
+    const size = async (tag, cfg, sel, w) => { const box = document.createElement("div"); box.style.cssText = `width:${w}px;position:absolute;left:0;top:0`; document.body.appendChild(box);
+      const el = document.createElement(tag); el.setConfig(cfg); box.appendChild(el); el.hass = HASS(base, "en"); await wait(60); const b = sr(el).querySelector(sel); const r = b && b.getBoundingClientRect(); box.remove(); return r; };
+    let r = await size("sf-setpoints-card", FULL["sf-setpoints-card"], ".st .btn", 900); if (!r || r.height < 32 || r.width < 32) fail("touch: the set point +/- buttons are at least 32 px: " + (r && r.width + "x" + r.height));
+    r = await size("sf-climate-card", FULL["sf-climate-card"], ".ctl .btn", 500); if (!r || r.height < 30 || r.width < 40) fail("touch: the climate +/- buttons are at least 40 x 30 px: " + (r && r.width + "x" + r.height));
+    // rendered text: nothing under 12 px, whatever the CSS says (a <small> or an em-sized child shrinks the text of its parent: "417 GB free" was 10 px). The wall tablet card is a wall screen, excluded like in the lint.
+    {
+      const small = new Set();
+      for (const tag of Object.keys(FULL)) {
+        if (!customElements.get(tag) || tag === "sf-ns-card") continue;
+        const el = await mountWith(tag, JSON.parse(JSON.stringify(FULL[tag])), HASS(base, "en"));
+        const w = document.createTreeWalker(sr(el), NodeFilter.SHOW_TEXT);
+        for (let n = w.nextNode(); n; n = w.nextNode()) {
+          const e = n.parentElement; if (!e || /^(STYLE|SCRIPT)$/.test(e.tagName) || !n.textContent.trim() || e.closest("svg")) continue;
+          const r = e.getBoundingClientRect(), cs = getComputedStyle(e); if (!r.width || cs.display === "none") continue;
+          if (parseFloat(cs.fontSize) < 12) small.add(`${tag}: ${parseFloat(cs.fontSize)}px "${n.textContent.trim().slice(0, 24)}" <${e.localName}.${e.className}>`);
+        }
+        el.remove();
+      }
+      if (small.size) fail("text under 12 px once rendered: " + [...small].slice(0, 8).join(" | "));
+    }
+    // colour tokens
+    const host = async (theme) => { const el = await mountWith("sf-health-card", { ...FULL["sf-health-card"], theme }, HASS(base, "en")); const cs = getComputedStyle(el); const o = { red: cs.getPropertyValue("--sf-red").trim(), cyan: cs.getPropertyValue("--sf-cyan").trim(), amber: cs.getPropertyValue("--sf-amber").trim(), redRgb: cs.getPropertyValue("--sf-red-rgb").trim(), cyanRgb: cs.getPropertyValue("--sf-cyan-rgb").trim(), amberRgb: cs.getPropertyValue("--sf-amber-rgb").trim() }; el.remove(); return o; };
+    const dk = await host("dark"), lt = await host("light");
+    if (dk.red !== "#ff4d6a" || dk.redRgb !== "255 77 106") fail("tokens: the red of the dark theme is the canonical #ff4d6a (255 77 106): " + JSON.stringify(dk));
+    if (lt.cyan !== "#006f84" || lt.cyanRgb !== "0 111 132" || lt.amber !== "#9a5700" || lt.amberRgb !== "154 87 0") fail("tokens: the light theme cyan and amber are the canonical #006f84 / #9a5700: " + JSON.stringify(lt));
+    // the measured contrast of those tokens on the card backgrounds (a real render, not the lint's constants)
+    const hx = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16)), lum = (c) => { const x = c.map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * x[0] + 0.7152 * x[1] + 0.0722 * x[2]; }, cr = (a, b) => { const A = lum(a), B = lum(b); return (Math.max(A, B) + 0.05) / (Math.min(A, B) + 0.05); };
+    for (const [name, th, tok, bgs] of [["dark red", dk, "red", ["#0d2440", "#06101d", "#03080f"]], ["light cyan", lt, "cyan", ["#fbfdff", "#eef5fb", "#e2edf6"]], ["light amber", lt, "amber", ["#fbfdff", "#eef5fb", "#e2edf6"]]])
+      for (const bg of bgs) { const c = cr(hx(th[tok]), hx(bg)); if (c < 4.5) fail(`tokens: ${name} ${th[tok]} on ${bg} has contrast ${c.toFixed(2)} (< 4.5)`); }
+  }
+  // ---- I. The second round of the first-time-user test: tip with no power sensor, format of the "advanced" fields, plain labels, banner, vehicles, climate.
+  {
+    const LANGS = ["fr", "en", "es", "de", "nl", "it", "pt", "pl", "ru", "zh", "ar"], T = __SF.SF_T;
+    const text = (el) => [...sr(el).children].filter((c) => c.tagName !== "STYLE").map((c) => c.textContent).join(" ").replace(/\s+/g, " ");
+    const DOC = "https://github.com/khrom06/SF-Cards/blob/main/docs/cards.md#which-sensors-does-a-card-need";
+    // 1. A house without any power sensor: the tip says so (and links to the page about sensors) instead of telling to pick one.
+    {
+      const noPower = (lang) => HASS({ "sensor.t": S(20, { device_class: "temperature", unit_of_measurement: "°C" }), "sensor.e": S(5, { device_class: "energy", unit_of_measurement: "kWh" }) }, lang);
+      const withPower = HASS({ "sensor.p": S(300, { device_class: "power", unit_of_measurement: "W" }) }, "en");
+      for (const tag of ["sf-energy-flow-card", "sf-vehicles-card"]) {
+        for (const [li, lang] of LANGS.entries()) {
+          const el = await mountWith(tag, {}, noPower(lang)), t = text(el), want = T["common.hint_nopower"][li];
+          if (!t.includes(want)) fail(`no power sensor: ${tag} [${lang}] says that no power sensor was found: ${t.slice(-260)}`);
+          if (t.includes(T["common.hint_power"][li])) fail(`no power sensor: ${tag} [${lang}] still tells to pick one`);
+          const a = sr(el).querySelector("a");
+          if (!a || a.getAttribute("href") !== DOC || a.target !== "_blank" || !/noopener/.test(a.rel) || a.textContent !== T["common.sensors_doc"][li]) fail(`no power sensor: ${tag} [${lang}] links to the page about sensors: ${a && a.outerHTML}`);
+          el.remove();
+        }
+        let el = await mountWith(tag, {}, withPower); if (!text(el).includes("pick power sensors (in W)") || text(el).includes("No power sensor") || sr(el).querySelector("a")) fail(`no power sensor: ${tag} with a power sensor keeps the usual tip`); el.remove();
+        el = await mountWith(tag, {}, HASS({}, "en")); if (text(el).includes("No power sensor") || sr(el).querySelector("a")) fail(`no power sensor: ${tag} claims nothing while Home Assistant has no entity yet`); el.remove();
+      }
+      const ed = document.createElement("sf-energy-flow-card-editor"); ed.hass = noPower("en"); ed.setConfig({}); document.body.appendChild(ed); await wait(60);
+      const req = ed.shadowRoot.querySelector(".req"); if (!req || !req.textContent.includes("No power sensor (W) found") || !req.querySelector(`a[href="${DOC}"]`)) fail("no power sensor: the editor banner says it too, with the link: " + (req && req.innerHTML));
+      ed.remove();
+    }
+    // 2. The "advanced" fields say what to type: a copyable example under the field, in the language of the user.
+    const forms = async (tag, hass, cfg) => {
+      const ed = document.createElement(tag + "-editor"); ed.hass = hass; ed.setConfig(cfg || {}); document.body.appendChild(ed); await wait(80);
+      const out = [], walk = (r) => { for (const f of r.querySelectorAll("ha-form")) out.push(f); for (const e of r.querySelectorAll("*")) if (e.shadowRoot) walk(e.shadowRoot); }; walk(ed.shadowRoot);
+      return { ed, out };
+    };
+    const names = (f) => { const o = []; const w = (x) => { for (const y of x || []) { if (y && y.name) o.push(y.name); if (y && y.schema) w(y.schema); } }; w(f.schema); return o; };
+    {
+      const cases = [["sf-ns-card", "day", "fieldhelp.ns_day", "{import: sensor.grid_energy_import, export: sensor.grid_energy_export, solar: sensor.solar_energy_total, hp: 0.18, hc: 0.14, hc_hours: [[0, 6], [22, 24]]}"], ["sf-ns-card", "devices", "fieldhelp.ns_devices", "[{name: Heat pump, entity: sensor.heat_pump_power, icon: mdi:heat-pump}, {name: Dryer, entity: sensor.dryer_power, icon: mdi:tumble-dryer}]"],
+        ["sf-assistant-card", "phases", "fieldhelp.phases", "{idle: idle, busy: thinking}"], ["sf-radiators-card", "preset_labels", "fieldhelp.preset_labels", "{away: Frost protection, eco: Night}"], ["sf-radiators-card", "presets", "fieldhelp.presets", "[comfort, eco, away]"],
+        ["sf-vehicles-card", "connected_states", "fieldhelp.states_connected", "[connected, plugged_in]"], ["sf-vehicles-card", "charging_states", "fieldhelp.states_charging", "[charging]"], ["sf-home-banner-card", "home_states", "fieldhelp.states_home", "[home, Cabin]"]];
+      for (const [tag, field, id, example] of cases) for (const [li, lang] of LANGS.entries()) {
+        const { ed, out } = await forms(tag, HASS({}, lang), { radiators: [{ name: "R", climate: "climate.a" }] }), f = out.find((x) => names(x).includes(field));
+        if (!f) { fail(`field help: ${tag}.${field} [${lang}]: the field is not in any form of the editor`); ed.remove(); continue; }
+        const h = f.computeHelper({ name: field });
+        if (h !== T[id][li]) fail(`field help: ${tag}.${field} [${lang}] shows its helper text: ${JSON.stringify(h)}`);
+        if (!h.includes(example)) fail(`field help: ${tag}.${field} [${lang}] carries the copyable example ${example}: ${h}`);
+        if (f.computeHelper({ name: "title" }) === h) fail(`field help: ${tag}: another field gets the same helper`);
+        ed.remove();
+      }
+      // the examples are YAML flow collections: brackets balance
+      for (const [, , id, example] of cases) { let d = 0, ok = true; for (const ch of example) { if ("[{".includes(ch)) d++; if ("]}".includes(ch)) d--; if (d < 0) ok = false; } if (d !== 0 || !ok) fail(`field help: the example of ${id} has unbalanced brackets: ${example}`); }
+    }
+    // 10, 12, 16. Plain labels: no "(climate entity)", "Mode entity", "(regex)", "pilot-wire", "(hp)", untranslated "Swap", English colour names in the other languages.
+    {
+      for (const [id, tr] of Object.entries(T)) if (/\((?:climate|weather) entity\)|\bMode entity\b|\(regex\)|pilot-wire|\((?:hp|hc)\)|Preset names \(advanced, e\.g\./.test(tr[1])) fail(`editor label ${id} still uses jargon: ${tr[1]}`);
+      const sw = T["host_ed.swap"]; for (const [li, lang] of LANGS.entries()) if (lang !== "en" && lang !== "ru" && sw[li] === "Swap (%)") fail("editor label: Swap (%) is translated in " + lang);
+      const ac = T["look.accent"]; for (const [li, lang] of LANGS.entries()) { if (lang === "en") continue; if (!/amber = .+green = .+pink = .+red = /.test(ac[li])) fail(`colour names are explained in ${lang}: ${ac[li]}`); }
+      if (!/^Accent colour \(amber, green, pink, red or #rrggbb\)$/.test(ac[1])) fail("accent label in English");
+      // the wall tablet editor: "weather" and "outdoor" are labelled, in every language, like the same fields of the welcome banner
+      for (const [li, lang] of LANGS.entries()) {
+        const { ed, out } = await forms("sf-ns-card", HASS({}, lang)), f = out.find((x) => names(x).includes("weather"));
+        if (!f) { fail("ns editor: no form with the weather field"); ed.remove(); continue; }
+        if (f.computeLabel({ name: "weather" }) !== T["common.weather"][li] || f.computeLabel({ name: "outdoor" }) !== T["common.outdoor_temperature"][li]) fail(`ns editor [${lang}]: weather / outdoor are labelled: ${f.computeLabel({ name: "weather" })} / ${f.computeLabel({ name: "outdoor" })}`);
+        ed.remove();
+      }
+    }
+    // 6, 7. The welcome banner: no "No check configured" block; the outdoor temperature falls back to the weather entity.
+    {
+      const bann = async (cfg, st, lang) => { const el = await mountWith("sf-home-banner-card", cfg, HASS(st, lang || "en")); const t = text(el), nost = !!sr(el).querySelector(".top.nost"), status = !!sr(el).querySelector(".status"); el.remove(); return { t, nost, status }; };
+      const wx = { "weather.home": S("sunny", { temperature: 12, temperature_unit: "°C" }) };
+      let r = await bann({ weather: "weather.home", people: [] }, wx);
+      if (/No check configured|none_configured/.test(r.t) || r.status || !r.nost) fail("banner: with nothing to check the middle block is not shown: " + JSON.stringify(r));
+      if (!/12(\.0)?°/.test(r.t)) fail("banner: without an outdoor sensor the weather temperature is shown: " + r.t);
+      r = await bann({ weather: "weather.home", outdoor: "sensor.out", people: [] }, { ...wx, "sensor.out": S(7.5, { unit_of_measurement: "°C" }) });
+      if (!/7\.5°/.test(r.t) || /12(\.0)?°/.test(r.t)) fail("banner: the outdoor sensor wins over the weather: " + r.t);
+      r = await bann({ weather: "weather.home", outdoor: "sensor.out", people: [] }, { ...wx, "sensor.out": S("unavailable") });
+      if (/12(\.0)?°/.test(r.t)) fail("banner: a configured outdoor sensor that is unavailable is not replaced by another number: " + r.t);
+      r = await bann({ weather: "weather.home", people: [] }, { "weather.home": S("unavailable") });
+      if (/\d°/.test(r.t.replace(/\d\d:\d\d.*?(?=Outside|OUTSIDE|$)/i, ""))) fail("banner: a weather entity with no data gives no temperature: " + r.t);
+      r = await bann({ weather: "weather.home", leaks: ["binary_sensor.leak"], people: [] }, { ...wx, "binary_sensor.leak": S("off", { device_class: "moisture" }) });
+      if (!r.status || r.nost || !/All normal/i.test(r.t)) fail("banner: with a leak sensor the block says all is normal: " + JSON.stringify(r));
+      if (T["bridge.none_configured"]) fail("banner: the text \"No check configured\" is gone");
+    }
+    // 9. The vehicles card: a plugged cable and no car says what to do; no "— km range" line without a range sensor.
+    {
+      const st = { "binary_sensor.plug": S("on"), "sensor.soc": S(60, { unit_of_measurement: "%", device_class: "battery" }), "sensor.km": S(180, { unit_of_measurement: "km" }) };
+      for (const [li, lang] of LANGS.entries()) {
+        const el = await mountWith("sf-vehicles-card", { charger: { connected: "binary_sensor.plug" } }, HASS(st, lang)); const t = text(el);
+        if (!t.includes(T["hangar.car_not_identified_by_ha"][li])) fail(`vehicles [${lang}]: cable plugged and no car says what to do: ${t.slice(-200)}`);
+        el.remove();
+      }
+      let el = await mountWith("sf-vehicles-card", { cars: [{ name: "Zoe", soc: "sensor.soc" }] }, HASS(st, "en")); if (sr(el).querySelector(".km") || /range/.test(text(el))) fail("vehicles: a car without a range sensor shows no range line: " + text(el)); el.remove();
+      el = await mountWith("sf-vehicles-card", { cars: [{ name: "Zoe", soc: "sensor.soc", range: "sensor.km" }] }, HASS(st, "en")); if (!sr(el).querySelector(".km") || !/180 km range/.test(text(el))) fail("vehicles: a car with a range sensor shows its range: " + text(el)); el.remove();
+      el = await mountWith("sf-vehicles-card", { cars: [{ name: "Zoe", soc: "sensor.soc", range: "sensor.gone" }] }, HASS(st, "en")); if (!sr(el).querySelector(".km")) fail("vehicles: a configured but unavailable range sensor still shows its line (—)"); el.remove();
+    }
+    // 11. (minor) The Energy settings are asked once per connection and minute: three card pickers, one request; a failing or silent connection is not waited for again.
+    {
+      let n = 0; const prefs = { energy_sources: [{ type: "grid", stat_rate: "sensor.p" }] }, call = async () => { n++; return prefs; };
+      const st = { "sensor.p": S(300, { device_class: "power", unit_of_measurement: "W" }) }, mk = () => ({ ...HASS(st, "en"), callWS: call });
+      const a = await customElements.get("sf-energy-flow-card").getStubConfig(mk()), b = await customElements.get("sf-vehicles-card").getStubConfig(mk()), c = await customElements.get("sf-machines-card").getStubConfig(mk());
+      if (n !== 1) fail(`stub: energy/get_prefs asked ${n} times for three cards on the same connection (one expected)`);
+      if (a.grid !== "sensor.p") fail("stub: the cached answer is used: " + JSON.stringify(a));
+      let m = 0; const bad = async () => { m++; throw new Error("no"); }, hb = () => ({ ...HASS(st, "en"), callWS: bad });
+      await customElements.get("sf-energy-flow-card").getStubConfig(hb()); const t0 = Date.now(); await customElements.get("sf-energy-flow-card").getStubConfig(hb());
+      if (m !== 1) fail(`stub: a failing energy/get_prefs is not asked again within the minute (${m} calls)`);
+    }
+    // 4. The climate card: the - / + buttons are inert (greyed out, no action) when the number they change does not exist.
+    {
+      const st = { "climate.a": S("heat", { current_temperature: 20, temperature: 21, hvac_action: "heating" }), "input_number.t": S(21, { min: 5, max: 30, step: 0.5 }), "sensor.ta": S(20, { unit_of_measurement: "°C" }) };
+      const el = await mountWith("sf-climate-card", { rooms: [{ name: "Here", climate: "climate.a", temp: "sensor.ta", target: "input_number.t" }, { name: "Gone", climate: "climate.a", temp: "sensor.ta", target: "input_number.gone" }, { name: "None", climate: "climate.a", temp: "sensor.ta" }] }, HASS(st, "en"));
+      const rooms = [...sr(el).querySelectorAll(".room")]; if (rooms.length !== 3) fail("climate: three rooms rendered: " + rooms.length);
+      const pm = (r) => [...r.querySelectorAll(".ctl .btn")];
+      if (!pm(rooms[0]).length || pm(rooms[0]).some((b) => b.classList.contains("dis") || !b.hasAttribute("data-call"))) fail("climate: an existing target keeps live - / + buttons");
+      for (const k of [1, 2]) if (pm(rooms[k]).length !== 2 || pm(rooms[k]).some((b) => !b.classList.contains("dis") || b.hasAttribute("data-call") || b.getAttribute("aria-disabled") !== "true")) fail(`climate: room ${k + 1}: a missing target number greys the - / + buttons out and gives them no action`);
+      el.remove();
+    }
+  }
+
+  for (const e of window.__errors) fail(`JavaScript error: ${e}`);
+} catch (e) { fail(`the test crashed: ${e && e.stack || e}`); }
+finally {
+  const out = document.createElement("pre"); out.id = "result";
+  out.textContent = JSON.stringify({ ok: failures.length === 0, failures });
+  document.body.appendChild(out);
+} })();
+</script>

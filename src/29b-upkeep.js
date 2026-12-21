@@ -136,18 +136,18 @@ class SfUpkeepCard extends SfBase {
     return `
       .verdict { display:flex; align-items:center; gap:14px; margin:-2px 0 12px; }
       .verdict .big { font-family:Orbitron,sans-serif; font-size:34px; font-weight:700; line-height:1; color:var(--sf-strong); text-shadow:0 0 14px currentColor; }
-      .verdict .txt { font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:${SF_C.dim}; line-height:1.5; }
+      .verdict .txt { font-size:12px; letter-spacing:.072em; text-transform:uppercase; color:${SF_C.dim}; line-height:1.5; }
       .verdict .txt b { color:var(--sf-strong); letter-spacing:.04em; text-transform:none; font-size:12px; }
       .utl { position:relative; height:46px; margin:18px 4px 22px; }
       .utl .axis { position:absolute; left:0; right:0; top:26px; height:2px; border-radius:1px; background:linear-gradient(90deg, rgb(var(--sf-red-rgb) / .7), rgb(var(--sf-amber-rgb) / .55) var(--soon), rgb(var(--sf-cyan-rgb) / .35)); }
       .utl .now { position:absolute; left:0; top:16px; width:2px; height:22px; background:${SF_C.cyan}; box-shadow:0 0 8px ${SF_C.cyan}; }
       .utl .scan { position:absolute; top:22px; left:0; width:30%; height:10px; background:linear-gradient(90deg, transparent, rgb(var(--sf-cyan-rgb) / .22), transparent); animation:sweep 5s linear infinite; pointer-events:none; }
       @keyframes sweep { from { transform:translateX(-40%); } to { transform:translateX(340%); } }
-      .utl .tick { position:absolute; top:-14px; white-space:nowrap; font-size:9px; color:${SF_C.dim}; transform:translateX(-50%); font-family:'B612 Mono',monospace; }
+      .utl .tick { position:absolute; top:-14px; white-space:nowrap; font-size:12px; color:${SF_C.dim}; transform:translateX(-50%); font-family:'B612 Mono',monospace; }
       .utl .mk { position:absolute; top:19px; width:14px; height:14px; margin-left:-7px; border-radius:50%; background:var(--sf-bg2); border:2px solid currentColor; box-shadow:0 0 10px currentColor; display:grid; place-items:center; }
       .utl .mk ha-icon { --mdc-icon-size:8px; }
       .utl .mk.hot { animation:pulse 1.4s ease-in-out infinite; }
-      .utl .mk .lab { position:absolute; bottom:17px; left:50%; transform:translateX(-50%); max-width:160px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:9px; letter-spacing:.06em; padding:1px 5px; border-radius:6px; background:rgb(var(--sf-bg-rgb) / .8); border:1px solid rgb(from currentColor r g b / .4); }
+      .utl .mk .lab { position:absolute; bottom:17px; left:50%; transform:translateX(-50%); max-width:160px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; letter-spacing:.036em; padding:1px 5px; border-radius:6px; background:rgb(var(--sf-bg-rgb) / .8); border:1px solid rgb(from currentColor r g b / .4); }
       .utl .mk .lab.dn { bottom:auto; top:17px; }
       .utl .mk .lab.l { left:-4px; transform:none; }
       .utl .mk .lab.r { left:auto; right:-4px; transform:none; }
@@ -161,18 +161,20 @@ class SfUpkeepCard extends SfBase {
       .it .ring .tr { fill:none; stroke:rgb(var(--sf-fg-rgb) / .08); stroke-width:4; }
       .it .ring .vl { fill:none; stroke:currentColor; stroke-width:4; stroke-linecap:round; filter:drop-shadow(0 0 3px currentColor); transition:stroke-dasharray .9s ease; }
       .it .ring ha-icon { position:absolute; inset:0; display:grid; place-items:center; --mdc-icon-size:20px; }
-      .it .nm { font-size:13px; color:var(--sf-strong); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-      .it .sb { font-size:10px; letter-spacing:.08em; color:${SF_C.dim}; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      .it .nm { font-size:13px; color:var(--sf-strong); white-space:normal; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+      .it .sb { font-size:12px; letter-spacing:.048em; color:${SF_C.dim}; margin-top:2px; white-space:normal; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
       .it .seg { display:grid; grid-template-columns:repeat(20, 1fr); gap:2px; margin-top:6px; height:6px; }
       .it .seg i { border-radius:1px; background:rgb(var(--sf-fg-rgb) / .07); }
       .it .seg i.on { background:currentColor; box-shadow:0 0 5px currentColor; }
       .it .eta { text-align:right; min-width:62px; }
       .it .eta b { display:block; font-family:Orbitron,sans-serif; font-size:17px; font-weight:700; color:currentColor; text-shadow:0 0 10px currentColor; white-space:nowrap; }
-      .it .eta span { font-size:10px; color:${SF_C.dim}; letter-spacing:.06em; white-space:nowrap; }
+      .it .eta span { font-size:12px; color:${SF_C.dim}; letter-spacing:.036em; white-space:nowrap; }
       .it .rs { margin-left:8px; padding:4px; border-radius:8px; border:1px solid rgb(from currentColor r g b / .35); color:${SF_C.dim}; display:inline-grid; place-items:center; vertical-align:middle; }
-      .it .rs.armed { color:${SF_C.amber}; font-size:10px; padding:4px 8px; }
+      .it .rs.armed { color:${SF_C.amber}; font-size:12px; padding:4px 8px; }
       .it .rs.sent { color:${SF_C.green}; }
       .it .rs.fail { color:${SF_C.red}; }
+      @media (pointer: coarse) { .it .rs { min-width:44px; min-height:44px; box-sizing:border-box; }   /* a finger needs 44 px: the button, and the round marks of the timeline (an invisible 44 px square around the dot) */
+        .utl .mk::before { content:""; position:absolute; left:50%; top:50%; width:44px; height:44px; transform:translate(-50%,-50%); } }
       .it.sev2 .ring { animation:pulse 1.6s ease-in-out infinite; border-radius:50%; }
       .empty { color:${SF_C.dim}; font-size:12px; }`;
   }
@@ -181,7 +183,7 @@ class SfUpkeepCard extends SfBase {
     const horizon = Number(c.horizon) >= 3 ? Math.min(730, Number(c.horizon)) : 30, soon = Number(c.soon) > 0 ? Number(c.soon) : 14;
     const ev = items.map((it, i) => ({ it, i, r: this._eval(it) }))
       .sort((a, b) => (a.r.days ?? 1e9) - (b.r.days ?? 1e9) || b.r.sev - a.r.sev || (a.r.level ?? 101) - (b.r.level ?? 101) || a.i - b.i);
-    const name = (it) => it.name || (this.st(it.entity) && this.st(it.entity).attributes.friendly_name) || it.entity;
+    const name = (it) => it.name || this.entityName(it.entity);
     const due = ev.filter((e) => e.r.days !== null && e.r.days <= horizon), now = ev.filter((e) => e.r.days !== null && e.r.days < 1);
     const top = ev.find((e) => e.r.days !== null);
     const tone = now.length ? SF_C.red : due.some((e) => e.r.days <= soon) ? SF_C.amber : SF_C.green;

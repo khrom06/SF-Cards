@@ -17,17 +17,17 @@ function sfDeprecation(tag) {
 const sfHas = (v) => Array.isArray(v) ? v.length > 0 : !!v;
 const sfBatUsable = (c) => !!(c.soc || c.power || c.entity || (c.batteries || []).some((b) => b && (b.soc || b.power || b.entity)));
 const SF_REQ = {
-  "sf-reactor-card": (c) => (c.grid || c.solar || c.battery_soc || c.battery_power || sfHas(c.batteries) || sfHas(c.devices)) ? [] : ["Au moins une source : réseau, solaire, batterie ou appareil"],
+  "sf-reactor-card": (c) => (c.grid || c.solar || c.battery_soc || c.battery_power || sfHas(c.batteries) || sfHas(c.devices)) ? [] : ["Au moins une source : réseau, solaire, batterie ou appareil", "common.hint_power"],
   "sf-battery-card": (c) => sfBatUsable(c) ? [] : ["Niveau de charge (%) ou puissance (W) d'au moins une batterie"],
-  "sf-climate-card": (c) => (c.rooms || []).some((r) => r && r.climate) ? [] : ["Au moins une pièce avec son thermostat (entité climate)"],
-  "sf-hangar-card": (c) => (sfHas(c.cars) || [c.charger, ...(c.chargers || [])].some((x) => x && ["power", "connected", "charging", "current", "switch", "decision", "mode"].some((k) => sfHas(x[k]))) || sfHas(c.mode)) ? [] : ["Au moins une voiture ou une borne (puissance, branché, en charge)"],
+  "sf-climate-card": (c) => (c.rooms || []).some((r) => r && r.climate) ? [] : ["Au moins une pièce avec son thermostat"],
+  "sf-hangar-card": (c) => (sfHas(c.cars) || [c.charger, ...(c.chargers || [])].some((x) => x && ["power", "connected", "charging", "current", "switch", "decision", "mode"].some((k) => sfHas(x[k]))) || sfHas(c.mode)) ? [] : ["Au moins une voiture ou une borne (puissance, branché, en charge)", "common.hint_power"],
   "sf-console-card": (c) => (c.groups || []).some((g) => g && sfHas(g.items)) ? [] : ["Au moins un groupe avec un élément"],
   "sf-machines-card": (c) => sfHas(c.tiles) ? [] : ["Au moins une tuile"],
   "sf-launcher-card": (c) => sfHas(c.tiles) ? [] : ["Au moins une tuile"],
-  "sf-radiators-card": (c) => (c.radiators || []).some((r) => r && r.climate) ? [] : ["Au moins un radiateur (entité climate)"],
+  "sf-radiators-card": (c) => (c.radiators || []).some((r) => r && r.climate) ? [] : ["Au moins un radiateur"],
   "sf-camera-card": (c) => sfHas(c.cameras) ? [] : ["Au moins une caméra"],
-  "sf-setpoints-card": (c) => sfHas(c.rows) ? [] : ["Au moins une pièce"],
-  "sf-ledger-card": (c) => sfHas(c.devices) ? [] : ["Au moins un appareil"],
+  "sf-setpoints-card": (c) => sfHas(c.rows) ? [] : ["Au moins une pièce", "common.hint_setpoints"],
+  "sf-ledger-card": (c) => sfHas(c.devices) ? [] : ["Au moins un appareil", "common.hint_ledger"],
   "sf-alert-card": (c) => (sfHas(c.leaks) || sfHas(c.doors) || c.alarm || c.ring || c.power || c.snapshot) ? [] : ["Au moins un capteur : fuite, ouvrant, alarme, sonnette ou tension"],
   "sf-trend-card": (c) => (Array.isArray(c.series) ? c.series : []).some((x) => x && x.entity) ? [] : ["Au moins une série"],
   "sf-timeline-card": (c) => (Array.isArray(c.entities) ? c.entities : []).some((x) => x && (typeof x === "string" ? x : x.entity)) ? [] : ["Au moins une entité"],

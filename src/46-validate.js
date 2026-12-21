@@ -25,6 +25,7 @@ function sfNearKey(k, known) {
   for (const c of known) { const dist = sfEditDistance(k.toLowerCase(), c.toLowerCase()); if (dist < bd) { bd = dist; best = c; } }
   return best;
 }
+let sfValidateRefs = null;   // while the card looks for the entities it cannot find: { seen, miss } sets of entity ids
 function sfCheckValue(path, v, f, out) {
   if (v === undefined || v === null || v === "") return;
   const sel = f.selector || {}, bad = (msg) => out.push({ path, msg });
@@ -40,7 +41,11 @@ function sfCheckValue(path, v, f, out) {
     // Only the id format is checked: the domain filter of a selector is a hint for the picker, cards accept other domains (e.g. any numeric entity).
     for (const x of sel.entity.multiple ? (Array.isArray(v) ? v : [v]) : [v]) {
       if (typeof x !== "string" || !SF_ENTITY_RE.test(x)) bad(`'${String(x).slice(0, 40)}' is not an entity id (expected domain.object_id)`);
-      else if (sfValidateStates && !Object.prototype.hasOwnProperty.call(sfValidateStates, x)) bad(sfValidateReg && Object.prototype.hasOwnProperty.call(sfValidateReg, x) ? `'${x.slice(0, 60)}' is disabled in Home Assistant, or its integration is not loaded` : `'${x.slice(0, 60)}' does not exist in Home Assistant (renamed or removed?)`);
+      else if (sfValidateStates) {
+        const here = Object.prototype.hasOwnProperty.call(sfValidateStates, x);
+        if (sfValidateRefs) { sfValidateRefs.seen.add(x); if (!here) sfValidateRefs.miss.add(x); }
+        if (!here) bad(sfValidateReg && Object.prototype.hasOwnProperty.call(sfValidateReg, x) ? `'${x.slice(0, 60)}' is disabled in Home Assistant, or its integration is not loaded` : `'${x.slice(0, 60)}' does not exist in Home Assistant (renamed or removed?)`);
+      }
     }
   } else if (sel.number) {
     const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
@@ -84,6 +89,16 @@ function sfWarnConfig(tag, cfg) {
     console.warn(`SF Cards (${tag}): configuration warning(s) — the card still works as configured\n` + w.map((x) => ` - ${x.path}: ${x.msg}`).join("\n"));
   } catch (e) { /* never break a card for a warning */ }
 }
+// The entity ids a card's configuration names (those its editor offers an entity field for) and the ones Home Assistant does not have: same logic as the
+// validation above, so what the editor banner calls "does not exist" is what the card says. No states yet (Home Assistant is still loading): nothing is said.
+function sfEntityRefs(tag, cfg, states, registry) {
+  const refs = { seen: new Set(), miss: new Set() };
+  sfValidateRefs = refs;
+  try { sfValidate(sfCanon(tag), cfg, states, registry); } catch (e) { /* never break a card */ } finally { sfValidateRefs = null; }
+  return { seen: [...refs.seen], missing: [...refs.miss] };
+}
+// Dashboard edit mode (Home Assistant keeps it in the address: ?edit=1).
+function sfEditMode() { try { return new URLSearchParams(location.search).get("edit") === "1"; } catch (e) { return false; } }
 function sfWarnDeprecated(tag) {
   try {
     const m = sfDeprecation(tag); if (!m || SF_WARNED.has("dep|" + tag)) return; SF_WARNED.add("dep|" + tag);

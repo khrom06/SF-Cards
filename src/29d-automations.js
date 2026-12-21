@@ -59,7 +59,7 @@ class SfAutomationsCard extends SfBase {
     const byItem = Object.create(null); for (const x of tr) (byItem[x.item] = byItem[x.item] || []).push(x);
     const rows = [], count = { ok: 0, warn: 0, bad: 0, off: 0, run: 0 };
     for (const id of ids) {
-      const s = this.st(id), a = (s && s.attributes) || {}, name = a.friendly_name || id;
+      const s = this.st(id), a = (s && s.attributes) || {}, name = this.entityName(id);
       // Last run that really did something (finished or failed); runs stopped by their conditions say nothing about health.
       const runs = (byItem[String(a.id)] || []).sort((p, q) => q.t - p.t), lastRun = runs.find((x) => x.exec === "finished" || x.exec === "error" || x.err);
       const lt = Date.parse(a.last_triggered || ""), running = Number(a.current) > 0;
@@ -69,7 +69,7 @@ class SfAutomationsCard extends SfBase {
       else if (s.state === "off") { sev = "off"; why = this.t("auto.disabled"); }
       else {
         const dead = (rel[id] || []).filter((e) => !e.startsWith("automation.") && (!this.st(e) || this.st(e).state === "unavailable"));
-        if (dead.length) { sev = "warn"; why = this.t("auto.dead", { n: dead.length, e: dead.slice(0, 2).map((e) => (this.st(e) && this.st(e).attributes.friendly_name) || e).join(", ") }); }
+        if (dead.length) { sev = "warn"; why = this.t("auto.dead", { n: dead.length, e: dead.slice(0, 2).map((e) => this.entityName(e)).join(", ") }); }
         else if (staleD > 0 && (!isFinite(lt) || now - lt > staleD * 86400000)) { sev = "warn"; why = isFinite(lt) ? this.t("auto.silent", { n: Math.round((now - lt) / 86400000) }) : this.t("auto.never"); }
       }
       if (running) count.run++;
@@ -89,27 +89,27 @@ class SfAutomationsCard extends SfBase {
       @keyframes spin { to { transform:rotate(360deg); } }
       .dn .mid { position:absolute; inset:0; display:grid; place-content:center; text-align:center; }
       .dn .mid b { font-family:Orbitron,sans-serif; font-size:26px; font-weight:700; color:var(--sf-strong); text-shadow:0 0 12px currentColor; }
-      .dn .mid span { font-size:9px; letter-spacing:.2em; text-transform:uppercase; color:${SF_C.dim}; }
+      .dn .mid span { font-size:12px; letter-spacing:.12em; text-transform:uppercase; color:${SF_C.dim}; }
       .kp { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px; }
       .kp > div { padding:7px 10px; border-radius:9px; border:1px solid rgb(from currentColor r g b / .3); background:rgb(from currentColor r g b / .07); }
       .kp b { display:block; font-family:Orbitron,sans-serif; font-size:18px; color:currentColor; text-shadow:0 0 8px currentColor; }
-      .kp span { font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:${SF_C.dim}; }
+      .kp span { font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:${SF_C.dim}; }
       .kp .live b::after { content:""; display:inline-block; width:7px; height:7px; margin-left:6px; border-radius:50%; background:currentColor; vertical-align:middle; animation:blink 1s ease-in-out infinite; }
       @keyframes blink { 50% { opacity:.2; } }
       .pl { margin-top:14px; }
-      .pl .rw { display:flex; justify-content:space-between; font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:${SF_C.dim}; margin-bottom:5px; }
+      .pl .rw { display:flex; justify-content:space-between; font-size:12px; letter-spacing:.072em; text-transform:uppercase; color:${SF_C.dim}; margin-bottom:5px; }
       .pl svg { display:block; width:100%; height:34px; }
       .pl .base { stroke:rgb(var(--sf-fg-rgb) / .12); stroke-width:1; }
       .pl .r { stroke-width:1.6; stroke-linecap:round; }
       .ls { display:grid; gap:7px; margin-top:14px; }
       .ls .it { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:10px; align-items:center; padding:8px 10px; border-radius:10px; border:1px solid rgb(from currentColor r g b / .25);
         background:linear-gradient(100deg, rgb(from currentColor r g b / .1), transparent 70%); }
-      .ls .nm { font-size:12px; color:var(--sf-strong); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-      .ls .wy { font-size:10px; color:${SF_C.dim}; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-      .ls .ag { font-size:10px; color:${SF_C.dim}; white-space:nowrap; font-family:'B612 Mono',monospace; }
-      .ls .tg { font-size:9px; letter-spacing:.14em; text-transform:uppercase; padding:2px 7px; border-radius:8px; border:1px solid currentColor; font-family:Orbitron,sans-serif; }
+      .ls .nm { font-size:12px; color:var(--sf-strong); white-space:normal; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+      .ls .wy { font-size:12px; color:${SF_C.dim}; margin-top:2px; white-space:normal; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+      .ls .ag { font-size:12px; color:${SF_C.dim}; white-space:nowrap; font-family:'B612 Mono',monospace; }
+      .ls .tg { font-size:12px; letter-spacing:.084em; text-transform:uppercase; padding:2px 7px; border-radius:8px; border:1px solid currentColor; font-family:Orbitron,sans-serif; }
       .allok { margin-top:14px; text-align:center; color:${SF_C.green}; font-size:12px; letter-spacing:.1em; }
-      .more { margin-top:6px; font-size:10px; color:${SF_C.dim}; text-align:right; }
+      .more { margin-top:6px; font-size:12px; color:${SF_C.dim}; text-align:right; }
       .empty { color:${SF_C.dim}; font-size:12px; }`;
   }
   render() {

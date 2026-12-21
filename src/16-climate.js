@@ -32,7 +32,7 @@ class SfClimateCard extends SfBase {
         border:1px solid color-mix(in srgb, var(--hc) 45%, transparent); }
       .room.active { animation: glow 2.4s ease-in-out infinite; }
       @keyframes glow { 50% { box-shadow: 0 0 22px -4px var(--hc), inset 0 0 18px -8px var(--hc); } }
-      .rh { display:flex; align-items:center; gap:6px; min-height:28px; font-family:Orbitron,sans-serif; font-size:11px; letter-spacing:.12em; text-transform:uppercase; }
+      .rh { display:flex; align-items:center; gap:6px; min-height:28px; font-family:Orbitron,sans-serif; font-size:12px; letter-spacing:.072em; text-transform:uppercase; }
       .rh .fl { margin-left:auto; display:flex; gap:6px; align-items:center; }
       .rh .pw { padding:4px 6px; border-radius:50%; }
       .rh ha-icon, .rh .fl { flex-shrink:0; }
@@ -40,11 +40,14 @@ class SfClimateCard extends SfBase {
       .dial svg { width:100%; display:block; }
       .dial .t { position:absolute; left:0; right:0; top:38%; text-align:center; }
       .dial .t b { font-family:Orbitron,sans-serif; font-size:30px; color:var(--sf-strong); text-shadow:0 0 10px var(--hc); }
-      .dial .t small { display:block; font-size:10px; color:${SF_C.dim}; margin-top:2px; letter-spacing:.08em; }
-      .ctl { flex:none; display:grid; grid-template-columns: 36px 1fr 36px; gap:6px; margin-top:4px; align-items:center; }
-      .ctl .btn { padding:6px 0; }
+      .dial .t small { display:block; font-size:12px; color:${SF_C.dim}; margin-top:2px; letter-spacing:.048em; }
+      .ctl { flex:none; display:grid; grid-template-columns: 40px 1fr 40px; gap:6px; margin-top:4px; align-items:center; }
+      .ctl .btn { padding:4px 0; min-height:30px; }
+      .ctl .btn.dis { opacity:.35; cursor:not-allowed; pointer-events:none; }   /* the number it changes does not exist: nothing to press */
+      @media (pointer: coarse) { .ctl { grid-template-columns: 44px 1fr 44px; } .ctl .btn { min-height:44px; }
+        .rh .tp { display:inline-grid; place-items:center; box-sizing:content-box; padding:16px; margin:-16px; } }   /* the small icons of the room header: a 44 px target, the same room on the screen */
       .ctl .tg { text-align:center; font-family:Orbitron,sans-serif; font-size:15px; color:var(--sf-strong); }
-      .ctl .tg small { display:block; font-family:'B612 Mono',monospace; font-size:8px; letter-spacing:.2em; color:${SF_C.dim}; }
+      .ctl .tg small { display:block; font-family:'B612 Mono',monospace; font-size:12px; letter-spacing:.12em; color:${SF_C.dim}; }
       .pw.on { color:var(--hc); border-color:var(--hc); box-shadow:0 0 10px -2px var(--hc); }
       .extras { flex:none; display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; padding-top:12px; border-top:1px dashed rgb(var(--sf-cyan-rgb) / .18); }`;
   }
@@ -93,8 +96,8 @@ class SfClimateCard extends SfBase {
     const on = mode !== "off";
     return `<div class="room ${this.esc(active ? "active" : "")}" style="--hc:${this.esc(hc)}">
       <div class="rh">${this.icon(r.icon || "mdi:home", 16, hc)}<span>${this.esc(r.name)}</span>
-        <span class="fl">${win ? `<span class="click" data-e="${this.esc(r.window)}" title="${this.esc(this.t("climate.window_open"))}">${this.icon("mdi:window-open-variant", 16, SF_C.amber)}</span>` : ""}
-        ${r.regul ? `<span class="click" data-e="${this.esc(r.regul)}" title="${this.esc(this.t("climate.auto_regulation"))}">${this.icon(auto ? "mdi:robot" : "mdi:robot-off", 16, auto ? SF_C.green : SF_C.grey)}</span>` : ""}
+        <span class="fl">${win ? `<span class="click tp" data-e="${this.esc(r.window)}" title="${this.esc(this.t("climate.window_open"))}">${this.icon("mdi:window-open-variant", 16, SF_C.amber)}</span>` : ""}
+        ${r.regul ? `<span class="click tp" data-e="${this.esc(r.regul)}" title="${this.esc(this.t("climate.auto_regulation"))}">${this.icon(auto ? "mdi:robot" : "mdi:robot-off", 16, auto ? SF_C.green : SF_C.grey)}</span>` : ""}
         <span class="btn pw ${this.esc(on ? "on" : "")}" title="${this.esc(this.t("climate.turn_the_room_on_off"))}" ${c.switch_script ? this.call(c.switch_script, { regulation: r.regul, climat: r.climate }) : this.call(on ? "climate.turn_off" : "climate.turn_on", { entity_id: r.climate })}>${this.icon("mdi:power", 15)}</span></span></div>
       <div class="dial click" data-e="${this.esc(r.climate)}">
         <svg viewBox="0 0 120 112">${marks}
@@ -105,9 +108,9 @@ class SfClimateCard extends SfBase {
           <small>${this.icon(mIco, 11, hc)} ${mode === "off" ? mTxt : active ? mTxt : this.t("common.idle_2")}${hum !== null ? ` · ${Math.round(hum)} %` : ""}</small></div>
       </div>
       <div class="ctl">
-        <span class="btn" ${this.call("input_number.decrement", { entity_id: r.target })}>−</span>
+        <span class="btn${this.st(r.target) ? "" : " dis"}" ${this.st(r.target) ? this.call("input_number.decrement", { entity_id: r.target }) : 'aria-disabled="true"'}>−</span>
         <div class="tg click" data-e="${this.esc(r.target)}"><small>${this.t("common.target")}</small>${tgt === null ? "—" : this.nf(tgt, 1) + "°"}</div>
-        <span class="btn" ${this.call("input_number.increment", { entity_id: r.target })}>+</span>
+        <span class="btn${this.st(r.target) ? "" : " dis"}" ${this.st(r.target) ? this.call("input_number.increment", { entity_id: r.target }) : 'aria-disabled="true"'}>+</span>
       </div></div>`;
   }
   render() {

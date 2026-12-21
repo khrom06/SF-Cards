@@ -22,15 +22,15 @@ class SfConsoleCard extends SfBase {
   css() {
     return `
       .groups { display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:14px; }
-      .grp h4 { margin:0 0 8px; font-family:Orbitron,sans-serif; font-weight:500; font-size:10px; letter-spacing:.2em;
+      .grp h4 { margin:0 0 8px; font-family:Orbitron,sans-serif; font-weight:500; font-size:12px; letter-spacing:.12em;
         color:${SF_C.cyan}; display:flex; align-items:center; gap:6px; }
       .grp h4::after { content:""; flex:1; height:1px; background:linear-gradient(90deg, rgb(var(--sf-cyan-rgb) / .35), transparent); }
       .items { display:grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap:8px; }
       .it { position:relative; display:flex; flex-direction:column; align-items:flex-start; gap:6px; padding:10px;
         border-radius:10px; border:1px solid rgb(var(--sf-cyan-rgb) / .16); background:rgb(var(--sf-cyan-rgb) / .035); min-height:62px; }
       .it[data-hold], .it [data-hold], .it[data-hold-nav], .it [data-hold-nav] { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }   /* a long press must not start a text selection */
-      .it .nm { font-size:11px; color:${SF_C.text}; line-height:1.2; }
-      .it .sv { font-size:10px; color:${SF_C.dim}; }
+      .it .nm { font-size:12px; color:${SF_C.text}; line-height:1.2; }
+      .it .sv { font-size:12px; color:${SF_C.dim}; }
       .it.on { border-color:var(--ac, ${SF_C.amber}); background: linear-gradient(160deg, color-mix(in srgb, var(--ac, ${SF_C.amber}) 22%, transparent), transparent);
         box-shadow: 0 0 14px -4px var(--ac, ${SF_C.amber}); }
       .it.on ha-icon { color:var(--ac, ${SF_C.amber}); filter: drop-shadow(0 0 4px var(--ac, ${SF_C.amber})); }
@@ -47,7 +47,7 @@ class SfConsoleCard extends SfBase {
       :host([theme="light"]) .it.dead { opacity:.6; }
       .wide { grid-column: 1 / -1; min-height:0; }
       .row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-      .row .grow { flex:1; min-width:90px; }
+      .row .grow { flex:1; min-width:64px; }
       .big { font-family:Orbitron,sans-serif; font-size:18px; color:var(--sf-strong); }`;
   }
   _item(x) {
@@ -114,7 +114,7 @@ class SfConsoleCard extends SfBase {
         return `<div class="it wide ${this.esc(dead ? "dead" : "")}"><div class="row"><span class="click" data-e="${this.esc(x.entity)}">${ic("mdi:tune-vertical")}</span>
           <div class="grow"><div class="nm">${this.esc(x.label)}</div></div>
           <span class="btn" ${v === null ? "" : go(-1)}>−</span>
-          <span class="big click" data-e="${this.esc(x.entity)}" style="min-width:64px;text-align:center;font-size:15px">${v === null ? "—" : this.nf(v, x.digits ?? (step < 1 ? 1 : 0))}<span class="sv"> ${this.esc(x.unit ?? this.unit(x.entity))}</span></span>
+          <span class="big click" data-e="${this.esc(x.entity)}" style="min-width:52px;text-align:center;font-size:15px">${v === null ? "—" : this.nf(v, x.digits ?? (step < 1 ? 1 : 0))}<span class="sv"> ${this.esc(x.unit ?? this.unit(x.entity))}</span></span>
           <span class="btn" ${v === null ? "" : go(1)}>+</span></div></div>`;
       }
       case "select": {

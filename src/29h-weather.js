@@ -78,19 +78,19 @@ class SfWeatherCard extends SfBase {
       .now .t { font-family:Orbitron,sans-serif; font-size:30px; line-height:1; color:var(--sf-strong); white-space:nowrap; }
       .now .t i { font-style:normal; font-size:13px; color:${SF_C.dim}; margin-left:4px; }
       .now .cd { margin-top:5px; color:${SF_C.text}; font-size:12px; }
-      .kp { display:flex; flex-wrap:wrap; gap:6px 18px; margin-top:12px; font-size:11px; color:${SF_C.dim}; }
+      .kp { display:flex; flex-wrap:wrap; gap:6px 18px; margin-top:12px; font-size:12px; color:${SF_C.dim}; }
       .kp b { font-weight:400; color:${SF_C.text}; }
       .kp .fr, .kp .fr b { color:${SF_C.amber}; }
       .st { display:grid; grid-template-columns:repeat(var(--n,6),minmax(0,1fr)); gap:6px; margin-top:14px; }
       .st > div { min-width:0; display:flex; flex-direction:column; align-items:center; gap:5px; padding:8px 2px; border-radius:8px; border:1px solid rgb(var(--sf-cyan-rgb) / .14); background:rgb(var(--sf-cyan-rgb) / .04); }
-      .st .h { font-size:10px; color:${SF_C.dim}; white-space:nowrap; text-transform:capitalize; }
+      .st .h { font-size:12px; color:${SF_C.dim}; white-space:nowrap; text-transform:capitalize; }
       .st .v { font-family:Orbitron,sans-serif; font-size:13px; color:var(--sf-strong); white-space:nowrap; }
-      .st .lo { font-size:11px; color:${SF_C.dim}; }
-      .st .r { font-size:10px; color:var(--sf-cool); min-height:12px; }
+      .st .lo { font-size:12px; color:${SF_C.dim}; }
+      .st .r { font-size:12px; color:var(--sf-cool); min-height:12px; }
       .st ha-icon { color:${SF_C.cyan}; }
       .st .sun ha-icon { color:${SF_C.amber}; }
       .nr .ck { flex:1 1 100%; } .nr .ck .tm { font-size:30px; white-space:normal; } .nr .now .t { font-size:24px; } .nr.wx { gap:10px 14px; }
-      .nf { margin-top:12px; font-size:11px; color:${SF_C.dim}; }`;
+      .nf { margin-top:12px; font-size:12px; color:${SF_C.dim}; }`;
   }
   render() {
     const c = this._config, id = this._wid(), s = this.st(id), ok = this.ok(id), a = (s && s.attributes) || {}, now = new Date();

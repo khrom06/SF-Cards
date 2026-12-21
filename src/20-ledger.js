@@ -11,14 +11,14 @@ class SfLedgerCard extends SfBase {
   css() {
     return `
       .kpis { display:grid; grid-template-columns: repeat(3, 1fr); gap:10px; margin:12px 0 16px; }
-      .kpi { padding:10px 12px; border-radius:10px; background:rgb(var(--sf-cyan-rgb) / .04); border:1px solid rgb(var(--sf-cyan-rgb) / .14); }
+      .kpi { padding:10px 7px; border-radius:10px; background:rgb(var(--sf-cyan-rgb) / .04); border:1px solid rgb(var(--sf-cyan-rgb) / .14); }
       .kpi .v { font-family:Orbitron,sans-serif; font-size:22px; color:var(--sf-strong); margin-top:4px; }
       .dev { display:grid; grid-template-columns: 150px 1fr 90px; gap:12px; align-items:center; padding:8px 0;
         border-bottom:1px solid rgb(var(--sf-cyan-rgb) / .08); }
       @media (max-width: 560px) { .dev { grid-template-columns: 1fr; gap:6px; } }
       .bar { height:12px; border-radius:6px; background:rgb(var(--sf-fg-rgb) / .06); overflow:hidden; display:flex; }
       .bar i { display:block; height:100%; transition: width 1s; }
-      .legend { display:flex; gap:14px; font-size:10px; color:${SF_C.dim}; margin-top:10px; }
+      .legend { display:flex; gap:14px; font-size:12px; color:${SF_C.dim}; margin-top:10px; }
       .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; vertical-align:-1px; }`;
   }
   render() {
@@ -38,7 +38,7 @@ class SfLedgerCard extends SfBase {
       [c.avg_price, "Prix moyen", ap === null ? "—" : this.nf(ap, 3) + " €", ""]].filter((k) => k[0]);
     return this.frame(this.t("ledger.energy_summary"), p ? this.esc(p.state) : "", `
       <div class="seg">${seg}</div>
-      <div class="kpis" style="grid-template-columns:repeat(${this.esc(Math.max(1, kp.length))},minmax(0,1fr))">${kp.map((k) => `<div class="kpi click" data-e="${this.esc(k[0])}"><div class="lbl">${this.t(k[1])}</div><div class="v" style="${this.esc(k[3])}">${k[2]}</div></div>`).join("")}
+      <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,${this.esc(kp.length > 2 ? 100 : 60)}px),1fr))">${kp.map((k) => `<div class="kpi click" data-e="${this.esc(k[0])}"><div class="lbl">${this.t(k[1])}</div><div class="v" style="${this.esc(k[3])}">${k[2]}</div></div>`).join("")}
       </div>${devs}
       <div class="legend">${hasSolar ? `<span><i style="background:${SF_C.amber}"></i>${this.t("ledger.solar")}</span>` : ""}<span><i style="background:var(--sf-orange)"></i>${this.t("common.grid")}</span><span>${this.t("ledger.estimates")}</span></div>`);
   }

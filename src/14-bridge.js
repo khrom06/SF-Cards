@@ -80,16 +80,18 @@ class SfBridgeCard extends SfBase {
       .horizon { position:absolute; left:0; right:0; top:58%; height:2px; pointer-events:none;
         background: linear-gradient(90deg, transparent, rgb(var(--sf-cyan-rgb) / .8), transparent); filter: blur(1px); }
       .top { position:relative; display:grid; grid-template-columns: auto minmax(220px,1fr) auto; gap:28px; align-items:center; }
+      .top.nost { grid-template-columns: auto minmax(0,1fr); }   /* nothing to say in the middle (no check configured): the clock and the weather share the row */
+      .top.nost .meta { justify-self:end; }
       .top.narrow { grid-template-columns: minmax(0,1fr); gap:14px; }
-      @media (max-width: 900px) { .top { grid-template-columns: minmax(0,1fr); gap:14px; } }
+      @media (max-width: 900px) { .top, .top.nost { grid-template-columns: minmax(0,1fr); gap:14px; } .top.nost .meta { justify-self:start; } }
       .clock { font-family:Orbitron,sans-serif; font-weight:700; font-size:54px; line-height:1; color:var(--sf-strong);
         text-shadow: 0 0 18px rgb(var(--sf-cyan-rgb) / .75), 0 0 2px var(--sf-strong); letter-spacing:.04em; }
       .clock .s { font-size:22px; color:${SF_C.cyan}; margin-left:4px; }
-      .date { margin-top:6px; letter-spacing:.24em; text-transform:uppercase; font-size:11px; color:${SF_C.dim}; }
+      .date { margin-top:6px; letter-spacing:.144em; text-transform:uppercase; font-size:12px; color:${SF_C.dim}; }
       .status { text-align:center; }
       .status .big { font-family:Orbitron,sans-serif; font-weight:700; letter-spacing:.18em; font-size:17px; }
       .status .chips { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin-top:10px; }
-      .an { padding:5px 10px; border-radius:20px; font-size:11px; border:1px solid; box-sizing:border-box; max-width:100%; overflow-wrap:anywhere; }
+      .an { padding:5px 10px; border-radius:20px; font-size:12px; border:1px solid; box-sizing:border-box; max-width:100%; overflow-wrap:anywhere; }
       .an.red { color:${SF_C.red}; border-color:rgb(var(--sf-red-rgb) / .6); background:rgb(var(--sf-red-rgb) / .1); animation: blink 1.2s infinite; }
       .an.more { color:${SF_C.dim}; border-color:rgb(var(--sf-fg-rgb) / .2); }
       .an.amber { color:${SF_C.amber}; border-color:rgb(var(--sf-amber-rgb) / .5); background:rgb(var(--sf-amber-rgb) / .08); }
@@ -100,9 +102,9 @@ class SfBridgeCard extends SfBase {
       .member { display:flex; align-items:center; gap:7px; padding:4px 12px 4px 4px; border-radius:20px;
         background:rgb(var(--sf-fg-rgb) / .03); border:1px solid rgb(var(--sf-fg-rgb) / .08); font-size:12px; }
       .member .av { width:24px; height:24px; border-radius:50%; display:grid; place-items:center;
-        font-family:Orbitron,sans-serif; font-size:11px; color:var(--sf-on-accent); }
+        font-family:Orbitron,sans-serif; font-size:12px; color:var(--sf-on-accent); }
       .member.away { opacity:.45; }
-      .crew .right { margin-left:auto; font-size:11px; color:${SF_C.dim}; }`;
+      .crew .right { margin-left:auto; font-size:12px; color:${SF_C.dim}; }`;
   }
   // Peak/off-peak: the `hc_windows` entered by the user are authoritative (as many as needed: 2, 3 periods a day…).
   // Without windows, the current price is compared with the off-peak price (`hc_price`). With neither, peak/off-peak is unknown: nothing is shown.
@@ -138,7 +140,7 @@ class SfBridgeCard extends SfBase {
   }
   // Text of an unrecognised state: "name · state: X".
   _odd(name, id) { return sfBridgeCap(name) + " · " + sfBridgeCap(this.t("common.state_s", { s: this.st(id).state })); }
-  _name(id) { const s = this.st(id), n = s && s.attributes && s.attributes.friendly_name; return typeof n === "string" && n.trim() ? n : id; }
+  _name(id) { return this.entityName(id); }
   /*
    * One entry of `checks`: null when it was evaluated and is normal, else [tone, text, entity]. The verdict is the shared engine's (sfCheckEval); the banner
    * only prepares the check for it (trimmed texts, YAML booleans, strict numbers) and never counts as OK what was not really compared: an entry without
@@ -266,12 +268,14 @@ class SfBridgeCard extends SfBase {
       : ok.length
         ? `<div class="big" style="color:${SF_C.green};text-shadow:0 0 12px rgb(var(--sf-green-rgb) / .6)">${this.t("bridge.all_normal")}</div>
          <div class="lbl" style="margin-top:8px">${this.esc(ok.join(" · "))}</div>`
-        : `<div class="big" style="color:${SF_C.dim}">${this.esc(this.t("bridge.none_configured"))}</div>`;   // nothing evaluable: no green, no claim
+        : "";   // nothing evaluable (no leak sensor, mains, internet or check configured): no green, no claim, and no block either
 
     const w = this.st(c.weather);
     const [wTxt0, wIco] = (w && SF_WEATHER[w.state]) || [w ? this.esc(this.ok(c.weather) ? w.state : this.t("bridge.no_data")) : "—", "mdi:weather-cloudy-alert"];
     const wTxt = w && SF_WEATHER[w.state] ? this.t(wTxt0) : wTxt0;
-    const out = this.num(c.outdoor);
+    // The outdoor temperature: the sensor when one is configured; otherwise what the weather entity reports (most weather entities carry a `temperature`).
+    const wt = w && w.attributes && typeof w.attributes === "object" ? sfParseNum(w.attributes.temperature) : null;
+    const out = c.outdoor ? this.num(c.outdoor) : (this.ok(c.weather) ? wt : null);
     const { hc, left } = this._isHC(now);
     const price = this.num(c.price);
     const mode = this.st(c.mode);
@@ -287,13 +291,13 @@ class SfBridgeCard extends SfBase {
 
     return `<div class="hud fill bridge"><div class="floor"></div><div class="horizon"></div>
       <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
-      <div class="top ${this.esc(this.layoutKey(this.width))}">
+      <div class="top ${this.esc(this.layoutKey(this.width))}${status ? "" : " nost"}">
         <div><div class="clock">${hh}:${mm}<span class="s">${String(now.getSeconds()).padStart(2, "0")}</span></div>
           <div class="date">${this.esc(date)}</div></div>
-        <div class="status">${status}</div>
+        ${status ? `<div class="status">${status}</div>` : ""}
         <div class="meta">
           <div class="click" data-e="${this.esc(c.weather)}"><div class="lbl">${this.t("bridge.outside")}</div><div class="v">${this.icon(wIco, 18, SF_C.cyan)}${out === null ? "—" : this.nf(out, 1) + "°"}</div><div class="lbl" style="margin-top:2px">${wTxt}</div></div>
-          ${c.price || hc !== null ? `<div class="click" data-e="${this.esc(c.price || "")}"><div class="lbl">${this.t("bridge.tariff")}</div><div class="v" style="color:${this.esc(hc === null ? SF_C.text : hc ? SF_C.green : SF_C.amber)}">${hc === null ? "" : this.t(hc ? "HC" : "HP") + " "}<span style="font-size:11px;color:${SF_C.text}">${price === null ? "" : this.nf(price, 3) + " €"}</span></div>${left === null ? "" : `<div class="lbl" style="margin-top:2px">${this.t("bridge.x_in_hhm", { x: this.t(hc ? "HP" : "HC"), h: Math.floor(left / 60), m: String(left % 60).padStart(2, "0") })}</div>`}</div>` : ""}
+          ${c.price || hc !== null ? `<div class="click" data-e="${this.esc(c.price || "")}"><div class="lbl">${this.t("bridge.tariff")}</div><div class="v" style="color:${this.esc(hc === null ? SF_C.text : hc ? SF_C.green : SF_C.amber)}">${hc === null ? "" : this.t(hc ? "HC" : "HP") + " "}<span style="font-size:12px;color:${SF_C.text}">${price === null ? "" : this.nf(price, 3) + " €"}</span></div>${left === null ? "" : `<div class="lbl" style="margin-top:2px">${this.t("bridge.x_in_hhm", { x: this.t(hc ? "HP" : "HC"), h: Math.floor(left / 60), m: String(left % 60).padStart(2, "0") })}</div>`}</div>` : ""}
           ${c.mode ? `<div class="click" data-e="${this.esc(c.mode)}"><div class="lbl">${this.t("common.house_mode")}</div><div class="v">${modeTxt}</div></div>` : ""}
           ${c.solar_left ? `<div class="click" data-e="${this.esc(c.solar_left)}"><div class="lbl">${this.t("bridge.solar_remaining")}</div><div class="v">${this.icon("mdi:solar-power-variant", 16, SF_C.amber)}${sol === null ? "—" : this.nf(sol, 1) + " kWh"}</div></div>` : ""}
         </div>

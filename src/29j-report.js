@@ -86,7 +86,7 @@ class SfReportCard extends SfBase {
     const cur = tot(n), prev = tot(0), grid = g.slice(n), solar = s.slice(n), cons = grid.map((x, i) => x + solar[i]), t = v.t.slice(n, 2 * n);
     const lab = (x) => this._fmt(x, v.per === "week" ? { weekday: "short" } : v.per === "month" ? { day: "numeric" } : { month: "short" });
     const long = (x) => this._fmt(x, v.per === "year" ? { month: "long" } : { weekday: "long", day: "numeric", month: "short" });
-    const all = this._devs().map((x) => { const st = this.st(x.entity); return { name: String(x.name || (st && st.attributes.friendly_name) || x.entity), icon: x.icon ? String(x.icon) : "", v: sum(v.series[x.entity] || z, n) }; })
+    const all = this._devs().map((x) => { const st = this.st(x.entity); return { name: String(x.name || this.entityName(x.entity)), icon: x.icon ? String(x.icon) : "", v: sum(v.series[x.entity] || z, n) }; })
       .filter((x) => x.v > 0.005).sort((p, q) => q.v - p.v), devs = all.slice(0, 5), rest = cur.cons - devs.reduce((p, q) => p + q.v, 0);
     const hl = [], iMax = cons.reduce((b, x, i) => (x > cons[b] ? i : b), 0);
     if (cons[iMax] > 0) hl.push(this.t(hasSolar ? "report.hl_peak" : "report.hl_peak_grid", { d: long(t[iMax]), v: this.nf(cons[iMax], 0), g: this.nf(grid[iMax], 0) }));
@@ -123,17 +123,17 @@ class SfReportCard extends SfBase {
       .kps { display:grid; grid-template-columns:repeat(var(--n,4),minmax(0,1fr)); gap:10px; margin-bottom:16px; }
       .kpi { min-width:0; display:flex; flex-direction:column; gap:5px; padding:10px 12px; border:1px solid rgb(var(--sf-cyan-rgb) / .16); border-radius:10px; background:rgb(var(--sf-cyan-rgb) / .04); }
       .kpi .val { font-size:19px; color:var(--sf-strong); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-      .kpi .dl { font-size:11px; color:${SF_C.dim}; min-height:14px; } .kpi .dl.good { color:${SF_C.green}; } .kpi .dl.bad { color:${SF_C.amber}; }
-      .lgd { display:flex; align-items:center; gap:14px; margin-bottom:8px; font-size:11px; color:${SF_C.dim}; }
+      .kpi .dl { font-size:12px; color:${SF_C.dim}; min-height:14px; } .kpi .dl.good { color:${SF_C.green}; } .kpi .dl.bad { color:${SF_C.amber}; }
+      .lgd { display:flex; align-items:center; gap:14px; margin-bottom:8px; font-size:12px; color:${SF_C.dim}; }
       .lgd .lbl { margin-right:auto; }
       .lgd i { display:inline-block; width:10px; height:10px; margin-right:6px; vertical-align:-1px; background:var(--sf-cool); } .lgd i.s { background:${SF_C.green}; }
       .bars { height:170px; display:flex; align-items:stretch; gap:var(--bg,8px); padding:0 4px; border-bottom:1px solid rgb(var(--sf-cyan-rgb) / .3); }
       .bars .col { flex:1 1 0; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:4px; }
-      .bars .n { font-family:Orbitron,sans-serif; font-size:10px; color:var(--sf-strong); white-space:nowrap; }
+      .bars .n { font-family:Orbitron,sans-serif; font-size:12px; color:var(--sf-strong); white-space:nowrap; }
       .bars .bar { width:min(38px,100%); display:flex; flex-direction:column; justify-content:flex-end; background:var(--sf-cool); border-radius:4px 4px 0 0; overflow:hidden; }
       .bars .bar b { display:block; background:${SF_C.green}; }
       .bars .mx .bar { outline:1px solid ${SF_C.amber}; } .bars .mx .n { color:${SF_C.amber}; }
-      .xl { display:flex; gap:var(--bg,8px); padding:4px 4px 0; margin-bottom:16px; font-size:10px; color:${SF_C.dim}; }
+      .xl { display:flex; gap:var(--bg,8px); padding:4px 4px 0; margin-bottom:16px; font-size:12px; color:${SF_C.dim}; }
       .xl span { flex:1 1 0; min-width:0; display:flex; justify-content:center; white-space:nowrap; } .xl .mx { color:${SF_C.amber}; }
       .who { display:flex; align-items:center; gap:10px; min-height:30px; }
       .who .nm { flex:0 0 34%; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }

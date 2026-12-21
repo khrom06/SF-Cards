@@ -13,12 +13,13 @@ class SfSetpointsCard extends SfBase {
   css() {
     return `
       table { width:100%; border-collapse:separate; border-spacing:0 6px; }
-      th { font-family:Orbitron,sans-serif; font-weight:500; font-size:10px; letter-spacing:.16em; text-align:center; padding:4px; }
+      th { font-family:Orbitron,sans-serif; font-weight:500; font-size:12px; letter-spacing:.096em; text-align:center; padding:4px; }
       td { padding:6px 4px; background:rgb(var(--sf-cyan-rgb) / .03); border-top:1px solid rgb(var(--sf-cyan-rgb) / .1); border-bottom:1px solid rgb(var(--sf-cyan-rgb) / .1); }
       td:first-child { border-left:1px solid rgb(var(--sf-cyan-rgb) / .1); border-radius:8px 0 0 8px; padding-left:10px; white-space:nowrap; }
       td:last-child { border-right:1px solid rgb(var(--sf-cyan-rgb) / .1); border-radius:0 8px 8px 0; }
       .st { display:flex; align-items:center; justify-content:center; gap:4px; }
-      .st .btn { padding:3px 8px; }
+      .st .btn { padding:6px 10px; min-height:32px; min-width:32px; }   /* was 22 px high */
+      @media (pointer: coarse) { .st .btn { min-height:44px; min-width:44px; } }   /* a finger needs 44 px */
       .st b { font-family:Orbitron,sans-serif; font-size:14px; min-width:44px; text-align:center; color:var(--sf-strong); }
       .st b.edit { cursor:pointer; padding:6px 4px; border-radius:6px; }
       .st b.edit:hover, .st b.edit:focus-visible { background:rgb(var(--sf-cyan-rgb) / .12); outline:none; }
@@ -28,9 +29,9 @@ class SfSetpointsCard extends SfBase {
       /* Narrow card (phone, or a narrow column): every program stays on screen, so the last one (e.g. night heating) can be reached. Icon off, name wraps, no − / +, tighter numbers. */
       @container (max-width: 640px) {
         .st .btn { display:none; }
-        th { font-size:8.5px; letter-spacing:.04em; padding:4px 1px; }
+        th { font-size:12px; letter-spacing:.024em; padding:4px 1px; }
         td { padding:4px 2px; }
-        td:first-child { white-space:normal; padding-left:8px; max-width:74px; font-size:11px; line-height:1.15; overflow-wrap:anywhere; }
+        td:first-child { white-space:normal; padding-left:8px; max-width:74px; font-size:12px; line-height:1.15; overflow-wrap:anywhere; }
         td:first-child svg, td:first-child ha-icon { display:none; }
         .st b.edit, .st b { font-size:13px; min-width:44px; padding:13px 2px; }
       }
@@ -94,7 +95,7 @@ class SfSetpointsCard extends SfBase {
     const times = (c.times || []).map((x, i) => {
       const id = x && typeof x.entity === "string" ? x.entity : "", s = id ? this.st(id) : null, m = s && /^(\d{2}:\d{2})/.exec(String(s.state));
       if (!id) return "";
-      const name = x.label || (s && s.attributes && s.attributes.friendly_name) || id, off = !m || (s.attributes && s.attributes.has_time === false);
+      const name = x.label || this.entityName(id), off = !m || (s.attributes && s.attributes.has_time === false);
       return `<label class="tm">${x.icon ? this.icon(x.icon, 15, SF_C.dim) : ""}<span>${this.esc(name)}</span><input type="time" data-time="${i}" value="${this.esc(m ? m[1] : "")}" aria-label="${this.esc(name)}"${off ? " disabled" : ""}></label>`;
     }).join("");
     return this.frame(this.esc(c.title || this.t("setpoints.setpoints")), this.esc(c.subtitle || ""), `<div class="tw"><table>${head}${rows}</table></div>${times ? `<div class="tms">${times}</div>` : ""}`);
