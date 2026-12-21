@@ -77,7 +77,7 @@ const SF_SPECS = {
   "sf-console-card": {
     title: "Commandes",
     stub: { groups: [] },
-    labels: { span: "Largeur (en colonnes)", service: "Service (ex. scene.turn_on)", confirm: "Demander confirmation (texte)", data: "Données du service (avancé)",
+    labels: { span: "Largeur (en colonnes)", service: "Action à lancer (ex. scene.turn_on)", confirm: "Demander confirmation (texte)", data: "Données du service (avancé)",
       battery: "Capteur de batterie", shortcuts: "Raccourcis (avancé)", kind: "Type d'élément" },
     fields: () => [sfT("title"), sfT("subtitle")],
     lists: [
@@ -122,7 +122,7 @@ const SF_SPECS = {
     title: "Hôte (ordinateur / serveur)",
     stub: {},
     labels: { online: "Entité « en ligne » (facultatif)", cpu: "Processeur (%)", cpu_temp: "Température du processeur", gpu: "Carte graphique (%)", gpu_temp: "Température de la carte graphique",
-      gpu_power: "Puissance de la carte graphique (W)", gpu_vram: "Mémoire vidéo (%)", ram: "Mémoire (%)", ram_used: "Mémoire utilisée (Go)", swap: "Swap (%)", disk: "Disque (%)",
+      gpu_power: "Puissance de la carte graphique (W)", gpu_vram: "Mémoire vidéo (%)", ram: "Mémoire (%)", ram_used: "Mémoire utilisée (Go)", swap: "Mémoire d'échange (swap, %)", disk: "Disque (%)",
       disk_free: "Espace disque libre", net_rx: "Réseau reçu", net_tx: "Réseau émis", wifi: "Signal Wi-Fi (dBm)", containers: "Conteneurs actifs", load: "Charge système",
       uptime: "Durée de fonctionnement (heures)", power: "Consommation totale (W)", energy_total: "Compteur d'énergie (kWh)", power_estimate: "Valeurs estimées (affiche « ≈ »)", warn: "Orange à partir de (%)", crit: "Rouge à partir de (%)", temp_warn: "Orange à partir de (°C)", temp_crit: "Rouge à partir de (°C)" },
     fields: () => [sfT("title"), sfE("online"), sfG(sfE("cpu", "sensor"), sfE("cpu_temp", "sensor")), sfG(sfE("gpu", "sensor"), sfE("gpu_temp", "sensor")), sfG(sfE("gpu_power", "sensor"), sfE("gpu_vram", "sensor")),
@@ -132,7 +132,7 @@ const SF_SPECS = {
   "sf-assistant-card": {
     title: "Assistant",
     stub: {},
-    labels: { state: "Phase (entité dont l'état décrit l'activité)", phases: "Correspondance état → phase (avancé : idle, listening, thinking, acting, speaking, error)", request: "Dernière demande", action: "Action en cours",
+    labels: { state: "Phase (entité dont l'état décrit l'activité)", phases: "Correspondance état → phase (avancé)", request: "Dernière demande", action: "Action en cours",
       result: "Dernier résultat", reply: "Dernière réponse", service: "Service (domaine.service)", confirm: "Demander confirmation (texte)", data: "Données du service (avancé)" },
     fields: () => [sfT("name"), sfE("state"), sfE("request"), sfE("action"), sfE("result"), sfE("reply"), sfO("phases")],
     lists: [{ key: "actions", title: "Boutons d'action", add: "Ajouter un bouton", item: "Bouton", itemTitle: (x) => x.name || x.service, new: () => ({}),
@@ -141,8 +141,8 @@ const SF_SPECS = {
   "sf-cells-card": {
     title: "Batteries",
     stub: {},
-    labels: { warn: "Orange à partir de (%)", crit: "Rouge à partir de (%)", limit: "Nombre de capteurs affichés", include_pattern: "Ne garder que les entités dont l'identifiant contient (regex)",
-      exclude_pattern: "Ignorer les entités dont l'identifiant contient (regex)", exclude: "Entités ignorées" },
+    labels: { warn: "Orange à partir de (%)", crit: "Rouge à partir de (%)", limit: "Nombre de capteurs affichés", include_pattern: "Ne garder que les entités dont l'identifiant contient (ex. battery|remote)",
+      exclude_pattern: "Ignorer les entités dont l'identifiant contient (ex. test|old)", exclude: "Entités ignorées" },
     fields: () => [sfG(sfN("warn", 0, 100), sfN("crit", 0, 100)), sfN("limit", 1, 100), sfT("include_pattern"), sfT("exclude_pattern"), sfEs("exclude", "sensor")],
   },
   "sf-battery-card": {
@@ -160,9 +160,9 @@ const SF_SPECS = {
   "sf-radiators-card": {
     title: "Radiateurs",
     stub: { radiators: [] },
-    labels: { accent: "Couleur d'accentuation (ex. #e07a4f)", step: "Pas de la consigne (°)", max_kwh: "Consommation pleine barre (kWh)", climate: "Radiateur (entité climate)",
-      kwh: "Consommation du jour (kWh)", connection: "Capteur de connexion (facultatif)", setpoint: "Afficher le réglage de consigne ± (désactiver pour un fil pilote)",
-      preset_labels: "Noms des préréglages (avancé, ex. away: Hors-gel)", preset: "Liste de préréglages (select, facultatif)", presets: "Préréglages affichés (avancé, dans l'ordre)" },
+    labels: { accent: "Couleur d'accentuation (ex. #e07a4f)", step: "Pas de la consigne (°)", max_kwh: "Consommation pleine barre (kWh)", climate: "Radiateur",
+      kwh: "Consommation du jour (kWh)", connection: "Capteur de connexion (facultatif)", setpoint: "Afficher les boutons ± de température cible (à désactiver pour les radiateurs sans réglage de température)",
+      preset_labels: "Noms des préréglages (avancé)", preset: "Liste de préréglages (select, facultatif)", presets: "Préréglages affichés (avancé, dans l'ordre)" },
     fields: () => [sfT("title"), sfT("accent"), sfB("setpoint"), sfG(sfN("step", 0.1, 2, 0.1), sfN("max_kwh", 1, 50)), sfO("preset_labels")],
     lists: [{ key: "radiators", title: "Radiateurs", add: "Ajouter un radiateur", item: "Radiateur", itemTitle: (r) => r.name, new: () => ({ icon: "mdi:radiator" }),
       schema: () => [sfG(sfT("name"), sfI("icon")), sfE("climate", "climate"), sfE("kwh", "sensor"), sfE("connection"), sfE("preset", "select"), sfO("presets")] }],
@@ -170,7 +170,7 @@ const SF_SPECS = {
   "sf-launcher-card": {
     title: "Panneaux",
     stub: { columns: 2, tiles: [] },
-    labels: { mode_entity: "Entité de mode (met en avant les tuiles du moment)", modes: "Modes où la tuile est mise en avant", summary: "Résumé affiché sur la tuile", users: "Réservé à ces utilisateurs (liste d'identifiants, avancé)", card: "Carte ouverte dans le panneau (avancé)", sub: "Texte libre sous le titre" },
+    labels: { mode_entity: "Mode (met en avant les tuiles du moment)", modes: "Modes où la tuile est mise en avant", summary: "Résumé affiché sur la tuile", users: "Réservé à ces utilisateurs (liste d'identifiants, avancé)", card: "Carte ouverte dans le panneau (avancé)", sub: "Texte libre sous le titre" },
     fields: () => [sfN("columns", 1, 4), sfE("mode_entity", ["input_select", "select", "sensor"])],
     lists: [{ key: "tiles", title: "Tuiles", add: "Ajouter une tuile", item: "Tuile", itemTitle: (t) => t.name, new: () => ({ icon: "mdi:open-in-new", summary: "texte" }),
       embed: "card",
@@ -182,7 +182,7 @@ const SF_SPECS = {
     title: "Véhicules",
     stub: { cars: [], charger: {} },
     labels: { mode: "Mode de charge (liste de choix)", distance_unit: "Unité de distance", warn_mode: "Mode à surveiller (nom exact)", warn_text: "Message d'avertissement", soc: "Batterie (%)", range: "Autonomie (km)", target: "Charge cible (%)", charging: "En charge (capteur)",
-      connected: "Câble branché (capteur)", controls: "Afficher les commandes de la borne (démarrer / arrêter, intensité ±)", switch: "Interrupteur démarrer / arrêter la charge", switch_invert: "L'interrupteur est actif quand la charge est en PAUSE (inverser)", current_min: "Intensité minimale (A)", current_max: "Intensité maximale (A)", current_step: "Pas de l'intensité (A)", connected_states: "États comptés « branché » (avancé, ex. connected, plugged_in)", charging_states: "États comptés « en charge » (avancé, ex. charging)", power: "Puissance (W)", current: "Intensité (A)", decision: "Texte d'état de la charge", solar: "Production solaire", home: "Consommation maison", surplus: "Surplus" },
+      connected: "Câble branché (capteur)", controls: "Afficher les commandes de la borne (démarrer / arrêter, intensité ±)", switch: "Interrupteur démarrer / arrêter la charge", switch_invert: "L'interrupteur est actif quand la charge est en PAUSE (inverser)", current_min: "Intensité minimale (A)", current_max: "Intensité maximale (A)", current_step: "Pas de l'intensité (A)", connected_states: "États comptés « branché » (avancé)", charging_states: "États comptés « en charge » (avancé)", power: "Puissance (W)", current: "Intensité (A)", decision: "Texte d'état de la charge", solar: "Production solaire", home: "Consommation maison", surplus: "Surplus" },
     fields: () => [sfE("mode", ["input_select", "select"]), sfS("distance_unit", [["auto", "Automatique (selon le capteur)"], ["km", "Kilomètres"], ["mi", "Miles"]]), sfT("warn_mode"), sfT("warn_text")],
     objects: [
       { key: "charger", title: "Borne de recharge", schema: () => [sfDev("charger"), sfE("connected"), sfE("charging"), sfO("connected_states"), sfO("charging_states"), sfE("power", "sensor"), sfE("current"), sfE("decision", "sensor"), sfB("controls"), sfE("switch", ["switch", "input_boolean"]), sfB("switch_invert"), sfN("current_step", 0.1, 16, 0.1), sfG(sfN("current_min", 0, 100, 0.1), sfN("current_max", 0, 100, 0.1))] },
@@ -197,7 +197,7 @@ const SF_SPECS = {
     title: "Bandeau d'accueil",
     stub: {},
     labels: { weather: "Météo", outdoor: "Température extérieure", price: "Prix du kWh en cours", hc_price: "Prix heures creuses", mode: "Mode maison", solar_left: "Production solaire restante",
-      power_in: "Tension d'entrée onduleur", internet: "Connexion internet", leaks: "Capteurs de fuite", doors: "Ouvrants", home_states: "États comptés « à la maison » (avancé, ex. home et le nom de votre zone)", hc_windows: "Plages d'heures creuses", start: "Début (hh:mm)", end: "Fin (hh:mm)", ...SF_CHECK_LABELS },
+      power_in: "Tension d'entrée onduleur", internet: "Connexion internet", leaks: "Capteurs de fuite", doors: "Ouvrants", home_states: "États comptés « à la maison » (avancé)", hc_windows: "Plages d'heures creuses", start: "Début (hh:mm)", end: "Fin (hh:mm)", ...SF_CHECK_LABELS },
     fields: () => [sfO("home_states"), sfE("weather", "weather"), sfE("outdoor", "sensor"), sfE("price", "sensor"), sfE("hc_price", "input_number"),
       sfE("mode", "input_select"), sfE("solar_left", "sensor"), sfE("power_in", "sensor"), sfE("internet", "binary_sensor"), sfEs("leaks", "binary_sensor"), sfEs("doors", "binary_sensor")],
     lists: [{ key: "hc_windows", title: "Heures creuses : une plage par période (2 ou 3 par jour possibles)", add: "Ajouter une plage", item: "Plage", itemTitle: (w) => w.start && w.end ? `${w.start} → ${w.end}` : "", new: () => ({ start: "22:00", end: "06:00" }),
@@ -244,12 +244,12 @@ const SF_SPECS = {
   "sf-ns-card": {
     title: "Écran plein format",
     stub: { rooms: [], tiles: [] },
-    labels: { mode_entity: "Mode (Matin / Jour / Soir / Nuit, liste de choix)", hide_header: "Masquer la barre de Home Assistant (mode kiosque)", scene_dim: "Scène d'ambiance (bouton « Tamisé »)",
+    labels: { weather: "Météo", outdoor: "Température extérieure", mode_entity: "Mode (Matin / Jour / Soir / Nuit, liste de choix)", hide_header: "Masquer la barre de Home Assistant (mode kiosque)", scene_dim: "Scène d'ambiance (bouton « Tamisé »)",
       lights_off: "Lumières à éteindre (boutons « Éteindre » et « Bonne nuit »)", cover: "Volets (bouton « Volets » et « Bonne nuit »)", min: "Alerte si plus froid que (°)", max: "Alerte si plus chaud que (°)",
       lock: "Verrouillage de la voiture", low: "Alerte sous (%)", soc: "Batterie (%)", range: "Autonomie (km)", charging: "En charge (capteur)",
       solar: "Production solaire", home: "Consommation de la maison", grid: "Puissance du réseau (positive quand la maison en consomme)", ev: "Puissance de la borne", ev_connected: "Câble branché (capteur)", decision: "Texte d'état de la charge (ex. « charge solaire »)",
       price: "Prix du kWh en cours", ev_day: "Énergie de la borne aujourd'hui (kWh)", ev_current: "Intensité de la borne (A)", ev_solar: "Part solaire de la charge (kW)", ev_grid: "Part réseau de la charge (kW)",
-      hc_below: "Heures creuses si le prix est sous", devices: "Appareils suivis (avancé : une entité et une icône par appareil)", day: "Bilan du jour (avancé : énergie importée, exportée et solaire ; prix en heures pleines (hp) et creuses (hc) ; plages d'heures creuses)", currency: "Devise affichée (ex. €, $, £)", battery: "Capteur de batterie" },
+      hc_below: "Heures creuses si le prix est sous", devices: "Appareils suivis (avancé : une entité et une icône par appareil)", day: "Bilan du jour (avancé : énergie importée, exportée et solaire ; prix en heures pleines et creuses ; plages d'heures creuses)", currency: "Devise affichée (ex. €, $, £)", battery: "Capteur de batterie" },
     fields: () => [sfE("mode_entity", "input_select"), sfE("weather", "weather"), sfE("outdoor", "sensor"), sfEs("lights_off", "light"), sfE("cover", "cover"), sfE("scene_dim"), sfB("hide_header")],
     objects: [
       { key: "energy", title: "Énergie", schema: () => [sfE("solar", "sensor"), sfE("home", "sensor"), sfE("grid", "sensor"), sfE("ev", "sensor"), sfE("ev_connected"), sfE("decision", "sensor"), sfE("price", "sensor"),
@@ -307,7 +307,7 @@ const SF_SPECS = {
   "sf-automations-card": {
     title: "Automatisations",
     stub: {},
-    labels: { stale_days: "Silencieuse après (jours, 0 = jamais)", include: "Inclure (motifs, ex. automation.chauffage_*)", exclude: "Exclure (motifs)", show_disabled: "Lister les automatisations désactivées",
+    labels: { stale_days: "Silencieuse après (jours, 0 = jamais)", include: "Seulement ces automatisations (ex. automation.chauffage_*)", exclude: "Masquer ces automatisations (ex. automation.test_*)", show_disabled: "Lister les automatisations désactivées",
       max_items: "Nombre de lignes affichées", check_entities: "Chercher les entités indisponibles" },
     fields: () => [sfT("title"), sfG(sfN("stale_days", 0, 3650), sfN("max_items", 1, 50)), { name: "include", selector: { text: { multiple: true } } }, { name: "exclude", selector: { text: { multiple: true } } },
       sfG(sfB("show_disabled"), sfB("check_entities"))],
@@ -316,7 +316,7 @@ const SF_SPECS = {
     title: "Pièce",
     stub: {},
     labels: { area: "Zone Home Assistant (remplit le reste)", size: "Taille", temperature: "Température", humidity: "Humidité", co2: "CO₂ (capteur)", power: "Puissance (W)", occupancy: "Présence (capteur)",
-      climate: "Thermostat (entité climate)", lights: "Lumières", covers: "Volets", windows: "Fenêtres et portes (capteurs d'ouverture)", media: "Lecteur multimédia", exclude: "Entités à ignorer",
+      climate: "Thermostat", lights: "Lumières", covers: "Volets", windows: "Fenêtres et portes (capteurs d'ouverture)", media: "Lecteur multimédia", exclude: "Entités à ignorer",
       history: "Courbe de température (heures, 0 = aucune)", tap: "Appui sur la tuile compacte", navigate: "Ou aller à la page (chemin, ex. /lovelace/salon)", all_off: "Bouton « tout éteindre »", confirm: "Texte de confirmation (deux appuis)" },
     fields: () => [{ name: "area", selector: { area: {} } }, sfG(sfT("name"), sfI("icon")),
       sfS("size", [["auto", "Automatique (selon la largeur)"], ["compact", "Compacte (tuile)"], ["standard", "Standard (commandes)"], ["large", "Large (historique et appareils)"]]),
@@ -336,7 +336,7 @@ const SF_SPECS = {
   "sf-weather-card": {
     title: "Météo et horloge",
     stub: {},
-    labels: { frost_below: "Gel : prévenir à partir de (°C)", weather: "Météo (entité weather)", temperature: "Température extérieure (capteur, facultatif)", clock: "Afficher l'horloge et la date", forecast: "Prévisions", hours: "Nombre d'heures", days: "Nombre de jours" },
+    labels: { frost_below: "Gel : prévenir à partir de (°C)", weather: "Météo", temperature: "Température extérieure (capteur, facultatif)", clock: "Afficher l'horloge et la date", forecast: "Prévisions", hours: "Nombre d'heures", days: "Nombre de jours" },
     fields: () => [sfT("title"), sfE("weather", "weather"), sfE("temperature", "sensor"), sfB("clock"),
       sfS("forecast", [["both", "Heures et jours"], ["hourly", "Heures seulement"], ["daily", "Jours seulement"], ["none", "Aucune prévision"]]), sfG(sfN("hours", 1, 24), sfN("days", 1, 10)), sfN("frost_below", -20, 10, 0.5)],
   },

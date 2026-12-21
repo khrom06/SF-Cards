@@ -35,11 +35,22 @@ function sfStubRate(states, id) {
   const s = typeof id === "string" && SF_EID.test(id) && Object.prototype.hasOwnProperty.call(states, id) ? states[id] : null, a = s && s.attributes && typeof s.attributes === "object" ? s.attributes : {};
   return s && a.device_class === "power" && SF_POWER_UNITS.includes(String(a.unit_of_measurement || "").toLowerCase()) ? id : "";
 }
+// The Energy settings are asked once a minute for a given connection (`hass.callWS` is the same function across the many `hass` objects Home Assistant makes), the answer or the
+// failure being kept: opening the card picker several times, or adding several cards, never waits for a missing answer again and again (3 s each time before).
+const sfPrefsCache = new WeakMap();
+function sfStubPrefs(hass) {
+  const k = hass.callWS, now = Date.now(), c = sfPrefsCache.get(k);
+  if (c && now - c.at < 60000) return c.p;
+  const p = Promise.race([Promise.resolve().then(() => hass.callWS({ type: "energy/get_prefs" })), new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 3000))]).catch(() => null);
+  sfPrefsCache.set(k, { at: now, p });
+  return p;
+}
 async function sfStubPowers(hass, states, name) {
   const r = { grid: "", solar: "", battery_power: "", home: "", devices: [], fromPrefs: false };
   if (hass && typeof hass.callWS === "function") {
     try {
-      const p = await Promise.race([Promise.resolve().then(() => hass.callWS({ type: "energy/get_prefs" })), new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 3000))]);
+      const p = await sfStubPrefs(hass);
+      if (!p) throw new Error("no Energy settings");
       const src = p && Array.isArray(p.energy_sources) ? p.energy_sources.filter((x) => x && typeof x === "object") : [];
       const rate = (x) => { for (const c of [x && x.stat_rate, ...(Array.isArray(x && x.power) ? x.power.map((y) => y && y.stat_rate) : [])]) { const id = sfStubRate(states, c); if (id) return id; } return ""; };
       const g = src.find((x) => x.type === "grid"), sol = src.find((x) => x.type === "solar"), bat = src.find((x) => x.type === "battery");

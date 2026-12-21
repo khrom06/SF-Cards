@@ -5,7 +5,7 @@ const SF_DEFS = [
   ["sf-bridge-card", SfBridgeCard, "SF · Welcome banner", "Top banner: clock, weather, who is home and alerts. For a whole dashboard: Settings > Dashboards > Add dashboard > SF · Home (automatic)."],
   ["sf-reactor-card", SfReactorCard, "SF · Energy flow", "Live power of solar, grid, battery and devices. Needs power sensors in watts (W); the Energy dashboard is not required."],
   ["sf-climate-card", SfClimateCard, "SF · Climate", "One dial per room for thermostats and air conditioners. To set a target here, create one Number helper per room first."],
-  ["sf-console-card", SfConsoleCard, "SF · Console buttons", "Buttons you group yourself: lights, shutters, scripts, vacuum. For lights room by room, use SF · Room."],
+  ["sf-console-card", SfConsoleCard, "SF · Button panel", "Buttons you group yourself: lights, shutters, scripts, vacuum. For lights room by room, use SF · Room. Not the SF-Controls repository (fan, gauge, to-do cards)."],
   ["sf-camera-card", SfCameraCard, "SF · Cameras", "Several cameras side by side, with optional motion / person markers."],
   ["sf-setpoints-card", SfSetpointsCard, "SF · Target temperatures table", "Advanced. Table of day / night target temperatures. Needs one Number helper per temperature."],
   ["sf-ledger-card", SfLedgerCard, "SF · Energy by device", "Energy and cost per device. Needs an energy sensor and a cost sensor for each device."],

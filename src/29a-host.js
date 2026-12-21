@@ -78,7 +78,7 @@ class SfHostCard extends SfBase {
       .bars { display:grid; gap:9px; margin-top:12px; }
       .bar .top { display:flex; justify-content:space-between; align-items:baseline; font-size:12px; letter-spacing:.084em; text-transform:uppercase; color:${SF_C.dim}; margin-bottom:4px; }
       .bar .top b { font-family:Orbitron,sans-serif; font-weight:500; letter-spacing:.04em; font-size:12px; color:var(--sf-strong); text-transform:none; }
-      .bar .top small { letter-spacing:.04em; text-transform:none; margin-left:6px; color:${SF_C.dim}; }
+      .bar .top small { font-size:12px; letter-spacing:.04em; text-transform:none; margin-left:6px; color:${SF_C.dim}; }
       .bar .tr { height:7px; border-radius:4px; background:rgb(var(--sf-fg-rgb) / .08); overflow:hidden; }
       .bar .fi { height:100%; border-radius:4px; background:linear-gradient(90deg, rgb(from currentColor r g b / .35), currentColor); box-shadow:0 0 8px currentColor; transition:width .8s ease; }
       .net { margin-top:12px; padding:8px 10px 6px; border-radius:10px; background:rgb(var(--sf-cyan-rgb) / .035); border:1px solid rgb(var(--sf-cyan-rgb) / .1); }

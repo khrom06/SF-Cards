@@ -43,6 +43,17 @@ function sfCoverWords(hass, id) {
   return [sfEntityName(hass, id, ""), f, dv && typeof dv.name_by_user === "string" && dv.name_by_user ? dv.name_by_user : dv && typeof dv.name === "string" ? dv.name : ""].filter(Boolean).join(" ");
 }
 
+// A house with no power sensor at all (no entity of device class `power`) cannot follow the tip "pick a power sensor": the card says what is missing instead, and links to the
+// page that lists what each card needs. Nothing is claimed while Home Assistant has not loaded its entities yet.
+const SF_DOCS_SENSORS = "https://github.com/khrom06/SF-Cards/blob/main/docs/cards.md#which-sensors-does-a-card-need";
+function sfNoPower(hass) {
+  const st = hass && hass.states && typeof hass.states === "object" ? hass.states : null; if (!st) return false;
+  let n = 0;
+  for (const id in st) { n++; const a = st[id] && st[id].attributes; if (a && typeof a === "object" && a.device_class === "power") return false; }
+  return n > 0;
+}
+const sfReqTexts = (hass, miss) => (miss.includes("common.hint_power") && sfNoPower(hass) ? miss.map((m) => (m === "common.hint_power" ? "common.hint_nopower" : m)) : miss);
+
 class SfBase extends HTMLElement {
   setConfig(config) {
     if (!config) throw new Error(`${this.localName} : config required`);
@@ -74,8 +85,8 @@ class SfBase extends HTMLElement {
       // HA calls `hass` on every state change of the whole house: the DOM is only
       // rewritten if the render really changed, otherwise the animations
       // (3D rotations, flows) would restart from zero several times per second.
-      const rq = SF_REQ[sfCanon(this.localName)], miss = rq && this.localName !== "sf-battery-card" ? rq(this._config) : [];
-      const body = miss.length ? this.frame(this.esc(this.t("common.card_to_complete")), "", `<div style="color:${SF_C.amber};line-height:1.6">${miss.map((m) => `• ${this.esc(this.t(m))}`).join("<br>")}</div>`) : this.render();
+      const rq = SF_REQ[sfCanon(this.localName)], miss = rq && this.localName !== "sf-battery-card" ? sfReqTexts(this._hass, rq(this._config)) : [];
+      const body = miss.length ? this.frame(this.esc(this.t("common.card_to_complete")), "", `<div style="color:${SF_C.amber};line-height:1.6">${miss.map((m) => `• ${this.esc(this.t(m))}`).join("<br>")}</div>${miss.includes("common.hint_nopower") ? `<div style="margin-top:8px"><a href="${this.esc(SF_DOCS_SENSORS)}" target="_blank" rel="noopener noreferrer" style="color:${SF_C.cyan}">${this.esc(this.t("common.sensors_doc"))}</a></div>` : ""}`) : this.render();
       const html = `<style>${SF_CSS}${this.css ? this.css() : ""}</style>${body}${miss.length ? "" : this._missNote()}`;
       this.dir = this.lang === "ar" ? "rtl" : "ltr";
       const th = this._theme(); if (this.getAttribute("theme") !== th) this.setAttribute("theme", th);
@@ -110,7 +121,7 @@ class SfBase extends HTMLElement {
     const l = this._missList || [];
     if (!l.length || !(this._missAll || sfEditMode())) return "";
     const e = l.slice(0, 3).map((x) => String(x).slice(0, 60)).join(", ") + (l.length > 3 ? "…" : "");
-    return `<div class="sf-miss" role="note">${this.esc(this.t(l.length === 1 ? "common.miss_one" : "common.miss_many", { n: l.length, e }))}</div>`;
+    return `<div class="sf-miss" role="note">${this.esc(this.t(l.length === 1 ? "common.miss_one" : "common.miss_many", { n: l.length, e }))}<br>${this.esc(this.t("common.miss_action"))}</div>`;
   }
   // Every clickable element becomes a real button for the keyboard and screen readers: role, focus, accessible name, Enter / Space.
   _a11y(root) {

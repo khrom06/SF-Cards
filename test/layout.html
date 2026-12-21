@@ -39,8 +39,8 @@ const settle = () => wait(200);
         const c = cell(340), cfg = { groups: [{ title: "Rooms", items: [{ kind: "stepper", entity: "input_number.st", label: "Set point of the hallway", unit: "°C" }, { kind: "dimmer", entity: "light.d", label: "Hall lamp" }] }] };
         const el = mount(c, "sf-console-card", cfg, lang); await wait(60);
         for (const row of el.shadowRoot.querySelectorAll(".it.wide .row")) {
-          const tops = [...row.querySelectorAll(".btn, .big")].map((n) => Math.round(n.getBoundingClientRect().top));
-          if (Math.max(...tops) - Math.min(...tops) > 6) lfail(`console ${lang} 340px (${tagLabel}): the − / value / + of a row are on different lines (tops ${tops.join(", ")})`);
+          const tops = [...row.querySelectorAll(".btn, .big")].map((n) => { const r = n.getBoundingClientRect(); return Math.round(r.top + r.height / 2); });   // centres: the buttons (44 px with a finger) are taller than the value
+          if (Math.max(...tops) - Math.min(...tops) > 6) lfail(`console ${lang} 340px (${tagLabel}): the − / value / + of a row are on different lines (centres ${tops.join(", ")})`);
           if (row.getBoundingClientRect().height > 70) lfail(`console ${lang} 340px (${tagLabel}): a stepper / dimmer row is ${Math.round(row.getBoundingClientRect().height)} px high, it wrapped`);
         }
         c.remove();

@@ -114,7 +114,7 @@ class SfHangarCard extends SfBase {
     const charging = sfEvOn(this, car.charging, "charging", car.charging_states);
     return `<div class="car">${this._ring(car)}
       <div class="name">${this.esc(car.name)}</div>
-      <div class="km click" data-e="${this.esc(car.range)}">${this._range(car)}</div>
+      ${car.range ? `<div class="km click" data-e="${this.esc(car.range)}">${this._range(car)}</div>` : ""}
       ${charging ? `<span class="badge">${this.t("hangar.charging_2")}</span>` : ""}</div>`;
   }
   // One or more chargers: `chargers: [{ name, connected, charging, power, current, decision, mode }]`; `charger: {…}` remains valid (a single one).

@@ -133,5 +133,16 @@ lines.forEach((l, i) => {
 // 14. Text is at least 12 px: a card read on a phone or a wall tablet must not carry 8 to 11 px content (labels, sub-lines, chips, axis labels). The wall-panel card,
 // which is a fixed 480 x 480 screen with its own scale, and drawings (SVG attributes) are not CSS text of the cards and are not concerned.
 lines.forEach((l, i) => { if (/^\s*(\/\/|\*)/.test(l)) return; const m = l.match(/font-size:\s*((?:[0-9]|1[01])(?:\.[0-9]+)?)px/); if (m && !/25-wallpanel/.test(at(i))) bad.push(`${at(i)} : font-size ${m[1]}px (12px is the minimum for text)`); });
+// 15. The link of the "no power sensor" tip points at a heading that exists in docs/cards.md (GitHub makes the anchor from the heading: lower case, spaces to hyphens,
+// punctuation dropped), and the documentation says what the "N entities not found" line means.
+{
+  const rd = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8"), url = (rd("src/07-base.js").match(/const SF_DOCS_SENSORS = "([^"]+)"/) || [])[1], docs = rd("docs/cards.md");
+  if (!url) bad.push("SF_DOCS_SENSORS (the link of the no-power-sensor tip) not found in src/07-base.js");
+  else {
+    const [page, anchor] = url.split("#"), slug = (h) => h.trim().toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, "").replace(/\s/g, "-");
+    if (!/\/docs\/cards\.md$/.test(page) || !docs.split("\n").some((l) => /^#{1,6} /.test(l) && slug(l.replace(/^#+ /, "")) === anchor)) bad.push(`SF_DOCS_SENSORS ${url}: no heading of docs/cards.md makes the anchor #${anchor}`);
+  }
+  if (!/(entity|entities) not found/.test(docs) || !/(entity|entities) not found/.test(rd("README.md"))) bad.push("README.md and docs/cards.md must explain the \"N entities not found\" line");
+}
 if (bad.length) { console.log("FAIL lint: " + bad.length + " problem(s)"); bad.forEach((b) => console.log(" - " + b)); process.exit(1); }
 console.log("OK: reliability rules respected");

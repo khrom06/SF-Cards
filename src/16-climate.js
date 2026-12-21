@@ -43,6 +43,7 @@ class SfClimateCard extends SfBase {
       .dial .t small { display:block; font-size:12px; color:${SF_C.dim}; margin-top:2px; letter-spacing:.048em; }
       .ctl { flex:none; display:grid; grid-template-columns: 40px 1fr 40px; gap:6px; margin-top:4px; align-items:center; }
       .ctl .btn { padding:4px 0; min-height:30px; }
+      .ctl .btn.dis { opacity:.35; cursor:not-allowed; pointer-events:none; }   /* the number it changes does not exist: nothing to press */
       @media (pointer: coarse) { .ctl { grid-template-columns: 44px 1fr 44px; } .ctl .btn { min-height:44px; }
         .rh .tp { display:inline-grid; place-items:center; box-sizing:content-box; padding:16px; margin:-16px; } }   /* the small icons of the room header: a 44 px target, the same room on the screen */
       .ctl .tg { text-align:center; font-family:Orbitron,sans-serif; font-size:15px; color:var(--sf-strong); }
@@ -107,9 +108,9 @@ class SfClimateCard extends SfBase {
           <small>${this.icon(mIco, 11, hc)} ${mode === "off" ? mTxt : active ? mTxt : this.t("common.idle_2")}${hum !== null ? ` · ${Math.round(hum)} %` : ""}</small></div>
       </div>
       <div class="ctl">
-        <span class="btn" ${this.call("input_number.decrement", { entity_id: r.target })}>−</span>
+        <span class="btn${this.st(r.target) ? "" : " dis"}" ${this.st(r.target) ? this.call("input_number.decrement", { entity_id: r.target }) : 'aria-disabled="true"'}>−</span>
         <div class="tg click" data-e="${this.esc(r.target)}"><small>${this.t("common.target")}</small>${tgt === null ? "—" : this.nf(tgt, 1) + "°"}</div>
-        <span class="btn" ${this.call("input_number.increment", { entity_id: r.target })}>+</span>
+        <span class="btn${this.st(r.target) ? "" : " dis"}" ${this.st(r.target) ? this.call("input_number.increment", { entity_id: r.target }) : 'aria-disabled="true"'}>+</span>
       </div></div>`;
   }
   render() {

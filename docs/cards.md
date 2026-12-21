@@ -18,6 +18,10 @@ Home Assistant keeps two different kinds of energy data, and mixing them up is t
 
 **Cards that arrive filled.** Added from the card picker, these cards already contain entities found in your home: room, welcome banner, weather, agenda, media, climate, controls, air, alert, camera, timeline, trend, radiators, assistant, robots and the energy report. The others (energy flow, vehicles, battery, ledger, target temperatures, device tiles, launcher, upkeep, appliance cycles, server monitor, health, wall tablet) need you to choose the sensors in the visual editor; until you do, the card says **Card to complete** and lists what is missing (see [It doesn't work?](../README.md#it-doesnt-work)).
 
+**Limit: the sign of a power sensor is not guessed.** When the energy flow card is filled from your sensors it keeps the convention of the card: a positive grid power is power *taken from* the grid, a positive battery power is the battery *discharging*. If your sensors count the other way (for example a grid sensor that is negative when you import), check the picture after adding the card and flip the battery with `battery_invert: true`, or create a *Template* helper that changes the sign of the grid sensor.
+
+**"N entities not found".** A line under a card names the entities it is set up with that Home Assistant does not have (a typo, a renamed or deleted entity, an example name copied from this page). It appears when every entity of the card is missing, or, while you edit the dashboard, when only some are. Fix it by checking the name in **Settings → Devices & services → Entities**, or by picking the entity again in the visual editor; in the climate card the − / + buttons are greyed out until the number they change exists.
+
 ## Cards by category
 
 **Home and rooms**
@@ -441,11 +445,11 @@ extras:
 
 ### sf-controls-card
 
-<img src="../assets/anim/console.webp" alt="Console buttons card" width="640">
+<img src="../assets/anim/console.webp" alt="Button panel card" width="640">
 
-**A panel of buttons you choose and group yourself** — lights, dimmers, shutters, scripts, the vacuum, a few sensors. In this documentation it is called the **console buttons card** (`sf-controls-card`; in the card picker it is labelled *SF · Console buttons*; its original name `sf-console-card` still works).
+**A panel of buttons you choose and group yourself** — lights, dimmers, shutters, scripts, the vacuum, a few sensors. In this documentation it is called the **button panel card** (`sf-controls-card`; in the card picker it is labelled *SF · Button panel*; its original name `sf-console-card` still works).
 
-> **Not the same as the *SF Controls* repository.** [SF Controls](https://github.com/khrom06/SF-Controls) is a separate download from [the SF family](../README.md#the-sf-family) that adds three other cards: a fan card, a bar gauge card and a to-do card. The console buttons card described here is part of **SF Cards** itself. For lights room by room, use the [room card](#sf-room-card) or the *Lights* view of the [automatic dashboard](#automatic-dashboard).
+> **Not the same as the *SF Controls* repository.** [SF Controls](https://github.com/khrom06/SF-Controls) is a separate download from [the SF family](../README.md#the-sf-family) that adds three other cards: a fan card, a bar gauge card and a to-do card. The button panel card described here is part of **SF Cards** itself. For lights room by room, use the [room card](#sf-room-card) or the *Lights* view of the [automatic dashboard](#automatic-dashboard).
 
 ```yaml
 type: custom:sf-controls-card

@@ -30,7 +30,7 @@ const SF_CSS = `
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration:.001ms !important; animation-iteration-count:1 !important; transition-duration:.001ms !important; scroll-behavior:auto !important; } }
   [role="button"]:focus-visible, .tile:focus-visible { outline:2px solid ${SF_C.cyan}; outline-offset:2px; border-radius:6px; }
   .sf-miss { margin:6px 2px 0; font-size:12px; line-height:1.4; color:${SF_C.amber}; overflow-wrap:anywhere; }   /* an entity the card is configured with does not exist (SfBase._missNote) */
-  @media (pointer: coarse) { .btn { min-height:44px; min-width:44px; } }   /* a finger needs 44 px (WCAG 2.5.5); a mouse is fine with the compact size */
+  @media (pointer: coarse) { .btn { min-height:44px; min-width:44px; box-sizing:border-box; } }   /* a finger needs 44 px (WCAG 2.5.5); a mouse is fine with the compact size */
   /* Light theme: the same card re-coloured by its custom properties (see SF_VARS_LIGHT). */
   :host([dir="rtl"]) svg, :host([dir="rtl"]) .stage, :host([dir="rtl"]) .core, :host([dir="rtl"]) .dial, :host([dir="rtl"]) .ring, :host([dir="rtl"]) .gauge .ring { direction:ltr; }
   .hud { position:relative; overflow:hidden; border-radius:14px; padding:16px 18px 18px;

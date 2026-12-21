@@ -20,6 +20,16 @@ const SF_HELP = {
     example: "type: custom:sf-robots-card\nrain: weather.home\nrobots:\n  - entity: vacuum.living_room\n    name: Living room vacuum\n    battery: sensor.living_room_vacuum_battery\n    map: camera.living_room_vacuum_map\n  - entity: lawn_mower.garden\n    name: Garden mower\n",
   },
 };
+// The "advanced" fields (a few keys or a list written in the editor's YAML box) say what to type: a copyable example and what each part means, under the field. Unlike SF_HELP
+// this is for every card that has such a field; the texts are in the same table ("fieldhelp.*"). The key is the card's canonical tag.
+const SF_FIELD_HELP = {
+  "sf-ns-card": { day: "fieldhelp.ns_day", devices: "fieldhelp.ns_devices" },
+  "sf-assistant-card": { phases: "fieldhelp.phases" },
+  "sf-radiators-card": { preset_labels: "fieldhelp.preset_labels", presets: "fieldhelp.presets" },
+  "sf-hangar-card": { connected_states: "fieldhelp.states_connected", charging_states: "fieldhelp.states_charging" },
+  "sf-bridge-card": { home_states: "fieldhelp.states_home" },
+};
+const sfFieldHelpId = (tag, name) => (typeof name === "string" && Object.prototype.hasOwnProperty.call(SF_FIELD_HELP, tag) && Object.prototype.hasOwnProperty.call(SF_FIELD_HELP[tag], name) ? SF_FIELD_HELP[tag][name] : "");
 const sfHelpHas = (tag) => Object.prototype.hasOwnProperty.call(SF_HELP, tag);
 // The text id that explains one option of a card, or "": `item` is true for the form of one entry of a list (a robot), false for the card's own settings,
 // so a field with the same name at the other level (or in the shared look / theme form) never gets this text.
