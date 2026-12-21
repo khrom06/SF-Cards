@@ -29,6 +29,7 @@ const SF_CSS = `
   .lbl, .kpi, .foot > div, .stats > div, .fl3 > div, .tile { min-width:0; overflow-wrap:anywhere; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration:.001ms !important; animation-iteration-count:1 !important; transition-duration:.001ms !important; scroll-behavior:auto !important; } }
   [role="button"]:focus-visible, .tile:focus-visible { outline:2px solid ${SF_C.cyan}; outline-offset:2px; border-radius:6px; }
+  .sf-miss { margin:6px 2px 0; font-size:12px; line-height:1.4; color:${SF_C.amber}; overflow-wrap:anywhere; }   /* an entity the card is configured with does not exist (SfBase._missNote) */
   @media (pointer: coarse) { .btn { min-height:40px; } }
   /* Light theme: the same card re-coloured by its custom properties (see SF_VARS_LIGHT). */
   :host([dir="rtl"]) svg, :host([dir="rtl"]) .stage, :host([dir="rtl"]) .core, :host([dir="rtl"]) .dial, :host([dir="rtl"]) .ring, :host([dir="rtl"]) .gauge .ring { direction:ltr; }

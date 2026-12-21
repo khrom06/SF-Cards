@@ -2614,7 +2614,7 @@
   {
    "key": "29i-agenda.js|this._fmt(e.e, hm)#1",
    "ctx": "text",
-   "benignSuite": false
+   "benignSuite": true
   },
   {
    "key": "29i-agenda.js|e.e > e.s && this._day0(e.e) === this._day0(e.s) ? ` – ${this._fmt(e.e, hm)}` : \"\"#1",
@@ -3113,11 +3113,6 @@
   },
   {
    "key": "46-validate.js|x.slice(0, 60)#1",
-   "ctx": "text",
-   "benignSuite": true
-  },
-  {
-   "key": "46-validate.js|x.slice(0, 60)#2",
    "ctx": "text",
    "benignSuite": true
   },

@@ -75,7 +75,7 @@ class SfBase extends HTMLElement {
       // (3D rotations, flows) would restart from zero several times per second.
       const rq = SF_REQ[sfCanon(this.localName)], miss = rq && this.localName !== "sf-battery-card" ? rq(this._config) : [];
       const body = miss.length ? this.frame(this.esc(this.t("common.card_to_complete")), "", `<div style="color:${SF_C.amber};line-height:1.6">${miss.map((m) => `• ${this.esc(this.t(m))}`).join("<br>")}</div>`) : this.render();
-      const html = `<style>${SF_CSS}${this.css ? this.css() : ""}</style>${body}`;
+      const html = `<style>${SF_CSS}${this.css ? this.css() : ""}</style>${body}${miss.length ? "" : this._missNote()}`;
       this.dir = this.lang === "ar" ? "rtl" : "ltr";
       const th = this._theme(); if (this.getAttribute("theme") !== th) this.setAttribute("theme", th);
       this._applyLook();
@@ -96,6 +96,20 @@ class SfBase extends HTMLElement {
         if (el && !el.classList.contains("armed")) this._arm(el, this._armed.until - Date.now());
       }
     });
+  }
+  // A discreet line under the card when an entity it is configured with does not exist in Home Assistant (renamed, removed, disabled): always when every one of its entities
+  // is missing (otherwise the card only shows dashes), and while the dashboard is being edited when only some are. Nothing on a healthy card. Looked up at most every 4 s.
+  _missNote() {
+    const h = this._hass, now = Date.now();
+    if (!this._missAt || this._missCfg !== this._cfgJson || now - this._missAt > 4000) {
+      this._missAt = now; this._missCfg = this._cfgJson;
+      const r = sfEntityRefs(this.localName, this._sfRaw, h && h.states, h && h.entities);
+      this._missList = r.missing; this._missAll = r.seen.length > 0 && r.missing.length === r.seen.length;
+    }
+    const l = this._missList || [];
+    if (!l.length || !(this._missAll || sfEditMode())) return "";
+    const e = l.slice(0, 3).map((x) => String(x).slice(0, 60)).join(", ") + (l.length > 3 ? "…" : "");
+    return `<div class="sf-miss" role="note">${this.esc(this.t(l.length === 1 ? "common.miss_one" : "common.miss_many", { n: l.length, e }))}</div>`;
   }
   // Every clickable element becomes a real button for the keyboard and screen readers: role, focus, accessible name, Enter / Space.
   _a11y(root) {

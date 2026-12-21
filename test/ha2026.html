@@ -170,6 +170,38 @@ const mountWith = async (tag, cfg, hass) => { const el = document.createElement(
     const ok = { ...some, states: withIds({ "light.a": S("on"), "camera.c": S("idle") }), areas: some.areas };
     const s3 = await Strat.generate({}, ok); if (collect(s3, (o) => o.type === "markdown").length) fail("empty dashboard: nothing to say when the house is readable (rooms and a camera)");
   }
+
+  // ---- D. An entity that does not exist is said out loud on the card (all of them missing, or the dashboard is being edited); a healthy card says nothing.
+  {
+    const note = (el) => { const n = sr(el).querySelector(".sf-miss"); return n ? n.textContent : ""; };
+    const hs = { ...HASS({ "sensor.here": S(5, { unit_of_measurement: "W" }), "sensor.here2": S(6, { unit_of_measurement: "W" }) }, "en"), entities: { "sensor.off_one": { entity_id: "sensor.off_one", disabled_by: "user" } } };
+    // all missing: the note is there with no edit mode
+    let el = await mountWith("sf-energy-flow-card", { grid: "sensor.gone", solar: "sensor.gone_too" }, hs);
+    if (!/^2 entities not found: sensor\.gone(_too)?, sensor\.gone(_too)?$/.test(note(el))) fail("missing entities: all of them missing -> a line under the card: '" + note(el) + "'");
+    el.remove();
+    el = await mountWith("sf-energy-flow-card", { grid: "sensor.gone" }, hs);
+    if (note(el) !== "1 entity not found: sensor.gone") fail("missing entities: singular: '" + note(el) + "'");
+    if (sr(el).querySelector(".sf-miss").getAttribute("role") !== "note") fail("missing entities: the line is a note for screen readers");
+    el.remove();
+    // some missing, not editing: nothing; healthy: nothing
+    el = await mountWith("sf-energy-flow-card", { grid: "sensor.here", solar: "sensor.gone" }, hs); if (note(el)) fail("missing entities: only one of two missing, outside the edit mode -> nothing: " + note(el)); el.remove();
+    el = await mountWith("sf-energy-flow-card", { grid: "sensor.here", solar: "sensor.here2" }, hs); if (note(el)) fail("missing entities: a healthy card says nothing"); el.remove();
+    // no states yet (Home Assistant still loading): nothing
+    el = await mountWith("sf-energy-flow-card", { grid: "sensor.gone" }, { ...HASS({}, "en") }); if (note(el)) fail("missing entities: no states at all (loading) -> nothing"); el.remove();
+    // a card with no entity configured: nothing; hostile text in the id never reaches the page unescaped
+    el = await mountWith("sf-energy-flow-card", { grid: "sensor.<img src=x onerror=alert(1)>" }, hs); if (sr(el).querySelector(".sf-miss img")) fail("missing entities: an id with markup is escaped"); el.remove();
+    // the French text; the 20+ missing: a short list
+    el = await mountWith("sf-energy-flow-card", { grid: "sensor.a1", solar: "sensor.a2", battery_soc: "sensor.a3", battery_power: "sensor.a4", price: "sensor.a5" }, { ...hs, locale: { language: "fr" }, language: "fr" });
+    if (!/^5 entités introuvables : (sensor\.a\d, ){2}sensor\.a\d…$/.test(note(el))) fail("missing entities: French, three names then an ellipsis: '" + note(el) + "'"); el.remove();
+    // edit mode of the dashboard (?edit=1): a partly missing card says so
+    let edited = false; try { history.replaceState(null, "", location.pathname + "?edit=1"); edited = new URLSearchParams(location.search).get("edit") === "1"; } catch (e) { /* file: pages may refuse */ }
+    if (!edited) fail("missing entities: the test page could not set ?edit=1");
+    else {
+      el = await mountWith("sf-energy-flow-card", { grid: "sensor.here", solar: "sensor.gone" }, hs); if (note(el) !== "1 entity not found: sensor.gone") fail("missing entities: in edit mode a partly missing card says so: '" + note(el) + "'"); el.remove();
+      el = await mountWith("sf-energy-flow-card", { grid: "sensor.here", solar: "sensor.here2" }, hs); if (note(el)) fail("missing entities: a healthy card stays silent in edit mode too"); el.remove();
+      history.replaceState(null, "", location.pathname);
+    }
+  }
   for (const e of window.__errors) fail(`JavaScript error: ${e}`);
 } catch (e) { fail(`the test crashed: ${e && e.stack || e}`); }
 finally {
