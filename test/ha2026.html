@@ -202,6 +202,21 @@ const mountWith = async (tag, cfg, hass) => { const el = document.createElement(
       history.replaceState(null, "", location.pathname);
     }
   }
+
+  // ---- E. Editor labels in plain language: no "YAML : key, key", no "positif = soutirage", and every label has its translations.
+  {
+    const own = Object.prototype.hasOwnProperty, T = __SF.SF_T, FR = __SF.SF_FR2ID;
+    for (const [id, tr] of Object.entries(T)) for (let k = 0; k < tr.length; k++) {
+      if (/YAML\s*:/.test(tr[k]) || /YAML,\s*(e\.g\.|ex\.|in order|dans l)/.test(tr[k])) fail(`editor label ${id} [${k}] explains the option with YAML jargon: ${tr[k]}`);
+      if (id.startsWith("common.") && /\bhp\b|\bhc\b/.test(tr[k]) && !/[（(]hp[)）]|[（(]hc[)）]/.test(tr[k])) fail(`editor label ${id} [${k}] uses hp / hc without saying what they are: ${tr[k]}`);
+    }
+    for (const bad of ["Réseau (positif = soutirage)", "Décision du pilote de charge (texte)", "Verrou (entité lock)", "Appareils suivis (YAML : entity, icon)"]) if (own.call(FR, bad)) fail("editor label still in the old jargon: " + bad);
+    const miss = [];
+    for (const [tag, spec] of Object.entries(__SF.SF_SPECS)) for (const [k, v] of Object.entries(spec.labels || {})) if (typeof v === "string" && !own.call(T, v) && !own.call(FR, v)) miss.push(tag + "." + k);
+    if (miss.length) fail("editor labels with no translation id (shown in French in every language): " + miss.join(", "));
+    const en = (fr) => T[FR[fr]][1];
+    if (en("Puissance du réseau (positive quand la maison en consomme)") !== "Grid power (positive when the house draws from the grid)") fail("editor label: grid power in plain English");
+  }
   for (const e of window.__errors) fail(`JavaScript error: ${e}`);
 } catch (e) { fail(`the test crashed: ${e && e.stack || e}`); }
 finally {
