@@ -227,6 +227,38 @@ const mountWith = async (tag, cfg, hass) => { const el = document.createElement(
     if (new Set(names).size !== 11) fail("picker: 11 different labels");
     if (window.customCards.some((x) => x.type !== "sf-controls-card" && x.name === e.name)) fail("picker: another card has the same label");
   }
+
+  // ---- H. The red marking of required fields (ha-form shadow DOM) survives a form that changed under it (Web Awesome in Home Assistant 2026.12): it never throws.
+  {
+    const errs0 = window.__errors.length, R = __SF.sfRedReq;
+    const mkForm = (fill) => { const f = document.createElement("div"), sr = f.attachShadow({ mode: "open" }); fill(sr, f); document.body.appendChild(f); return [f, sr]; };
+    // 1. a simulated ha-form whose fields carry no `required` at all (property or attribute): nothing is marked, nothing breaks
+    let [f1, s1] = mkForm((sr) => { const w = document.createElement("div"); w.innerHTML = "<wa-input label='x'></wa-input><wa-select></wa-select>"; sr.appendChild(w); });
+    try { R(f1); } catch (e) { fail("required marking: threw on a form without any required attribute: " + e); }
+    await wait(200);
+    if (s1.querySelector("[sf-req]")) fail("required marking: nothing is required, nothing may be marked");
+    // 2. only the attribute (no property), inside a nested simulated ha-form
+    [f1, s1] = mkForm((sr) => { const inner = document.createElement("ha-form"); const isr = inner.attachShadow({ mode: "open" }); const a = document.createElement("div"); a.setAttribute("required", ""); a.id = "a"; isr.appendChild(a); sr.appendChild(inner); });
+    try { R(f1); } catch (e) { fail("required marking: threw on a nested form: " + e); }
+    await wait(200);
+    if (!s1.querySelector("ha-form").shadowRoot.querySelector("#a[sf-req]")) fail("required marking: a required attribute inside a nested ha-form is marked");
+    // 3. hostile shapes: no shadow root, a thenable that rejects, getters that throw, elements that answer nothing, a root without querySelectorAll
+    const odd = [
+      null, undefined, 5, "form", {}, document.createElement("div"),
+      { get shadowRoot() { throw new Error("no shadow"); }, updateComplete: Promise.resolve() },
+      { shadowRoot: {}, updateComplete: Promise.reject(new Error("never ready")), addEventListener() { throw new Error("no events"); } },
+      { shadowRoot: { children: null, querySelectorAll: () => [{ get required() { throw new Error("x"); }, hasAttribute() { throw new Error("y"); } }, {}, null] }, updateComplete: { then(a, b) { b(new Error("thenable")); } } },
+      { shadowRoot: { querySelectorAll: () => { throw new Error("detached"); } }, addEventListener() {} },
+    ];
+    for (const [i, f] of odd.entries()) { try { R(f); } catch (e) { fail(`required marking: threw on an unexpected form #${i}: ${e}`); } }
+    // a ha-form that nests itself, without end: depth is bounded
+    { const f = document.createElement("ha-form"); const sr = f.attachShadow({ mode: "open" }); const inner = document.createElement("ha-form"); sr.appendChild(inner);
+      const loop = (n, depth) => { const r = n.attachShadow ? n.attachShadow({ mode: "open" }) : null; if (r && depth < 10) { const c = document.createElement("ha-form"); r.appendChild(c); loop(c, depth + 1); } }; loop(inner, 0);
+      document.body.appendChild(f); try { R(f); } catch (e) { fail("required marking: threw on deeply nested forms: " + e); } await wait(200); f.remove(); }
+    await wait(300);
+    if (window.__errors.length > errs0) fail("required marking: errors raised later (timers, observers, promises): " + window.__errors.slice(errs0).join(" | "));
+    window.__errors.length = errs0;
+  }
   for (const e of window.__errors) fail(`JavaScript error: ${e}`);
 } catch (e) { fail(`the test crashed: ${e && e.stack || e}`); }
 finally {
