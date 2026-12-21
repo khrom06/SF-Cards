@@ -84,6 +84,69 @@ const mountWith = async (tag, cfg, hass) => { const el = document.createElement(
       if (r.id !== "sensor.x2" || r.ambiguous.length) fail("room temp: a dew point named by the HA helper must lose: " + JSON.stringify(r));
     }
   }
+
+  // ---- B. Cards that arrived empty are filled from the real entities (power sensors in W), with and without the Energy settings; nothing invented.
+  {
+    const P = (v, extra) => S(v, { device_class: "power", unit_of_measurement: "W", ...extra });
+    const st = { "sensor.house_grid_power": P(800), "sensor.roof_solar_power": P(1500), "sensor.stor_battery_power": P(-300), "sensor.stor_soc": S(55, { device_class: "battery", unit_of_measurement: "%" }),
+      "sensor.oven_power": P(0), "sensor.dryer_power": P(0, { unit_of_measurement: "kW" }), "sensor.solar_forecast_power": P(900), "sensor.dryer_energy": S(5, { device_class: "energy", unit_of_measurement: "kWh" }),
+      "sensor.ev_wallbox_power": P(0), "binary_sensor.ev_wallbox_plug": S("off", { device_class: "plug" }), "binary_sensor.ev_wallbox_charging": S("off", { device_class: "battery_charging" }), "sensor.car_battery": S(70, { device_class: "battery", unit_of_measurement: "%", friendly_name: "My car battery" }),
+      "sensor.hall_motion_battery": S(90, { device_class: "battery", unit_of_measurement: "%" }),
+      "sensor.meter_a": P(50), "sensor.meter_b": P(60), "sensor.rated_power": P(3000), "sensor.grid_hidden_power": P(1) };
+    const mk = (extra) => ({ ...HASS(st, "en"), entities: { "sensor.grid_hidden_power": { entity_id: "sensor.grid_hidden_power", hidden: true }, "sensor.stor_battery_power": { entity_id: "sensor.stor_battery_power", device_id: "d_bat" }, "sensor.stor_soc": { entity_id: "sensor.stor_soc", device_id: "d_bat" } }, devices: {}, areas: {}, ...extra });
+    const stub = (tag, h) => customElements.get(tag).getStubConfig(h);
+    // without any Energy setting: found by the id and the name, power sensors only
+    const noWS = mk({ callWS: async () => { throw new Error("no energy"); } });
+    let r = await stub("sf-energy-flow-card", noWS);
+    if (r.grid !== "sensor.house_grid_power" || r.solar !== "sensor.roof_solar_power" || r.battery_power !== "sensor.stor_battery_power" || r.battery_soc !== "sensor.stor_soc") fail("stub energy flow (no Energy settings): grid, solar, battery power and charge from the power sensors: " + JSON.stringify(r));
+    if (JSON.stringify(r).includes("forecast") || JSON.stringify(r).includes("hidden") || JSON.stringify(r).includes("energy")) fail("stub energy flow: a forecast, a hidden sensor or an energy counter must never be picked: " + JSON.stringify(r));
+    if (!Array.isArray(r.devices) || r.hide_idle !== true) fail("stub energy flow: the plain stub keys stay");
+    r = await stub("sf-reactor-card", { ...HASS({ "sensor.meter_a": P(50), "sensor.meter_b": P(60) }, "en") });
+    if (r.grid || r.solar || r.devices.length) fail("stub energy flow: sensors that say nothing are not guessed: " + JSON.stringify(r));
+    r = await stub("sf-reactor-card", { ...HASS({ "sensor.grid_a_power": P(5), "sensor.grid_b_power": P(6) }, "en") });
+    if (r.grid) fail("stub energy flow: two candidates for the grid -> none picked, the user chooses: " + JSON.stringify(r));
+    // with the Energy settings (recent Home Assistant: stat_rate power sensors), they win over the names
+    const prefs = { energy_sources: [{ type: "grid", flow_from: [{ stat_energy_from: "sensor.x_kwh" }], power: [{ stat_rate: "sensor.meter_a" }] }, { type: "solar", stat_energy_from: "sensor.y_kwh", stat_rate: "sensor.meter_b" }, { type: "battery", stat_rate: "sensor.nope_not_there" }],
+      device_consumption: [{ stat_consumption: "sensor.dryer_energy", stat_rate: "sensor.dryer_power", name: "Dryer" }, { stat_consumption: "sensor.oven_energy" }, { stat_consumption: "sensor.z", stat_rate: "sensor.dryer_energy" }] };
+    const asked = []; const withWS = mk({ callWS: async (m) => { asked.push(m.type); return prefs; } });
+    r = await stub("sf-energy-flow-card", withWS);
+    if (asked.join() !== "energy/get_prefs") fail("stub energy flow: one request to the Energy settings: " + asked.join());
+    if (r.grid !== "sensor.meter_a" || r.solar !== "sensor.meter_b") fail("stub energy flow: the Energy settings' stat_rate sensors win: " + JSON.stringify(r));
+    if (r.battery_power !== "sensor.stor_battery_power") fail("stub energy flow: a stat_rate that does not exist is ignored and the sensors are used instead: " + JSON.stringify(r));
+    if (!r.devices || r.devices.length !== 1 || r.devices[0].entity !== "sensor.dryer_power" || r.devices[0].name !== "Dryer") fail("stub energy flow: devices of the Energy settings that have a power sensor: " + JSON.stringify(r.devices));
+    // a request that never answers must not block the card picker
+    const t0 = Date.now(); r = await stub("sf-energy-flow-card", mk({ callWS: () => new Promise(() => {}) }));
+    if (Date.now() - t0 > 6000 || r.grid !== "sensor.house_grid_power") fail("stub energy flow: an Energy request that never answers falls back to the sensors after a short wait: " + (Date.now() - t0) + " ms, " + JSON.stringify(r));
+    // the stub renders, no "Card to complete"
+    { const el = await mountWith("sf-energy-flow-card", r, noWS); if (/complete|compléter/i.test(sr(el).textContent.slice(sr(el).textContent.lastIndexOf("}")))) fail("stub energy flow: the filled card must not ask to be completed"); el.remove(); }
+    // machines: the other power sensors, one tile each
+    r = await stub("sf-machines-card", noWS);
+    const mt = (r.tiles || []).map((x) => x.entity).sort().join();
+    if (!mt.includes("sensor.dryer_power") || !mt.includes("sensor.oven_power") || mt.includes("sensor.house_grid_power") || mt.includes("sensor.roof_solar_power") || mt.includes("forecast") || mt.includes("stor_battery")) fail("stub device tiles: other power sensors only, never grid, solar, battery, forecast: " + mt);
+    if ((r.tiles || []).length > 6 || !r.tiles.every((x) => x.label && x.kind === "value")) fail("stub device tiles: at most 6, each with a label");
+    // vehicles: charger and car, only when the ids say so
+    r = await stub("sf-vehicles-card", noWS);
+    if (!r.charger || r.charger.power !== "sensor.ev_wallbox_power" || r.charger.connected !== "binary_sensor.ev_wallbox_plug" || r.charger.charging !== "binary_sensor.ev_wallbox_charging") fail("stub vehicles: charger from its sensors: " + JSON.stringify(r));
+    if (!r.cars || r.cars.length !== 1 || r.cars[0].soc !== "sensor.car_battery" || r.cars[0].name !== "My car") fail("stub vehicles: the car whose battery sensor says it is a car (not the motion sensor's battery): " + JSON.stringify(r.cars));
+    r = await stub("sf-vehicles-card", { ...HASS({ "sensor.hall_motion_battery": S(90, { device_class: "battery", unit_of_measurement: "%" }), "sensor.o_power": P(1) }, "en") });
+    if (r.cars.length || Object.keys(r.charger).length) fail("stub vehicles: nothing that looks like a car or a charger -> the plain stub: " + JSON.stringify(r));
+    // wall tablet
+    { const hn = { ...noWS, states: withIds({ ...st, "weather.home": S("sunny"), "binary_sensor.leak": S("off", { device_class: "moisture", friendly_name: "Leak" }), "sensor.rm_t": S(20, { device_class: "temperature", unit_of_measurement: "°C" }), "sensor.house_consumption_power": P(700) }),
+        areas: { lr: { area_id: "lr", name: "Living room" } }, entities: { ...noWS.entities, "sensor.rm_t": { entity_id: "sensor.rm_t", area_id: "lr" } } };
+      r = await stub("sf-ns-card", hn);
+      if (r.weather !== "weather.home" || !r.rooms || r.rooms[0].entity !== "sensor.rm_t" || r.rooms[0].name !== "Living room" || !r.leaks || r.leaks[0].entity !== "binary_sensor.leak" || !r.energy || r.energy.grid !== "sensor.house_grid_power" || r.energy.solar !== "sensor.roof_solar_power" || r.energy.home !== "sensor.house_consumption_power") fail("stub wall tablet: weather, rooms, leaks and live powers: " + JSON.stringify(r));
+      const sw = __SF.SF_REQ["sf-ns-card"](r); if (sw.length) fail("stub wall tablet: filled, nothing to complete: " + sw); }
+    // the cards that cannot be guessed keep their plain stub and say what to do
+    for (const [tag, hint] of [["sf-ledger-card", "common.hint_ledger"], ["sf-setpoints-card", "common.hint_setpoints"], ["sf-energy-flow-card", "common.hint_power"], ["sf-vehicles-card", "common.hint_power"]]) {
+      const plain = JSON.stringify(customElements.get(tag).getStubConfig()), empty = { ...HASS({}, "en"), callWS: async () => ({}) }, got = JSON.stringify(await stub(tag, empty));
+      if (got !== plain) fail(`stub ${tag}: nothing found = the plain stub`);
+      if (!__SF.SF_REQ[tag === "sf-energy-flow-card" ? "sf-reactor-card" : tag === "sf-vehicles-card" ? "sf-hangar-card" : tag]({}).includes(hint)) fail(`stub ${tag}: the help message carries the hint ${hint}`);
+      const el = await mountWith(tag, JSON.parse(plain), empty), tx = sr(el).textContent;
+      if (!/Tip:/.test(tx)) fail(`stub ${tag}: the empty card says what to do ("Tip:") -- ${tx.slice(-160)}`);
+      el.remove();
+    }
+    const cells = await stub("sf-cells-card", noWS); if (JSON.stringify(cells) !== "{}") fail("stub device batteries: nothing to fill, the card lists every battery sensor itself: " + JSON.stringify(cells));
+  }
   for (const e of window.__errors) fail(`JavaScript error: ${e}`);
 } catch (e) { fail(`the test crashed: ${e && e.stack || e}`); }
 finally {

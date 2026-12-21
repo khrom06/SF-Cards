@@ -3,7 +3,7 @@ const SF_DEFS = [
   ["sf-hangar-card", SfHangarCard, "SF · Vehicles (EV charging)", "Your electric car(s) and their charger: charge level, range and charging mode."],
   ["sf-machines-card", SfMachinesCard, "SF · Device tiles", "Small tiles for any device: a value that turns orange, then red, past the limits you set, or an on/off switch with a timer."],
   ["sf-bridge-card", SfBridgeCard, "SF · Welcome banner", "Top banner: clock, weather, who is home and alerts. For a whole dashboard: Settings > Dashboards > Add dashboard > SF · Home (automatic)."],
-  ["sf-reactor-card", SfReactorCard, "SF · Energy flow", "Live power of solar, grid, battery and devices. Set up the Energy dashboard first."],
+  ["sf-reactor-card", SfReactorCard, "SF · Energy flow", "Live power of solar, grid, battery and devices. Needs power sensors in watts (W); the Energy dashboard is not required."],
   ["sf-climate-card", SfClimateCard, "SF · Climate", "One dial per room for thermostats and air conditioners. To set a target here, create one Number helper per room first."],
   ["sf-console-card", SfConsoleCard, "SF · Controls", "Buttons you group yourself: lights, shutters, scripts, vacuum. For lights room by room, use SF · Room."],
   ["sf-camera-card", SfCameraCard, "SF · Cameras", "Several cameras side by side, with optional motion / person markers."],
