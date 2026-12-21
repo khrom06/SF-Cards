@@ -111,6 +111,7 @@ class SfTrendCard extends SfBase {
       .rgs { display:flex; gap:6px; margin:0 0 10px; flex-wrap:wrap; }
       .rg { font:inherit; font-size:12px; padding:4px 10px; border-radius:12px; cursor:pointer; color:${SF_C.dim}; background:rgb(var(--sf-cyan-rgb) / .04); border:1px solid rgb(var(--sf-cyan-rgb) / .18); }
       .rg.on { color:${SF_C.cyan}; border-color:${SF_C.cyan}; background:rgb(var(--sf-cyan-rgb) / .12); }
+      @media (pointer: coarse) { .rg { min-height:44px; min-width:44px; } }   /* a finger needs 44 px */
       .plot { position:relative; margin-bottom:6px; touch-action:pan-y; }
       .plot svg { width:100%; display:block; border-radius:6px; background:rgb(var(--sf-cyan-rgb) / .025); }
       .gl { stroke:rgb(var(--sf-cyan-rgb) / .12); stroke-width:1; vector-effect:non-scaling-stroke; }

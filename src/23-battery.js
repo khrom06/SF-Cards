@@ -64,8 +64,8 @@ class SfBatteryCard extends SfBase {
       .bats .lv { height:5px; border-radius:3px; background:rgb(var(--sf-fg-rgb) / .08); overflow:hidden; display:block; }
       .bats .lv i { display:block; height:100%; border-radius:3px; }
       .bats .pc { font-family:Orbitron,sans-serif; font-size:12px; text-align:end; color:var(--sf-strong); }
-      .stats { display:grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap:8px; margin-top:14px; }
-      .stats > div { padding:8px 10px; border-radius:8px; background:rgb(var(--sf-cyan-rgb) / .04); border:1px solid rgb(var(--sf-cyan-rgb) / .12); text-align:center; }
+      .stats { display:grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap:8px; margin-top:14px; }
+      .stats > div { padding:8px 6px; border-radius:8px; background:rgb(var(--sf-cyan-rgb) / .04); border:1px solid rgb(var(--sf-cyan-rgb) / .12); text-align:center; }
       .stats .v { font-family:Orbitron,sans-serif; font-size:15px; color:var(--sf-strong); margin-top:3px; }
       .modes { margin-top:14px; text-align:center; } .modes .lbl { margin-bottom:6px; } .modes .seg { justify-content:center; }`;
   }

@@ -161,8 +161,8 @@ class SfUpkeepCard extends SfBase {
       .it .ring .tr { fill:none; stroke:rgb(var(--sf-fg-rgb) / .08); stroke-width:4; }
       .it .ring .vl { fill:none; stroke:currentColor; stroke-width:4; stroke-linecap:round; filter:drop-shadow(0 0 3px currentColor); transition:stroke-dasharray .9s ease; }
       .it .ring ha-icon { position:absolute; inset:0; display:grid; place-items:center; --mdc-icon-size:20px; }
-      .it .nm { font-size:13px; color:var(--sf-strong); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-      .it .sb { font-size:12px; letter-spacing:.048em; color:${SF_C.dim}; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      .it .nm { font-size:13px; color:var(--sf-strong); white-space:normal; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+      .it .sb { font-size:12px; letter-spacing:.048em; color:${SF_C.dim}; margin-top:2px; white-space:normal; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
       .it .seg { display:grid; grid-template-columns:repeat(20, 1fr); gap:2px; margin-top:6px; height:6px; }
       .it .seg i { border-radius:1px; background:rgb(var(--sf-fg-rgb) / .07); }
       .it .seg i.on { background:currentColor; box-shadow:0 0 5px currentColor; }
@@ -173,6 +173,8 @@ class SfUpkeepCard extends SfBase {
       .it .rs.armed { color:${SF_C.amber}; font-size:12px; padding:4px 8px; }
       .it .rs.sent { color:${SF_C.green}; }
       .it .rs.fail { color:${SF_C.red}; }
+      @media (pointer: coarse) { .it .rs { min-width:44px; min-height:44px; box-sizing:border-box; }   /* a finger needs 44 px: the button, and the round marks of the timeline (an invisible 44 px square around the dot) */
+        .utl .mk::before { content:""; position:absolute; left:50%; top:50%; width:44px; height:44px; transform:translate(-50%,-50%); } }
       .it.sev2 .ring { animation:pulse 1.6s ease-in-out infinite; border-radius:50%; }
       .empty { color:${SF_C.dim}; font-size:12px; }`;
   }

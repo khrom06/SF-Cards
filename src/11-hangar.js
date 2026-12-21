@@ -76,7 +76,7 @@ class SfHangarCard extends SfBase {
       .warnbox { margin-top:10px; padding:9px 12px; border-radius:8px; font-size:12px; line-height:1.4; text-align:center;
         color:${SF_C.amber}; border:1px solid rgb(var(--sf-amber-rgb) / .55); background:rgb(var(--sf-amber-rgb) / .09); animation: blink 2s infinite; }
       .fl3 { display:grid; grid-template-columns: repeat(3, 1fr); gap:8px; margin-top:12px; }
-      .fl3 > div { padding:7px 9px; border-radius:8px; background:rgb(var(--sf-cyan-rgb) / .04); border:1px solid rgb(var(--sf-cyan-rgb) / .12); text-align:center; }
+      .fl3 > div { padding:7px 6px; border-radius:8px; background:rgb(var(--sf-cyan-rgb) / .04); border:1px solid rgb(var(--sf-cyan-rgb) / .12); text-align:center; }
       .tgt { stroke:var(--sf-strong); stroke-width:2; }`;
   }
   _ring(car) {
@@ -194,7 +194,7 @@ class SfHangarCard extends SfBase {
     const cell = (lbl, id, col) => { const w = this.watts(id); return `<div class="click" data-e="${this.esc(id)}"><div class="lbl">${lbl}</div><div class="val" style="color:${this.esc(col)}">${this.kw(w)}</div></div>`; };
     const cells = [f.solar && cell(this.t("common.solar"), f.solar, SF_C.amber), f.home && cell(this.t("hangar.home_excl_ev"), f.home, SF_C.cyan),
       f.surplus && cell(this.t("hangar.surplus"), f.surplus, (this.watts(f.surplus) ?? 0) >= 0 ? SF_C.green : "var(--sf-orange)")].filter(Boolean);
-    return cells.length ? `<div class="fl3" style="grid-template-columns:repeat(${this.esc(cells.length)},minmax(0,1fr))">${cells.join("")}</div>` : "";
+    return cells.length ? `<div class="fl3" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,100px),1fr))">${cells.join("")}</div>` : "";
   }
 }
 

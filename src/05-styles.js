@@ -61,7 +61,7 @@ const SF_CSS = `
   .click { cursor:pointer; }
   .click:hover { filter:brightness(1.25); }
   .muted { color:${SF_C.greyText}; }
-  .lbl { font-size:12px; letter-spacing:.084em; text-transform:uppercase; color:${SF_C.dim}; }
+  .lbl { font-size:12px; letter-spacing:.05em; text-transform:uppercase; color:${SF_C.dim}; }
   .val { font-family:Orbitron, sans-serif; font-weight:500; }
   [data-call] { cursor:pointer; user-select:none; -webkit-tap-highlight-color:transparent;
     transition: transform .12s, box-shadow .2s, background .2s, border-color .2s, color .2s; }

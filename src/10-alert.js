@@ -34,6 +34,7 @@ class SfAlertCard extends SfBase {
       .chip.on { border-color:${SF_C.red}; color:${SF_C.red}; background:rgb(var(--sf-red-rgb) / .1); }
       .chip.mute { border-color:${SF_C.amber}; color:${SF_C.amber}; background:rgb(var(--sf-amber-rgb) / .08); }
       .chip.ok { color:${SF_C.green}; border-color:rgb(var(--sf-green-rgb) / .35); }
+      @media (pointer: coarse) { .chip { min-height:44px; display:inline-flex; align-items:center; box-sizing:border-box; } }   /* a finger needs 44 px */
       .sim { margin-left:auto; background:none; border:1px solid rgb(var(--sf-cyan-rgb) / .35); color:${SF_C.dim};
         font-family:'B612 Mono',monospace; font-size:12px; letter-spacing:.06em; padding:5px 10px;
         border-radius:6px; cursor:pointer; }

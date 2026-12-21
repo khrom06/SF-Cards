@@ -38,7 +38,7 @@ class SfReactorCard extends SfBase {
       .node .ic { width:46px; height:46px; margin:0 auto 4px; border-radius:50%; display:grid; place-items:center;
         background: radial-gradient(circle at 35% 30%, rgb(var(--sf-fg-rgb) / .12), rgb(var(--sf-shade-rgb) / .4));
         border:1px solid currentColor; box-shadow: 0 0 12px -2px currentColor, inset 0 0 10px -4px currentColor; }
-      .node .n { font-size:12px; letter-spacing:.084em; text-transform:uppercase; color:${SF_C.dim}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      .node .n { font-size:12px; letter-spacing:.084em; text-transform:uppercase; color:${SF_C.dim}; line-height:1.2; white-space:normal; overflow-wrap:anywhere; }
       .node .w { font-family:Orbitron,sans-serif; font-size:13px; color:var(--sf-strong); }
       .node.idle { opacity:.4; }
       :host([theme="light"]) .node.idle { opacity:.65; }
@@ -61,7 +61,7 @@ class SfReactorCard extends SfBase {
         text-shadow:0 0 10px var(--sf-halo), 0 0 6px var(--cc); }
       .core .txt span { font-size:12px; letter-spacing:.12em; color:var(--sf-strong); text-shadow:0 0 6px var(--sf-halo); }
       .foot { display:grid; grid-template-columns: repeat(3, 1fr); gap:10px; margin-top:6px; }
-      .foot > div { padding:8px 10px; border-radius:8px; background:rgb(var(--sf-cyan-rgb) / .04); border:1px solid rgb(var(--sf-cyan-rgb) / .12); text-align:center; }
+      .foot > div { padding:8px 6px; border-radius:8px; background:rgb(var(--sf-cyan-rgb) / .04); border:1px solid rgb(var(--sf-cyan-rgb) / .12); text-align:center; }
       .foot .v { font-family:Orbitron,sans-serif; font-size:16px; color:var(--sf-strong); margin-top:3px; }`;
   }
   _dur(w) { // the more powerful, the faster the flow
@@ -173,7 +173,7 @@ class SfReactorCard extends SfBase {
           <div class="txt"><div><b>${this.kw(home)}</b><span>${this.t("reactor.home")}</span></div></div></div>
         ${nodes.join("")}
       </div>
-      ${foot.length ? `<div class="foot" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,${this.esc(foot.length > 3 ? 92 : 64)}px),1fr))">${foot.join("")}</div>` : ""}`);
+      ${foot.length ? `<div class="foot" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,100px),1fr))">${foot.join("")}</div>` : ""}`);
   }
   _node([x, y], name, icon, w, color, id) {
     const idle = w === null || Math.abs(w) < 20;

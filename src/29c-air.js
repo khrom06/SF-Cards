@@ -163,7 +163,7 @@ class SfAirCard extends SfBase {
       .side .lbl { margin-bottom:4px; }
       .side .t { font-family:Orbitron,sans-serif; font-size:24px; font-weight:700; color:var(--sf-strong); white-space:nowrap; }
       .side .t i { font-style:normal; font-size:.5em; opacity:.7; }
-      .side .m { font-size:12px; color:${SF_C.dim}; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      .side .m { font-size:12px; color:${SF_C.dim}; margin-top:3px; white-space:normal; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
       .top.narrow { grid-template-columns:repeat(2, minmax(0,1fr)); }
       .top.narrow > .wc { grid-column:1 / -1; grid-row:1; justify-self:center; }
       .top.narrow .win { width:112px; height:112px; }

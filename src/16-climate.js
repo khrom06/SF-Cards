@@ -42,8 +42,9 @@ class SfClimateCard extends SfBase {
       .dial .t b { font-family:Orbitron,sans-serif; font-size:30px; color:var(--sf-strong); text-shadow:0 0 10px var(--hc); }
       .dial .t small { display:block; font-size:12px; color:${SF_C.dim}; margin-top:2px; letter-spacing:.048em; }
       .ctl { flex:none; display:grid; grid-template-columns: 40px 1fr 40px; gap:6px; margin-top:4px; align-items:center; }
-      .ctl .btn { padding:6px 0; min-height:36px; }
-      @media (pointer: coarse) { .ctl { grid-template-columns: 44px 1fr 44px; } }
+      .ctl .btn { padding:4px 0; min-height:30px; }
+      @media (pointer: coarse) { .ctl { grid-template-columns: 44px 1fr 44px; } .ctl .btn { min-height:44px; }
+        .rh .tp { display:inline-grid; place-items:center; box-sizing:content-box; padding:16px; margin:-16px; } }   /* the small icons of the room header: a 44 px target, the same room on the screen */
       .ctl .tg { text-align:center; font-family:Orbitron,sans-serif; font-size:15px; color:var(--sf-strong); }
       .ctl .tg small { display:block; font-family:'B612 Mono',monospace; font-size:12px; letter-spacing:.12em; color:${SF_C.dim}; }
       .pw.on { color:var(--hc); border-color:var(--hc); box-shadow:0 0 10px -2px var(--hc); }
@@ -94,8 +95,8 @@ class SfClimateCard extends SfBase {
     const on = mode !== "off";
     return `<div class="room ${this.esc(active ? "active" : "")}" style="--hc:${this.esc(hc)}">
       <div class="rh">${this.icon(r.icon || "mdi:home", 16, hc)}<span>${this.esc(r.name)}</span>
-        <span class="fl">${win ? `<span class="click" data-e="${this.esc(r.window)}" title="${this.esc(this.t("climate.window_open"))}">${this.icon("mdi:window-open-variant", 16, SF_C.amber)}</span>` : ""}
-        ${r.regul ? `<span class="click" data-e="${this.esc(r.regul)}" title="${this.esc(this.t("climate.auto_regulation"))}">${this.icon(auto ? "mdi:robot" : "mdi:robot-off", 16, auto ? SF_C.green : SF_C.grey)}</span>` : ""}
+        <span class="fl">${win ? `<span class="click tp" data-e="${this.esc(r.window)}" title="${this.esc(this.t("climate.window_open"))}">${this.icon("mdi:window-open-variant", 16, SF_C.amber)}</span>` : ""}
+        ${r.regul ? `<span class="click tp" data-e="${this.esc(r.regul)}" title="${this.esc(this.t("climate.auto_regulation"))}">${this.icon(auto ? "mdi:robot" : "mdi:robot-off", 16, auto ? SF_C.green : SF_C.grey)}</span>` : ""}
         <span class="btn pw ${this.esc(on ? "on" : "")}" title="${this.esc(this.t("climate.turn_the_room_on_off"))}" ${c.switch_script ? this.call(c.switch_script, { regulation: r.regul, climat: r.climate }) : this.call(on ? "climate.turn_off" : "climate.turn_on", { entity_id: r.climate })}>${this.icon("mdi:power", 15)}</span></span></div>
       <div class="dial click" data-e="${this.esc(r.climate)}">
         <svg viewBox="0 0 120 112">${marks}

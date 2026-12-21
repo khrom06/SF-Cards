@@ -18,7 +18,8 @@ class SfSetpointsCard extends SfBase {
       td:first-child { border-left:1px solid rgb(var(--sf-cyan-rgb) / .1); border-radius:8px 0 0 8px; padding-left:10px; white-space:nowrap; }
       td:last-child { border-right:1px solid rgb(var(--sf-cyan-rgb) / .1); border-radius:0 8px 8px 0; }
       .st { display:flex; align-items:center; justify-content:center; gap:4px; }
-      .st .btn { padding:6px 10px; min-height:32px; min-width:32px; }   /* was 22 px high; 44 px on a touch screen (SF_CSS) */
+      .st .btn { padding:6px 10px; min-height:32px; min-width:32px; }   /* was 22 px high */
+      @media (pointer: coarse) { .st .btn { min-height:44px; min-width:44px; } }   /* a finger needs 44 px */
       .st b { font-family:Orbitron,sans-serif; font-size:14px; min-width:44px; text-align:center; color:var(--sf-strong); }
       .st b.edit { cursor:pointer; padding:6px 4px; border-radius:6px; }
       .st b.edit:hover, .st b.edit:focus-visible { background:rgb(var(--sf-cyan-rgb) / .12); outline:none; }

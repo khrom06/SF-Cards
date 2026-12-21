@@ -104,8 +104,8 @@ class SfAutomationsCard extends SfBase {
       .ls { display:grid; gap:7px; margin-top:14px; }
       .ls .it { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:10px; align-items:center; padding:8px 10px; border-radius:10px; border:1px solid rgb(from currentColor r g b / .25);
         background:linear-gradient(100deg, rgb(from currentColor r g b / .1), transparent 70%); }
-      .ls .nm { font-size:12px; color:var(--sf-strong); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-      .ls .wy { font-size:12px; color:${SF_C.dim}; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      .ls .nm { font-size:12px; color:var(--sf-strong); white-space:normal; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+      .ls .wy { font-size:12px; color:${SF_C.dim}; margin-top:2px; white-space:normal; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
       .ls .ag { font-size:12px; color:${SF_C.dim}; white-space:nowrap; font-family:'B612 Mono',monospace; }
       .ls .tg { font-size:12px; letter-spacing:.084em; text-transform:uppercase; padding:2px 7px; border-radius:8px; border:1px solid currentColor; font-family:Orbitron,sans-serif; }
       .allok { margin-top:14px; text-align:center; color:${SF_C.green}; font-size:12px; letter-spacing:.1em; }

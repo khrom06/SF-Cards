@@ -135,9 +135,9 @@ class SfCyclesCard extends SfBase {
       .tg { display:inline-block; margin-top:4px; font-family:Orbitron,sans-serif; font-size:12px; letter-spacing:.096em; text-transform:uppercase; padding:2px 8px; border-radius:9px; border:1px solid currentColor; background:rgb(from currentColor r g b / .1); }
       .ln { font-size:12px; color:${SF_C.dim}; margin-top:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
       .ln b { color:var(--sf-text); font-weight:500; }
-      .big { font-family:Orbitron,sans-serif; font-size:18px; font-weight:700; color:var(--sf-strong); margin-top:4px; white-space:nowrap; }
+      .big { font-family:Orbitron,sans-serif; font-size:18px; font-weight:700; color:var(--sf-strong); margin-top:4px; }
       .big i { font-style:normal; font-size:.55em; color:${SF_C.dim}; margin-left:2px; }
-      .big i.sb { margin-left:10px; font-family:'B612 Mono',monospace; font-weight:400; font-size:12px; }
+      .big i.sb { display:inline-block; margin-left:10px; font-family:'B612 Mono',monospace; font-weight:400; font-size:12px; }
       .wv { display:block; width:100%; height:26px; margin-top:6px; }
       .wv .wl { fill:none; stroke-width:1.4; vector-effect:non-scaling-stroke; stroke-linejoin:round; }
       .wv .wa { stroke:none; opacity:.16; }
