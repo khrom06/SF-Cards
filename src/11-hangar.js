@@ -54,7 +54,7 @@ class SfHangarCard extends SfBase {
       .bay.stack .flow { width:70px; }
       .car { text-align:center; }
       .car .name { font-family:Orbitron,sans-serif; letter-spacing:.14em; font-size:12px; margin-top:4px; }
-      .car .km { font-size:11px; color:${SF_C.dim}; margin-top:2px; }
+      .car .km { font-size:12px; color:${SF_C.dim}; margin-top:2px; }
       .ring-bg { fill:none; stroke:rgb(var(--sf-fg-rgb) / .07); stroke-width:7; }
       .ring { fill:none; stroke-width:7; stroke-linecap:round; transform:rotate(-90deg); transform-origin:50% 50%;
         transition: stroke-dashoffset 1s ease; }
@@ -67,13 +67,13 @@ class SfHangarCard extends SfBase {
         background: linear-gradient(90deg, transparent, ${SF_C.green}, transparent); animation: run 1.1s linear infinite; }
       @keyframes run { from { transform:translateX(-100%); } to { transform:translateX(250%); } }
       .note { margin-top:14px; padding-top:10px; border-top:1px dashed rgb(var(--sf-cyan-rgb) / .18);
-        display:flex; justify-content:center; align-items:center; text-align:center; gap:4px 16px; flex-wrap:wrap; font-size:11px; }
+        display:flex; justify-content:center; align-items:center; text-align:center; gap:4px 16px; flex-wrap:wrap; font-size:12px; }
       .modes { margin-top:12px; text-align:center; }
       .modes .lbl { margin-bottom:6px; }
       .modes .seg { justify-content:center; }
-      .badge { display:inline-block; padding:2px 8px; border-radius:10px; font-size:10px; margin-top:6px;
+      .badge { display:inline-block; padding:2px 8px; border-radius:10px; font-size:12px; margin-top:6px;
         border:1px solid rgb(var(--sf-green-rgb) / .45); color:${SF_C.green}; }
-      .warnbox { margin-top:10px; padding:9px 12px; border-radius:8px; font-size:11.5px; line-height:1.4; text-align:center;
+      .warnbox { margin-top:10px; padding:9px 12px; border-radius:8px; font-size:12px; line-height:1.4; text-align:center;
         color:${SF_C.amber}; border:1px solid rgb(var(--sf-amber-rgb) / .55); background:rgb(var(--sf-amber-rgb) / .09); animation: blink 2s infinite; }
       .fl3 { display:grid; grid-template-columns: repeat(3, 1fr); gap:8px; margin-top:12px; }
       .fl3 > div { padding:7px 9px; border-radius:8px; background:rgb(var(--sf-cyan-rgb) / .04); border:1px solid rgb(var(--sf-cyan-rgb) / .12); text-align:center; }

@@ -18,7 +18,7 @@ class SfCellsCard extends SfBase {
       .bat::before { content:""; position:absolute; top:-4px; left:3px; width:5px; height:3px; background:currentColor; border-radius:1px 1px 0 0; }
       .bat i { position:absolute; left:1.5px; right:1.5px; bottom:1.5px; border-radius:1px; background:currentColor; box-shadow:0 0 6px currentColor; }
       .cell > div:last-child { min-width:0; }
-      .cell .nm { font-size:10.5px; line-height:1.2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+      .cell .nm { font-size:12px; line-height:1.2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
       .cell .pc { font-family:Orbitron,sans-serif; font-size:13px; }`;
   }
   render() {

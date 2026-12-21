@@ -18,7 +18,7 @@ class SfLedgerCard extends SfBase {
       @media (max-width: 560px) { .dev { grid-template-columns: 1fr; gap:6px; } }
       .bar { height:12px; border-radius:6px; background:rgb(var(--sf-fg-rgb) / .06); overflow:hidden; display:flex; }
       .bar i { display:block; height:100%; transition: width 1s; }
-      .legend { display:flex; gap:14px; font-size:10px; color:${SF_C.dim}; margin-top:10px; }
+      .legend { display:flex; gap:14px; font-size:12px; color:${SF_C.dim}; margin-top:10px; }
       .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; vertical-align:-1px; }`;
   }
   render() {

@@ -230,12 +230,12 @@ class SfRobotsCard extends SfBase {
   css() {
     return `
       .rb-card { display:flex; flex-direction:column; gap:10px; min-width:0; }
-      .ro { font-size:10px; letter-spacing:.1em; padding:2px 8px; border-radius:10px; border:1px solid ${SF_C.amber}; color:${SF_C.amber}; text-transform:uppercase; }
+      .ro { font-size:12px; letter-spacing:.06em; padding:2px 8px; border-radius:10px; border:1px solid ${SF_C.amber}; color:${SF_C.amber}; text-transform:uppercase; }
       .band { display:flex; align-items:center; gap:8px; overflow-x:auto; scroll-snap-type:x proximity; padding-bottom:4px; scrollbar-width:thin; }
-      .glab { flex:none; font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:${SF_C.text}; }
+      .glab { flex:none; font-size:12px; letter-spacing:.084em; text-transform:uppercase; color:${SF_C.text}; }
       .gsep { flex:none; color:${SF_C.dim}; }
       .chip { flex:none; display:inline-flex; align-items:center; gap:6px; min-height:44px; max-width:240px; padding:4px 10px; text-align:start; border-radius:20px; scroll-snap-align:start; cursor:pointer;
-        font-family:'B612 Mono',monospace; font-size:11px; color:${SF_C.text}; background:rgb(var(--sf-cyan-rgb) / .05); border:1px solid var(--ac, rgb(var(--sf-cyan-rgb) / .3)); }
+        font-family:'B612 Mono',monospace; font-size:12px; color:${SF_C.text}; background:rgb(var(--sf-cyan-rgb) / .05); border:1px solid var(--ac, rgb(var(--sf-cyan-rgb) / .3)); }
       .chip.sel { background:rgb(var(--sf-cyan-rgb) / .18); color:var(--sf-strong); box-shadow:inset 0 0 0 1px var(--ac, ${SF_C.cyan}); }
       .chip .cb { white-space:nowrap; }
       .chip .cm { display:flex; flex-direction:column; min-width:0; }

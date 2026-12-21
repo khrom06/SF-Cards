@@ -163,7 +163,7 @@ class SfAirCard extends SfBase {
       .side .lbl { margin-bottom:4px; }
       .side .t { font-family:Orbitron,sans-serif; font-size:24px; font-weight:700; color:var(--sf-strong); white-space:nowrap; }
       .side .t i { font-style:normal; font-size:.5em; opacity:.7; }
-      .side .m { font-size:11px; color:${SF_C.dim}; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      .side .m { font-size:12px; color:${SF_C.dim}; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
       .top.narrow { grid-template-columns:repeat(2, minmax(0,1fr)); }
       .top.narrow > .wc { grid-column:1 / -1; grid-row:1; justify-self:center; }
       .top.narrow .win { width:112px; height:112px; }
@@ -183,30 +183,30 @@ class SfAirCard extends SfBase {
       .vd { text-align:center; margin-top:12px; }
       .vd b { display:inline-block; font-family:Orbitron,sans-serif; font-size:17px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; padding:5px 16px; border-radius:20px;
         border:1px solid currentColor; background:rgb(from currentColor r g b / .1); text-shadow:0 0 10px currentColor; box-shadow:0 0 16px rgb(from currentColor r g b / .25), inset 0 0 12px rgb(from currentColor r g b / .12); }
-      .vd span { display:block; font-size:11px; color:${SF_C.dim}; margin-top:6px; letter-spacing:.06em; }
+      .vd span { display:block; font-size:12px; color:${SF_C.dim}; margin-top:6px; letter-spacing:.036em; }
       .ah { margin-top:14px; }
-      .ah .rw { display:flex; justify-content:space-between; font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:${SF_C.dim}; margin-bottom:4px; }
+      .ah .rw { display:flex; justify-content:space-between; font-size:12px; letter-spacing:.072em; text-transform:uppercase; color:${SF_C.dim}; margin-bottom:4px; }
       .ah .bars { position:relative; height:16px; border-radius:8px; background:rgb(var(--sf-fg-rgb) / .06); overflow:hidden; }
       .ah .bi, .ah .bo { position:absolute; top:0; bottom:0; border-radius:8px; transition:width .9s ease; }
       .ah .bi { left:0; background:linear-gradient(90deg, rgb(var(--sf-cyan-rgb) / .15), rgb(var(--sf-cyan-rgb) / .55)); box-shadow:0 0 8px rgb(var(--sf-cyan-rgb) / .5); }
       .ah .bo { left:0; height:6px; top:5px; background:${SF_C.amber}; box-shadow:0 0 8px ${SF_C.amber}; }
-      .ah .lg { display:flex; gap:12px; font-size:10px; color:${SF_C.dim}; margin-top:4px; }
+      .ah .lg { display:flex; gap:12px; font-size:12px; color:${SF_C.dim}; margin-top:4px; }
       .ah .lg i { display:inline-block; width:10px; height:4px; border-radius:2px; margin-right:4px; vertical-align:middle; }
       .why { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
-      .why span { font-size:11px; padding:3px 9px; border-radius:12px; border:1px solid rgb(from currentColor r g b / .45); background:rgb(from currentColor r g b / .08); }
+      .why span { font-size:12px; padding:3px 9px; border-radius:12px; border:1px solid rgb(from currentColor r g b / .45); background:rgb(from currentColor r g b / .08); }
       .fc { margin-top:14px; }
-      .fc .rw { display:flex; justify-content:space-between; align-items:baseline; font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:${SF_C.dim}; margin-bottom:6px; }
+      .fc .rw { display:flex; justify-content:space-between; align-items:baseline; font-size:12px; letter-spacing:.072em; text-transform:uppercase; color:${SF_C.dim}; margin-bottom:6px; }
       .fc .rw b { font-family:Orbitron,sans-serif; letter-spacing:.04em; text-transform:none; font-size:12px; color:${SF_C.green}; }
       .fc .hs { display:grid; grid-template-columns:repeat(var(--n), minmax(0,1fr)); gap:3px; align-items:end; height:46px; }
       .fc .h { position:relative; border-radius:3px 3px 1px 1px; background:rgb(var(--sf-cyan-rgb) / .22); min-height:3px; }
       .fc .h.no { background:repeating-linear-gradient(135deg, rgb(var(--sf-red-rgb) / .35) 0 3px, transparent 3px 6px); }
       .fc .h.best { background:${SF_C.green}; box-shadow:0 0 10px ${SF_C.green}; }
-      .fc .xs { display:grid; grid-template-columns:repeat(var(--n), minmax(0,1fr)); gap:3px; font-size:9px; color:${SF_C.dim}; text-align:center; margin-top:3px; font-family:'B612 Mono',monospace; }
+      .fc .xs { display:grid; grid-template-columns:repeat(var(--n), minmax(0,1fr)); gap:3px; font-size:12px; color:${SF_C.dim}; text-align:center; margin-top:3px; font-family:'B612 Mono',monospace; }
       .need { color:${SF_C.amber}; font-size:12px; }
       .side .t.n { font-size:30px; } .side .t.n i { font-size:.45em; }
       .side .m.names { white-space:normal; line-height:1.35; }
       .rooms { margin-top:14px; display:flex; flex-direction:column; gap:6px; }
-      .rooms .hd { display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 10px; font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:${SF_C.dim}; }
+      .rooms .hd { display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 10px; font-size:12px; letter-spacing:.072em; text-transform:uppercase; color:${SF_C.dim}; }
       .rooms .hd i { display:inline-block; width:10px; height:4px; border-radius:2px; margin:0 4px 0 10px; vertical-align:middle; }
       .rm { position:relative; display:grid; grid-template-columns:minmax(0,1fr) auto 74px auto; align-items:center; gap:10px; padding:7px 10px 7px 13px; border-radius:8px;
         background:linear-gradient(90deg, rgb(from currentColor r g b / .1), rgb(from currentColor r g b / .02) 60%); border:1px solid rgb(from currentColor r g b / .2); }
@@ -214,19 +214,19 @@ class SfAirCard extends SfBase {
       .rm.lead { border-color:rgb(from currentColor r g b / .5); box-shadow:0 0 14px rgb(from currentColor r g b / .18); }
       .rm .nm { min-width:0; }
       .rm .nm b { display:block; color:var(--sf-strong); font-size:13px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-      .rm .nm i.ar { display:block; font-style:normal; font-size:10.5px; color:rgb(from currentColor r g b / .85); letter-spacing:.04em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      .rm .nm i.ar { display:block; font-style:normal; font-size:12px; color:rgb(from currentColor r g b / .85); letter-spacing:.024em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
       .rm .pl .ow { display:inline-block; width:7px; height:7px; border-radius:50%; background:currentColor; margin-right:6px; vertical-align:1px; box-shadow:0 0 6px currentColor; animation:owp 1.6s ease-in-out infinite; }
       @keyframes owp { 50% { opacity:.3; } }
       .rm.st-close { animation:rmw 2.4s ease-in-out infinite; }
       @keyframes rmw { 50% { box-shadow:0 0 18px rgb(from currentColor r g b / .35); } }
-      .rm .nm span { display:block; font-size:10.5px; color:${SF_C.dim}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:1px; }
-      .rm .vl { font-family:'B612 Mono',monospace; font-size:11px; color:var(--sf-text); white-space:nowrap; text-align:right; }
+      .rm .nm span { display:block; font-size:12px; color:${SF_C.dim}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:1px; }
+      .rm .vl { font-family:'B612 Mono',monospace; font-size:12px; color:var(--sf-text); white-space:nowrap; text-align:right; }
       .rm .vl b { font-family:Orbitron,sans-serif; font-size:14px; color:var(--sf-strong); font-weight:700; }
-      .rm .vl small { display:block; color:${SF_C.dim}; font-size:10px; }
+      .rm .vl small { display:block; color:${SF_C.dim}; font-size:12px; }
       .rm .mb { position:relative; height:8px; border-radius:4px; background:rgb(var(--sf-fg-rgb) / .07); overflow:visible; }
       .rm .mb .bi { position:absolute; left:0; top:0; bottom:0; border-radius:4px; background:linear-gradient(90deg, rgb(var(--sf-cyan-rgb) / .2), rgb(var(--sf-cyan-rgb) / .65)); }
       .rm .mb .bo { position:absolute; top:-3px; bottom:-3px; width:2px; margin-left:-1px; background:${SF_C.amber}; box-shadow:0 0 6px ${SF_C.amber}; border-radius:1px; }
-      .rm .pl { font-family:Orbitron,sans-serif; font-size:10px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; padding:3px 9px; border-radius:12px; border:1px solid currentColor;
+      .rm .pl { font-family:Orbitron,sans-serif; font-size:12px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; padding:3px 9px; border-radius:12px; border:1px solid currentColor;
         background:rgb(from currentColor r g b / .12); text-shadow:0 0 8px currentColor; white-space:nowrap; }
       .rooms.narrow .hd .ml { display:none; }
       .rooms.narrow .rm { grid-template-columns:minmax(0,1fr) auto; row-gap:6px; }

@@ -29,13 +29,13 @@ class SfAlertCard extends SfBase {
       .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
       .chip::before { content:""; display:inline-block; width:6px; height:6px; border-radius:50%; background:currentColor; margin-right:6px; vertical-align:1px; }
       .chip.leak::before { border-radius:50% 50% 50% 0; transform:rotate(-45deg); }
-      .chip { padding:4px 9px; border-radius:20px; font-size:10px; letter-spacing:.08em;
+      .chip { padding:4px 9px; border-radius:20px; font-size:12px; letter-spacing:.048em;
         border:1px solid rgb(var(--sf-cyan-rgb) / .25); background:rgb(var(--sf-cyan-rgb) / .05); }
       .chip.on { border-color:${SF_C.red}; color:${SF_C.red}; background:rgb(var(--sf-red-rgb) / .1); }
       .chip.mute { border-color:${SF_C.amber}; color:${SF_C.amber}; background:rgb(var(--sf-amber-rgb) / .08); }
       .chip.ok { color:${SF_C.green}; border-color:rgb(var(--sf-green-rgb) / .35); }
       .sim { margin-left:auto; background:none; border:1px solid rgb(var(--sf-cyan-rgb) / .35); color:${SF_C.dim};
-        font-family:'B612 Mono',monospace; font-size:10px; letter-spacing:.1em; padding:5px 10px;
+        font-family:'B612 Mono',monospace; font-size:12px; letter-spacing:.06em; padding:5px 10px;
         border-radius:6px; cursor:pointer; }
       .sim:hover { color:${SF_C.cyan}; border-color:${SF_C.cyan}; }`;
   }

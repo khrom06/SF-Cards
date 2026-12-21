@@ -132,16 +132,16 @@ class SfCyclesCard extends SfBase {
       .done .ck { position:absolute; right:-2px; top:-2px; width:22px; height:22px; border-radius:50%; background:currentColor; display:grid; place-items:center; box-shadow:0 0 10px currentColor; }
       .done .ck ha-icon { position:static; --mdc-icon-size:14px; color:var(--sf-on-accent); filter:none; }
       .nm { font-size:13px; color:var(--sf-strong); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-      .tg { display:inline-block; margin-top:4px; font-family:Orbitron,sans-serif; font-size:10px; letter-spacing:.16em; text-transform:uppercase; padding:2px 8px; border-radius:9px; border:1px solid currentColor; background:rgb(from currentColor r g b / .1); }
-      .ln { font-size:11px; color:${SF_C.dim}; margin-top:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      .tg { display:inline-block; margin-top:4px; font-family:Orbitron,sans-serif; font-size:12px; letter-spacing:.096em; text-transform:uppercase; padding:2px 8px; border-radius:9px; border:1px solid currentColor; background:rgb(from currentColor r g b / .1); }
+      .ln { font-size:12px; color:${SF_C.dim}; margin-top:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
       .ln b { color:var(--sf-text); font-weight:500; }
       .big { font-family:Orbitron,sans-serif; font-size:18px; font-weight:700; color:var(--sf-strong); margin-top:4px; white-space:nowrap; }
       .big i { font-style:normal; font-size:.55em; color:${SF_C.dim}; margin-left:2px; }
-      .big i.sb { margin-left:10px; font-family:'B612 Mono',monospace; font-weight:400; font-size:11px; }
+      .big i.sb { margin-left:10px; font-family:'B612 Mono',monospace; font-weight:400; font-size:12px; }
       .wv { display:block; width:100%; height:26px; margin-top:6px; }
       .wv .wl { fill:none; stroke-width:1.4; vector-effect:non-scaling-stroke; stroke-linejoin:round; }
       .wv .wa { stroke:none; opacity:.16; }
-      .wk { grid-column:1 / -1; display:flex; justify-content:space-between; gap:8px; font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:${SF_C.dim}; padding-top:8px; border-top:1px dashed rgb(from currentColor r g b / .2); }
+      .wk { grid-column:1 / -1; display:flex; justify-content:space-between; gap:8px; font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:${SF_C.dim}; padding-top:8px; border-top:1px dashed rgb(from currentColor r g b / .2); }
       .wk b { font-family:Orbitron,sans-serif; letter-spacing:.02em; text-transform:none; color:var(--sf-text); font-weight:500; }
       .empty { color:${SF_C.dim}; font-size:12px; }`;
   }

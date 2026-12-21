@@ -22,15 +22,16 @@ class SfConsoleCard extends SfBase {
   css() {
     return `
       .groups { display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:14px; }
-      .grp h4 { margin:0 0 8px; font-family:Orbitron,sans-serif; font-weight:500; font-size:10px; letter-spacing:.2em;
+      .grp h4 { margin:0 0 8px; font-family:Orbitron,sans-serif; font-weight:500; font-size:12px; letter-spacing:.12em;
         color:${SF_C.cyan}; display:flex; align-items:center; gap:6px; }
       .grp h4::after { content:""; flex:1; height:1px; background:linear-gradient(90deg, rgb(var(--sf-cyan-rgb) / .35), transparent); }
       .items { display:grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap:8px; }
       .it { position:relative; display:flex; flex-direction:column; align-items:flex-start; gap:6px; padding:10px;
         border-radius:10px; border:1px solid rgb(var(--sf-cyan-rgb) / .16); background:rgb(var(--sf-cyan-rgb) / .035); min-height:62px; }
       .it[data-hold], .it [data-hold], .it[data-hold-nav], .it [data-hold-nav] { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }   /* a long press must not start a text selection */
-      .it .nm { font-size:11px; color:${SF_C.text}; line-height:1.2; }
-      .it .sv { font-size:10px; color:${SF_C.dim}; }
+      .it .btn { min-height:36px; min-width:36px; }   /* the dimmer − / + and the cover arrows: 44 px on a touch screen (SF_CSS) */
+      .it .nm { font-size:12px; color:${SF_C.text}; line-height:1.2; }
+      .it .sv { font-size:12px; color:${SF_C.dim}; }
       .it.on { border-color:var(--ac, ${SF_C.amber}); background: linear-gradient(160deg, color-mix(in srgb, var(--ac, ${SF_C.amber}) 22%, transparent), transparent);
         box-shadow: 0 0 14px -4px var(--ac, ${SF_C.amber}); }
       .it.on ha-icon { color:var(--ac, ${SF_C.amber}); filter: drop-shadow(0 0 4px var(--ac, ${SF_C.amber})); }

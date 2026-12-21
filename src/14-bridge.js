@@ -85,11 +85,11 @@ class SfBridgeCard extends SfBase {
       .clock { font-family:Orbitron,sans-serif; font-weight:700; font-size:54px; line-height:1; color:var(--sf-strong);
         text-shadow: 0 0 18px rgb(var(--sf-cyan-rgb) / .75), 0 0 2px var(--sf-strong); letter-spacing:.04em; }
       .clock .s { font-size:22px; color:${SF_C.cyan}; margin-left:4px; }
-      .date { margin-top:6px; letter-spacing:.24em; text-transform:uppercase; font-size:11px; color:${SF_C.dim}; }
+      .date { margin-top:6px; letter-spacing:.144em; text-transform:uppercase; font-size:12px; color:${SF_C.dim}; }
       .status { text-align:center; }
       .status .big { font-family:Orbitron,sans-serif; font-weight:700; letter-spacing:.18em; font-size:17px; }
       .status .chips { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin-top:10px; }
-      .an { padding:5px 10px; border-radius:20px; font-size:11px; border:1px solid; box-sizing:border-box; max-width:100%; overflow-wrap:anywhere; }
+      .an { padding:5px 10px; border-radius:20px; font-size:12px; border:1px solid; box-sizing:border-box; max-width:100%; overflow-wrap:anywhere; }
       .an.red { color:${SF_C.red}; border-color:rgb(var(--sf-red-rgb) / .6); background:rgb(var(--sf-red-rgb) / .1); animation: blink 1.2s infinite; }
       .an.more { color:${SF_C.dim}; border-color:rgb(var(--sf-fg-rgb) / .2); }
       .an.amber { color:${SF_C.amber}; border-color:rgb(var(--sf-amber-rgb) / .5); background:rgb(var(--sf-amber-rgb) / .08); }
@@ -100,9 +100,9 @@ class SfBridgeCard extends SfBase {
       .member { display:flex; align-items:center; gap:7px; padding:4px 12px 4px 4px; border-radius:20px;
         background:rgb(var(--sf-fg-rgb) / .03); border:1px solid rgb(var(--sf-fg-rgb) / .08); font-size:12px; }
       .member .av { width:24px; height:24px; border-radius:50%; display:grid; place-items:center;
-        font-family:Orbitron,sans-serif; font-size:11px; color:var(--sf-on-accent); }
+        font-family:Orbitron,sans-serif; font-size:12px; color:var(--sf-on-accent); }
       .member.away { opacity:.45; }
-      .crew .right { margin-left:auto; font-size:11px; color:${SF_C.dim}; }`;
+      .crew .right { margin-left:auto; font-size:12px; color:${SF_C.dim}; }`;
   }
   // Peak/off-peak: the `hc_windows` entered by the user are authoritative (as many as needed: 2, 3 periods a day…).
   // Without windows, the current price is compared with the off-peak price (`hc_price`). With neither, peak/off-peak is unknown: nothing is shown.
@@ -293,7 +293,7 @@ class SfBridgeCard extends SfBase {
         <div class="status">${status}</div>
         <div class="meta">
           <div class="click" data-e="${this.esc(c.weather)}"><div class="lbl">${this.t("bridge.outside")}</div><div class="v">${this.icon(wIco, 18, SF_C.cyan)}${out === null ? "—" : this.nf(out, 1) + "°"}</div><div class="lbl" style="margin-top:2px">${wTxt}</div></div>
-          ${c.price || hc !== null ? `<div class="click" data-e="${this.esc(c.price || "")}"><div class="lbl">${this.t("bridge.tariff")}</div><div class="v" style="color:${this.esc(hc === null ? SF_C.text : hc ? SF_C.green : SF_C.amber)}">${hc === null ? "" : this.t(hc ? "HC" : "HP") + " "}<span style="font-size:11px;color:${SF_C.text}">${price === null ? "" : this.nf(price, 3) + " €"}</span></div>${left === null ? "" : `<div class="lbl" style="margin-top:2px">${this.t("bridge.x_in_hhm", { x: this.t(hc ? "HP" : "HC"), h: Math.floor(left / 60), m: String(left % 60).padStart(2, "0") })}</div>`}</div>` : ""}
+          ${c.price || hc !== null ? `<div class="click" data-e="${this.esc(c.price || "")}"><div class="lbl">${this.t("bridge.tariff")}</div><div class="v" style="color:${this.esc(hc === null ? SF_C.text : hc ? SF_C.green : SF_C.amber)}">${hc === null ? "" : this.t(hc ? "HC" : "HP") + " "}<span style="font-size:12px;color:${SF_C.text}">${price === null ? "" : this.nf(price, 3) + " €"}</span></div>${left === null ? "" : `<div class="lbl" style="margin-top:2px">${this.t("bridge.x_in_hhm", { x: this.t(hc ? "HP" : "HC"), h: Math.floor(left / 60), m: String(left % 60).padStart(2, "0") })}</div>`}</div>` : ""}
           ${c.mode ? `<div class="click" data-e="${this.esc(c.mode)}"><div class="lbl">${this.t("common.house_mode")}</div><div class="v">${modeTxt}</div></div>` : ""}
           ${c.solar_left ? `<div class="click" data-e="${this.esc(c.solar_left)}"><div class="lbl">${this.t("bridge.solar_remaining")}</div><div class="v">${this.icon("mdi:solar-power-variant", 16, SF_C.amber)}${sol === null ? "—" : this.nf(sol, 1) + " kWh"}</div></div>` : ""}
         </div>

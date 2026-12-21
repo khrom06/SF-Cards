@@ -167,15 +167,15 @@ class SfRoomCard extends SfBase {
       .big .val { font-size:34px; line-height:1; color:var(--sf-strong); text-shadow:0 0 14px rgb(var(--sf-cyan-rgb) / .45); }
       .lg .big .val { font-size:44px; }
       .big .u { color:${SF_C.dim}; font-size:13px; }
-      .ln { margin-top:6px; font-size:11px; color:${SF_C.dim}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-      .sm { margin-top:auto; padding-top:8px; font-size:11px; color:${SF_C.dim}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      .ln { margin-top:6px; font-size:12px; color:${SF_C.dim}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      .sm { margin-top:auto; padding-top:8px; font-size:12px; color:${SF_C.dim}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
       .sm.hot { color:${SF_C.amber}; }
       .top { display:flex; align-items:center; gap:16px; margin-bottom:14px; }
       .dl { flex:none; width:104px; height:104px; }
       .dl .dt { fill:none; stroke:rgb(var(--sf-cyan-rgb) / .16); stroke-width:6; stroke-linecap:round; }
       .dl .dv { fill:none; stroke-width:6; stroke-linecap:round; filter:drop-shadow(0 0 4px currentColor); transition:stroke-dasharray .8s ease; }
       .dl .dn { fill:var(--sf-strong); font-family:Orbitron,sans-serif; font-size:22px; text-anchor:middle; }
-      .dl .ds { fill:${SF_C.amber}; font-family:'B612 Mono',monospace; font-size:10px; text-anchor:middle; }
+      .dl .ds { fill:${SF_C.amber}; font-family:'B612 Mono',monospace; font-size:12px; text-anchor:middle; }
       .kp { flex:1; min-width:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(86px,1fr)); gap:12px 16px; }
       .kp > div { min-width:0; }
       .kp .lbl { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; overflow-wrap:normal; }
@@ -197,7 +197,7 @@ class SfRoomCard extends SfBase {
       .hist .li { fill:none; stroke:${SF_C.cyan}; stroke-width:2; vector-effect:non-scaling-stroke; stroke-linejoin:round; }
       .hist .ar { fill:rgb(var(--sf-cyan-rgb) / .10); stroke:none; }
       .hist .tg { stroke:rgb(var(--sf-amber-rgb) / .6); stroke-dasharray:4 4; vector-effect:non-scaling-stroke; }
-      .mm { display:flex; justify-content:space-between; gap:8px; margin:6px 0 12px; font-size:11px; color:${SF_C.dim}; }
+      .mm { display:flex; justify-content:space-between; gap:8px; margin:6px 0 12px; font-size:12px; color:${SF_C.dim}; }
       .mm .tgt { color:${SF_C.amber}; }
       .cols { display:grid; grid-template-columns:repeat(var(--cc,1),minmax(0,1fr)); gap:4px 22px; align-items:start; }
       .cols > div { min-width:0; display:flex; flex-direction:column; }

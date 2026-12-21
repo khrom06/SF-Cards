@@ -65,7 +65,7 @@ class SfMachinesCard extends SfBase {
         background: linear-gradient(160deg, rgb(var(--sf-cyan-rgb) / .07), rgb(var(--sf-cyan-rgb) / .015));
         border:1px solid rgb(var(--sf-cyan-rgb) / .16); }
       .tile .v { font-family:Orbitron,sans-serif; font-size:19px; margin-top:6px; }
-      .tile .u { font-size:10px; color:${SF_C.dim}; margin-left:3px; }
+      .tile .u { font-size:12px; color:${SF_C.dim}; margin-left:3px; }
       .bar { height:3px; margin-top:8px; border-radius:2px; background:rgb(var(--sf-fg-rgb) / .07); overflow:hidden; }
       .bar i { display:block; height:100%; border-radius:2px; transition: width 1s; }
       .led { position:absolute; top:10px; right:10px; width:7px; height:7px; border-radius:50%; }

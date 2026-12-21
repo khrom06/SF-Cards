@@ -109,7 +109,7 @@ class SfTrendCard extends SfBase {
   css() {
     return `
       .rgs { display:flex; gap:6px; margin:0 0 10px; flex-wrap:wrap; }
-      .rg { font:inherit; font-size:11px; padding:4px 10px; border-radius:12px; cursor:pointer; color:${SF_C.dim}; background:rgb(var(--sf-cyan-rgb) / .04); border:1px solid rgb(var(--sf-cyan-rgb) / .18); }
+      .rg { font:inherit; font-size:12px; padding:4px 10px; border-radius:12px; cursor:pointer; color:${SF_C.dim}; background:rgb(var(--sf-cyan-rgb) / .04); border:1px solid rgb(var(--sf-cyan-rgb) / .18); }
       .rg.on { color:${SF_C.cyan}; border-color:${SF_C.cyan}; background:rgb(var(--sf-cyan-rgb) / .12); }
       .plot { position:relative; margin-bottom:6px; touch-action:pan-y; }
       .plot svg { width:100%; display:block; border-radius:6px; background:rgb(var(--sf-cyan-rgb) / .025); }
@@ -117,18 +117,18 @@ class SfTrendCard extends SfBase {
       .gl.nowl { stroke:rgb(var(--sf-amber-rgb) / .55); stroke-dasharray:3 4; }
       .ln2 { fill:none; stroke-width:2; stroke-linejoin:round; stroke-linecap:round; vector-effect:non-scaling-stroke; }
       .ar { stroke:none; opacity:.14; }
-      .yl { position:absolute; left:6px; font-size:9.5px; color:${SF_C.dim}; pointer-events:none; text-shadow:0 0 4px var(--sf-halo); }
+      .yl { position:absolute; left:6px; font-size:12px; color:${SF_C.dim}; pointer-events:none; text-shadow:0 0 4px var(--sf-halo); }
       .yl.hi { top:3px; } .yl.lo { bottom:3px; } .yl.r { left:auto; right:6px; }
       .cur { position:absolute; top:0; bottom:0; width:1px; background:${SF_C.cyan}; opacity:0; pointer-events:none; }
-      .ro { position:absolute; top:4px; right:6px; font-size:10.5px; padding:3px 7px; border-radius:6px; background:rgb(var(--sf-bg-rgb) / .88); border:1px solid rgb(var(--sf-cyan-rgb) / .3); opacity:0; pointer-events:none; white-space:pre; }
+      .ro { position:absolute; top:4px; right:6px; font-size:12px; padding:3px 7px; border-radius:6px; background:rgb(var(--sf-bg-rgb) / .88); border:1px solid rgb(var(--sf-cyan-rgb) / .3); opacity:0; pointer-events:none; white-space:pre; }
       .plot.hov .cur, .plot.hov .ro { opacity:1; }
-      .xl { display:flex; justify-content:space-between; font-size:9.5px; color:${SF_C.dim}; margin:0 0 8px; }
+      .xl { display:flex; justify-content:space-between; font-size:12px; color:${SF_C.dim}; margin:0 0 8px; }
       .lg { display:flex; flex-wrap:wrap; gap:6px 16px; }
       .lg .it { display:flex; align-items:center; gap:6px; min-width:0; cursor:pointer; }
       .lg .dt { width:9px; height:9px; border-radius:50%; flex:none; box-shadow:0 0 6px currentColor; }
-      .lg .nm { font-size:11px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+      .lg .nm { font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
       .lg .vl { font-family:Orbitron,sans-serif; font-size:12px; }
-      .lg .mm { font-size:9.5px; color:${SF_C.dim}; }
+      .lg .mm { font-size:12px; color:${SF_C.dim}; }
       .empty { color:${SF_C.dim}; text-align:center; padding:26px 0; }`;
   }
   render() {

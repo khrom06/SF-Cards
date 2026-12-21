@@ -60,8 +60,8 @@ class SfMediaCard extends SfBase {
       .inf > div { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
       .ti { font-size:15px; color:var(--sf-strong); }
       .ar { margin-top:4px; color:${SF_C.text}; }
-      .al { margin-top:4px; font-size:11px; color:${SF_C.dim}; }
-      .pr { display:flex; align-items:center; gap:10px; margin-top:14px; font-size:11px; color:${SF_C.dim}; }
+      .al { margin-top:4px; font-size:12px; color:${SF_C.dim}; }
+      .pr { display:flex; align-items:center; gap:10px; margin-top:14px; font-size:12px; color:${SF_C.dim}; }
       .pg { flex:1; height:6px; border-radius:3px; background:rgb(var(--sf-cyan-rgb) / .12); overflow:hidden; }
       .pg i { display:block; height:100%; background:${SF_C.cyan}; box-shadow:0 0 8px rgb(var(--sf-cyan-rgb) / .6); transition:width 1s linear; }
       .ctl { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 16px; margin-top:14px; }
@@ -73,7 +73,7 @@ class SfMediaCard extends SfBase {
       .s .vol, .s .vv { display:none; }
       .vol { flex:0 1 110px; width:110px; min-width:30px; height:6px; border-radius:3px; background:rgb(var(--sf-cyan-rgb) / .12); overflow:hidden; }
       .vol i { display:block; height:100%; background:${SF_C.dim}; }
-      .vv { flex:none; min-width:36px; text-align:end; font-size:11px; color:${SF_C.dim}; }
+      .vv { flex:none; min-width:36px; text-align:end; font-size:12px; color:${SF_C.dim}; }
       .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:14px; }
       .chips .btn { min-height:36px; cursor:pointer; }
       .chips .btn i { width:7px; height:7px; border-radius:50%; background:${SF_C.grey}; }

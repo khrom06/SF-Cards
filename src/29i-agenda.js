@@ -85,16 +85,16 @@ class SfAgendaCard extends SfBase {
       .tmr .cd { flex:none; font-family:Orbitron,sans-serif; font-size:16px; color:var(--sf-strong); }
       .tmr.paused { opacity:.7; }
       .chips { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
-      .chip { display:inline-flex; align-items:center; gap:6px; min-height:32px; padding:0 10px; border-radius:16px; border:1px solid currentColor; background:rgb(from currentColor r g b / .1); font-size:11px; max-width:100%; }
+      .chip { display:inline-flex; align-items:center; gap:6px; min-height:32px; padding:0 10px; border-radius:16px; border:1px solid currentColor; background:rgb(from currentColor r g b / .1); font-size:12px; max-width:100%; }
       .chip span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:${SF_C.text}; }
       .chip b { font-weight:400; white-space:nowrap; }
       .chip.soon { box-shadow:0 0 10px rgb(from currentColor r g b / .35); }
-      .day { margin:12px 0 2px; font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:${SF_C.dim}; }
+      .day { margin:12px 0 2px; font-size:12px; letter-spacing:.084em; text-transform:uppercase; color:${SF_C.dim}; }
       .day:first-child { margin-top:0; }
       .day.today { color:${SF_C.cyan}; }
       .ev { display:flex; align-items:center; gap:10px; min-height:36px; border-top:1px solid rgb(var(--sf-cyan-rgb) / .12); }
       .ev i { flex:none; width:4px; align-self:stretch; margin:7px 0; border-radius:2px; background:currentColor; }
-      .ev .tm { flex:none; min-width:98px; font-size:11px; color:${SF_C.dim}; white-space:nowrap; }
+      .ev .tm { flex:none; min-width:98px; font-size:12px; color:${SF_C.dim}; white-space:nowrap; }
       .ev .ti { flex:1; min-width:0; color:${SF_C.text}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
       .ev.now .tm { color:${SF_C.green}; }
       .none { color:${SF_C.dim}; font-size:12px; }`;

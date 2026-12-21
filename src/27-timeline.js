@@ -74,15 +74,15 @@ class SfTimelineCard extends SfBase {
   css() {
     return `
       .tl { display:flex; flex-direction:column; }
-      .day { font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:${SF_C.dim}; margin:10px 0 4px; }
+      .day { font-size:12px; letter-spacing:.084em; text-transform:uppercase; color:${SF_C.dim}; margin:10px 0 4px; }
       .day:first-child { margin-top:0; }
       .row { display:grid; grid-template-columns: 44px 22px 1fr; gap:8px; align-items:center; padding:5px 4px; border-radius:6px; cursor:pointer; }
       .row:hover { background:rgb(var(--sf-cyan-rgb) / .05); }
-      .row .tm { font-size:11px; color:${SF_C.dim}; font-variant-numeric:tabular-nums; }
+      .row .tm { font-size:12px; color:${SF_C.dim}; font-variant-numeric:tabular-nums; }
       .row .ic { display:grid; place-items:center; }
       .row .tx { min-width:0; font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
       .row .tx b { font-weight:400; color:${SF_C.text}; }
-      .row .n { font-size:10px; color:${SF_C.dim}; margin-left:6px; }
+      .row .n { font-size:12px; color:${SF_C.dim}; margin-left:6px; }
       .empty { color:${SF_C.dim}; text-align:center; padding:22px 0; }`;
   }
   render() {

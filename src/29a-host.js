@@ -58,7 +58,7 @@ class SfHostCard extends SfBase {
   css() {
     return `
       .state > span:not(.pill) { text-transform:none; letter-spacing:.06em; }
-      .state { display:flex; align-items:center; gap:8px; margin:-4px 0 10px; font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:${SF_C.dim}; }
+      .state { display:flex; align-items:center; gap:8px; margin:-4px 0 10px; font-size:12px; letter-spacing:.084em; text-transform:uppercase; color:${SF_C.dim}; }
       .state .pill { padding:2px 9px; border-radius:10px; border:1px solid currentColor; font-family:Orbitron,sans-serif; letter-spacing:.14em; }
       .gauges { display:grid; gap:10px; }
       .g { position:relative; text-align:center; padding:8px 4px 6px; border-radius:12px; background:rgb(var(--sf-cyan-rgb) / .035); border:1px solid rgb(var(--sf-cyan-rgb) / .1); }
@@ -72,17 +72,17 @@ class SfHostCard extends SfBase {
       .g .mid { position:absolute; inset:0; display:grid; place-content:center; text-align:center; pointer-events:none; }
       .g .mid b { font-family:Orbitron,sans-serif; font-weight:700; font-size:clamp(18px, 3.4vw, 26px); color:var(--sf-strong); text-shadow:0 0 10px var(--sf-halo); }
       .g .mid b i { font-style:normal; font-size:.5em; opacity:.7; margin-left:1px; }
-      .g .mid span { font-size:9px; letter-spacing:.22em; color:${SF_C.dim}; text-transform:uppercase; margin-top:2px; }
+      .g .mid span { font-size:12px; letter-spacing:.132em; color:${SF_C.dim}; text-transform:uppercase; margin-top:2px; }
       .g .chips { display:flex; justify-content:center; flex-wrap:wrap; gap:4px; margin-top:4px; min-height:18px; }
-      .chip { font-size:10px; padding:1px 8px; border-radius:10px; border:1px solid currentColor; background:rgb(var(--sf-fg-rgb) / .03); }
+      .chip { font-size:12px; padding:1px 8px; border-radius:10px; border:1px solid currentColor; background:rgb(var(--sf-fg-rgb) / .03); }
       .bars { display:grid; gap:9px; margin-top:12px; }
-      .bar .top { display:flex; justify-content:space-between; align-items:baseline; font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:${SF_C.dim}; margin-bottom:4px; }
+      .bar .top { display:flex; justify-content:space-between; align-items:baseline; font-size:12px; letter-spacing:.084em; text-transform:uppercase; color:${SF_C.dim}; margin-bottom:4px; }
       .bar .top b { font-family:Orbitron,sans-serif; font-weight:500; letter-spacing:.04em; font-size:12px; color:var(--sf-strong); text-transform:none; }
       .bar .top small { letter-spacing:.04em; text-transform:none; margin-left:6px; color:${SF_C.dim}; }
       .bar .tr { height:7px; border-radius:4px; background:rgb(var(--sf-fg-rgb) / .08); overflow:hidden; }
       .bar .fi { height:100%; border-radius:4px; background:linear-gradient(90deg, rgb(from currentColor r g b / .35), currentColor); box-shadow:0 0 8px currentColor; transition:width .8s ease; }
       .net { margin-top:12px; padding:8px 10px 6px; border-radius:10px; background:rgb(var(--sf-cyan-rgb) / .035); border:1px solid rgb(var(--sf-cyan-rgb) / .1); }
-      .net .rw { display:flex; justify-content:space-between; gap:10px; font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:${SF_C.dim}; }
+      .net .rw { display:flex; justify-content:space-between; gap:10px; font-size:12px; letter-spacing:.084em; text-transform:uppercase; color:${SF_C.dim}; }
       .net .rw b { font-family:Orbitron,sans-serif; font-weight:500; letter-spacing:.02em; font-size:12px; text-transform:none; white-space:nowrap; }
       .net .rw > span { min-width:0; }
       .net svg { display:block; width:100%; height:40px; margin-top:4px; }

@@ -52,7 +52,14 @@ lines.forEach((l, i) => { if (/subscribe(Message|Events)\(/.test(l) && !/_fcFail
   const text = ["text", "dim", "strong", "cyan", "amber", "red", "green", "grey", "grey-text", "orange", "heat", "cool", "dry", "fan", "auto", "pink", "yellow"];
   for (const [theme, name, skip] of [["dark", "SF_VARS_DARK", ["grey"]], ["light", "SF_VARS_LIGHT", []]]) {
     const P = pal(name); if (!P.bg0) { bad.push(`05-styles: palette ${name} not found (contrast rule cannot run)`); continue; }
-    for (const k of text) if (P[k] && !skip.includes(k)) { const worst = Math.min(...["bg0", "bg1", "bg2"].map((b) => cr(P[k], P[b]))); if (worst < 4.5) bad.push(`05-styles: --sf-${k} (${P[k]}) has contrast ${worst.toFixed(2)}:1 in the ${theme} theme (< 4.5:1 for text)`); }
+    for (const k of text) if (P[k] && !skip.includes(k)) { const worst = Math.min(...["bg0", "bg1", "bg2", "sheet0"].map((b) => cr(P[k], P[b]))); if (worst < 4.5) bad.push(`05-styles: --sf-${k} (${P[k]}) has contrast ${worst.toFixed(2)}:1 in the ${theme} theme (< 4.5:1 for text)`); }
+    // An accent word on its own 12 % tint (a chip, a banner: `rgb(var(--sf-x-rgb) / .12)` over the card background) is the hardest case. Measured 2026-12-21: with the
+    // canonical tokens every accent reaches 4.5:1 there, except the red of the dark theme (4.34:1 on bg0, 5.3 on bg1 / bg2); its floor is 4.3 so that it cannot get worse.
+    const mix = (fg, bg, a) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(fg.slice(i, i + 2), 16) * a + parseInt(bg.slice(i, i + 2), 16) * (1 - a)).toString(16).padStart(2, "0")).join("");
+    for (const k of ["cyan", "amber", "red", "green"]) if (P[k]) { const floor = theme === "dark" && k === "red" ? 4.3 : 4.5, worst = cr(P[k], mix(P[k], P.bg0, 0.12)); if (worst < floor) bad.push(`05-styles: --sf-${k} (${P[k]}) on its own 12 % tint has contrast ${worst.toFixed(2)}:1 in the ${theme} theme (< ${floor}:1)`); }
+    // The canonical palette of the SF family (kept identical in every SF repository): the tokens that had to move to pass the measure above.
+    const canon = theme === "dark" ? { red: "#ff4d6a" } : { cyan: "#006f84", amber: "#9a5700" };
+    for (const [k, v] of Object.entries(canon)) if (P[k] !== v) bad.push(`05-styles: --sf-${k} is ${P[k]} in the ${theme} theme, the canonical token of the SF family is ${v}`);
   }
 }
 // 8. Versions: the version announced by the code (bootstrap, console banner) is the one at the top of the changelog (the release script tags the same one).
@@ -123,5 +130,8 @@ lines.forEach((l, i) => {
   if (/\.(muted|nofeed)\s*\{[^}]*color:\s*\$\{SF_C\.grey\}/.test(l)) bad.push(`${at(i)} : text colour uses SF_C.grey (use SF_C.greyText)`);
   else if (!/class="plug/.test(l) && /(^|[^-\w])color:\s*\$\{[^}]*SF_C\.grey(?!Text)/.test(l.replace(/[=!]==?\s*SF_C\.grey(?!Text)/g, ""))) bad.push(`${at(i)} : a text colour takes SF_C.grey (use SF_C.greyText; SF_C.grey is for strokes and icons)`);
 });
+// 14. Text is at least 12 px: a card read on a phone or a wall tablet must not carry 8 to 11 px content (labels, sub-lines, chips, axis labels). The wall-panel card,
+// which is a fixed 480 x 480 screen with its own scale, and drawings (SVG attributes) are not CSS text of the cards and are not concerned.
+lines.forEach((l, i) => { if (/^\s*(\/\/|\*)/.test(l)) return; const m = l.match(/font-size:\s*((?:[0-9]|1[01])(?:\.[0-9]+)?)px/); if (m && !/25-wallpanel/.test(at(i))) bad.push(`${at(i)} : font-size ${m[1]}px (12px is the minimum for text)`); });
 if (bad.length) { console.log("FAIL lint: " + bad.length + " problem(s)"); bad.forEach((b) => console.log(" - " + b)); process.exit(1); }
 console.log("OK: reliability rules respected");

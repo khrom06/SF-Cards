@@ -29,14 +29,14 @@ class SfHealthCard extends SfBase {
       .sum { display:flex; align-items:center; gap:10px; padding:2px 2px 12px; }
       .sum .big { font-family:Orbitron,sans-serif; font-size:15px; letter-spacing:.06em; }
       .sum .cnt { margin-left:auto; display:flex; gap:6px; }
-      .pill2 { font-size:10px; padding:2px 8px; border-radius:10px; border:1px solid currentColor; }
-      .grp { font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:${SF_C.dim}; margin:10px 0 3px; }
+      .pill2 { font-size:12px; padding:2px 8px; border-radius:10px; border:1px solid currentColor; }
+      .grp { font-size:12px; letter-spacing:.072em; text-transform:uppercase; color:${SF_C.dim}; margin:10px 0 3px; }
       .hr { display:grid; grid-template-columns: 22px minmax(0,1fr) minmax(0,max-content); gap:8px; align-items:center; padding:6px 4px; border-radius:6px; cursor:pointer; }
       .hr:hover { background:rgb(var(--sf-cyan-rgb) / .05); }
       .hr .nm { min-width:0; font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:${SF_C.text}; }
-      .hr .why { font-size:10.5px; color:${SF_C.dim}; text-align:right; max-width:62vw; overflow-wrap:anywhere; }
+      .hr .why { font-size:12px; color:${SF_C.dim}; text-align:right; max-width:62vw; overflow-wrap:anywhere; }
       .oks { display:flex; flex-wrap:wrap; gap:5px; margin-top:10px; }
-      .okc { font-size:10px; padding:2px 8px; border-radius:10px; color:${SF_C.green}; border:1px solid rgb(var(--sf-green-rgb) / .35); background:rgb(var(--sf-green-rgb) / .05); cursor:pointer; }`;
+      .okc { font-size:12px; padding:2px 8px; border-radius:10px; color:${SF_C.green}; border:1px solid rgb(var(--sf-green-rgb) / .35); background:rgb(var(--sf-green-rgb) / .05); cursor:pointer; }`;
   }
   render() {
     const c = this._config, all = this._checks().map((k) => ({ k, ...this._eval(k) }));
