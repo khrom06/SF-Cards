@@ -185,6 +185,11 @@ async function sfHomeBuild(c, hass) {
   }
   // --- System: sensor batteries and automations.
   V.system = { title: tr("home.system"), path: "system", icon: "mdi:cog-outline", sections: [sec([sf("sf-cells-card", {}), fam("sf-heartbeat-card", { scan_unavailable: true })]), sec([sf("sf-automations-card", {}), fam("sf-copilot-card", {})])] };
+  // A house the dashboard cannot read yet (devices with no area, nothing for energy, climate or security): the home page says what to do instead of staying nearly empty.
+  {
+    const help = [!areas.length ? tr("home.help_areas") : "", !V.energy && !V.climate && !V.security ? tr("home.help_nothing") : ""].filter(Boolean);
+    if (help.length) V.home.sections.unshift(sec([head(tr("home.start"), "mdi:lightbulb-on-outline"), { type: "markdown", content: help.join("\n\n") }], 4));
+  }
   const order = sfHomeList(c.views).length ? sfHomeList(c.views) : ["home", "rooms", "climate", "energy", "security", "system"];
   const views = order.map((k) => V[k]).filter(Boolean).map((v) => ({ type: "sections", max_columns: 4, ...v }));
   if (Array.isArray(c.extra_views)) views.push(...c.extra_views.filter((x) => x && typeof x === "object"));

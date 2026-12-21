@@ -147,6 +147,29 @@ const mountWith = async (tag, cfg, hass) => { const el = document.createElement(
     }
     const cells = await stub("sf-cells-card", noWS); if (JSON.stringify(cells) !== "{}") fail("stub device batteries: nothing to fill, the card lists every battery sensor itself: " + JSON.stringify(cells));
   }
+
+  // ---- C. The automatic dashboard of a house the strategy cannot read yet says what to do (11 languages); the default views do not change.
+  {
+    const Strat = customElements.get("ll-strategy-dashboard-sf-home"), collect = (root, pred) => { const out = []; const walk = (o) => { if (Array.isArray(o)) o.forEach(walk); else if (o && typeof o === "object") { if (pred(o)) out.push(o); Object.values(o).forEach(walk); } }; walk(root); return out; };
+    const noArea = { ...HASS({ "light.a": S("on"), "cover.garage_door": S("closed"), "sensor.x": S(1) }, "en"), areas: {}, entities: {}, devices: {}, callWS: async () => { throw new Error("no energy"); } };
+    const d = await Strat.generate({}, noArea), paths = d.views.map((v) => v.path).join();
+    if (paths !== "home,system") fail("empty dashboard: only the home and system views, and lights / covers stay on request (never the garage door): " + paths);
+    const md = collect(d.views[0], (o) => o.type === "markdown"), hd = collect(d.views[0], (o) => o.type === "heading" && o.heading === "Getting started");
+    if (md.length !== 1 || !hd.length || !md[0].content.includes("Settings → Areas") || !/energy, climate or security/.test(md[0].content)) fail("empty dashboard: the home page tells to assign devices to areas (Settings → Areas) and that energy / climate / security are missing: " + JSON.stringify(md));
+    if (d.views[0].sections[0].cards[1] !== md[0]) fail("empty dashboard: the help comes first on the home page");
+    if (!d.views.every((v) => v.sections.every((s) => s.type === "grid" && s.cards.length))) fail("empty dashboard: every section has cards");
+    for (const [lang, area, area2] of [["fr", "Paramètres → Pièces", "énergie, le climat ou la sécurité"], ["de", "Einstellungen → Bereiche", "Energie, Klima oder Sicherheit"], ["es", "Ajustes → Áreas", "energía, clima ni seguridad"], ["nl", "Instellingen → Gebieden", ""], ["it", "Impostazioni → Aree", ""], ["pt", "Definições → Áreas", ""], ["pl", "Ustawienia → Obszary", ""], ["ru", "Настройки → Помещения", ""], ["zh", "设置 → 区域", ""], ["ar", "الإعدادات ← المناطق", ""]]) {
+      const l = await Strat.generate({}, { ...noArea, locale: { language: lang }, language: lang }), t = JSON.stringify(l.views[0]);
+      if (!t.includes(area) || (area2 && !t.includes(area2))) fail(`empty dashboard [${lang}]: the help is in the language of the profile: ${t.slice(0, 300)}`);
+    }
+    // some areas but no energy / climate / security: only the second line
+    const some = { ...noArea, areas: { r: { area_id: "r", name: "Room" } }, entities: { "light.a": { entity_id: "light.a", area_id: "r" } } };
+    const s2 = await Strat.generate({}, some), m2 = collect(s2.views[0], (o) => o.type === "markdown");
+    if (m2.length !== 1 || m2[0].content.includes("Settings → Areas") || !m2[0].content.includes("energy, climate or security")) fail("empty dashboard: rooms found, only the missing energy / climate / security is said: " + JSON.stringify(m2));
+    // a healthy house: no help card
+    const ok = { ...some, states: withIds({ "light.a": S("on"), "camera.c": S("idle") }), areas: some.areas };
+    const s3 = await Strat.generate({}, ok); if (collect(s3, (o) => o.type === "markdown").length) fail("empty dashboard: nothing to say when the house is readable (rooms and a camera)");
+  }
   for (const e of window.__errors) fail(`JavaScript error: ${e}`);
 } catch (e) { fail(`the test crashed: ${e && e.stack || e}`); }
 finally {
