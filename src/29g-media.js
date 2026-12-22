@@ -91,7 +91,11 @@ class SfMediaCard extends SfBase {
     const ctl = [], vg = [];
     if (ok) {
       if (has("prev")) ctl.push(b("media_previous_track", "mdi:skip-previous", "media.prev"));
-      if (has("play") || has("pause")) ctl.push(b("media_play_pause", playing ? "mdi:pause" : "mdi:play", playing ? "media.pause" : "media.play", null, "main"));
+      const off = ["off", "standby"].includes(s.state);
+      if (off && has("on")) ctl.push(b("turn_on", "mdi:power", "media.power", null, "main"));   // a player that is off ignores "play": turn it on first
+      else if (has("play") && has("pause")) ctl.push(b("media_play_pause", playing ? "mdi:pause" : "mdi:play", playing ? "media.pause" : "media.play", null, "main"));
+      else if (has("play") && !playing) ctl.push(b("media_play", "mdi:play", "media.play", null, "main"));   // Home Assistant refuses play_pause to a player that cannot do both
+      else if (has("pause") && playing) ctl.push(b("media_pause", "mdi:pause", "media.pause", null, "main"));
       else if (!active && has("on")) ctl.push(b("turn_on", "mdi:power", "media.power", null, "main"));
       if (has("next")) ctl.push(b("media_next_track", "mdi:skip-next", "media.next"));
       if (c.volume !== false && (has("vol") || has("step"))) {

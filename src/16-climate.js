@@ -1,11 +1,11 @@
 /* ================================================================== CLIMAT */
 /*
- * Controlled rooms: the target is an input_number,
+ * Controlled rooms: the target is an input_number (or a number entity); without `target`, the thermostat's own setpoint,
  * the room switch calls `switch_script` if defined (regulation + A/C), otherwise climate.turn_on / turn_off.
  *
  * type: custom:sf-climate-card
  * mode: input_select.house_mode
- * min: 15   max: 30                      # dial range (°C)
+ * min: 15   max: 30                      # dial range, in the unit of the house (default 60-86 in °F)
  * switch_script: script.my_room_toggle   # optional; without it, the on/off button calls climate.turn_on / turn_off
  * rooms: [{ name, icon, climate, temp, hum, target, regul, window }]
  * extras: [{ label, entity, icon, timer?, stop? }]   # switches/scripts under the rooms; timer = displayed timer, stop = entities turned off by a press
@@ -71,21 +71,40 @@ class SfClimateCard extends SfBase {
     const [x0, y0] = p(a0), [x1, y1] = p(a1);
     return `M${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
   }
+  // The dial's range: `min` / `max` as written; otherwise 15-30 °C, or 60-86 °F in a house in °F.
+  _range() {
+    const c = this._config, raw = this._sfRaw || {}, set = (k) => raw[k] !== undefined && raw[k] !== null && raw[k] !== "";
+    return this.homeF && !set("min") && !set("max") ? [60, 86] : [c.min, c.max];
+  }
+  // The setpoint of a room: { v, txt, id, dec, inc }. `target` (an input_number, or a number entity) when there is one; otherwise the thermostat's own temperature.
+  _setpoint(r, cl, dead) {
+    const txt = (v) => (v === null ? "—" : `${this.nf(v, 1)}°`), out = (v, id, dec, inc, t) => ({ v, id, dec, inc, txt: t || txt(v) });
+    if (r.target) {
+      const s = this.st(r.target), n = this.num(r.target), dom = String(r.target).split(".")[0], a = (s && s.attributes) || {};
+      if (dom !== "number") return s ? out(n, r.target, this.call("input_number.decrement", { entity_id: r.target }), this.call("input_number.increment", { entity_id: r.target })) : out(null, r.target, "", "");
+      const v = n === null ? null : this.pending(r.target, n), step = this.numAttr(a.step) || 1, go = (d) => (v === null ? "" : this.nudge("number.set_value", r.target, "value", v, d, a.min, a.max));
+      return out(v, r.target, go(-step), go(step));
+    }
+    const a = (cl && cl.attributes) || {}, n = dead ? null : this.numAttr(a.temperature), lo = dead ? null : this.numAttr(a.target_temp_low), hi = dead ? null : this.numAttr(a.target_temp_high);
+    if (n === null) return out(null, r.climate, "", "", lo !== null && hi !== null ? `${txt(lo)}–${txt(hi)}` : "");   // heat / cool with two setpoints: shown, set in Home Assistant's dialog
+    const v = this.pending(r.climate, n), step = this.numAttr(a.target_temp_step) || (this.homeF ? 1 : 0.5), go = (d) => this.nudge("climate.set_temperature", r.climate, "temperature", v, d, a.min_temp, a.max_temp);
+    return out(v, r.climate, go(-step), go(step));
+  }
   _room(r) {
-    const c = this._config, cl = this.st(r.climate);
+    const c = this._config, cl = this.st(r.climate), dead = !this.ok(r.climate), [mn, mx] = this._range();
     const mode = cl ? cl.state : "off";
-    const [mTxt0, hc, mIco] = SF_HVAC[mode] || [this.esc(cl && !this.ok(r.climate) ? this.t("common.no_data") : mode), SF_C.cyan, "mdi:thermostat"];   // "unavailable" / "unknown" are not shown as a mode
+    const [mTxt0, hc, mIco] = SF_HVAC[mode] || [this.esc(cl && dead ? this.t("common.no_data") : mode), SF_C.cyan, "mdi:thermostat"];   // "unavailable" / "unknown" are not shown as a mode
     const mTxt = SF_HVAC[mode] ? this.t(mTxt0) : mTxt0;
     const action = cl && cl.attributes.hvac_action;
     const active = ["heating", "cooling", "drying", "fan"].includes(action);
-    const t = this.num(r.temp) ?? (cl && cl.attributes.current_temperature != null && isFinite(Number(cl.attributes.current_temperature)) ? Number(cl.attributes.current_temperature) : null);
-    const tgt = this.num(r.target);
+    const t = this.num(r.temp) ?? (cl ? this.numAttr(cl.attributes.current_temperature) : null);
+    const S = this._setpoint(r, cl, dead), tgt = S.v;
     const hum = this.num(r.hum);
     const A0 = 135, A1 = 405, span = A1 - A0;
-    const ang = (v) => A0 + (Math.max(c.min, Math.min(c.max, v)) - c.min) / (c.max - c.min) * span;
+    const ang = (v) => A0 + (Math.max(mn, Math.min(mx, v)) - mn) / (mx - mn) * span;
     const p = (a, rad) => [60 + rad * Math.cos((a * Math.PI) / 180), 60 + rad * Math.sin((a * Math.PI) / 180)];
     let marks = "";
-    for (let v = c.min; v <= c.max; v += 1) {
+    for (let v = mn; v <= mx; v += 1) {
       const a = ang(v), [x0, y0] = p(a, 47), [x1, y1] = p(a, v % 5 === 0 ? 41 : 44);
       marks += `<line x1="${this.esc(x0)}" y1="${this.esc(y0)}" x2="${this.esc(x1)}" y2="${this.esc(y1)}" stroke="rgb(var(--sf-fg-rgb) / ${this.esc(v % 5 === 0 ? .35 : .12)})" stroke-width="1"/>`;
     }
@@ -93,24 +112,24 @@ class SfClimateCard extends SfBase {
     if (tgt !== null) { const a = ang(tgt), [x, y] = p(a, 53); tg = `<circle cx="${this.esc(x)}" cy="${this.esc(y)}" r="3.2" fill="${SF_C.cyan}" style="filter:drop-shadow(0 0 3px ${SF_C.cyan})"/>`; }
     const win = r.window && this.st(r.window) && this.st(r.window).state === "on";
     const auto = r.regul && this.isOn(r.regul);
-    const on = mode !== "off";
+    const on = mode !== "off" && !dead;
     return `<div class="room ${this.esc(active ? "active" : "")}" style="--hc:${this.esc(hc)}">
       <div class="rh">${this.icon(r.icon || "mdi:home", 16, hc)}<span>${this.esc(r.name)}</span>
         <span class="fl">${win ? `<span class="click tp" data-e="${this.esc(r.window)}" title="${this.esc(this.t("climate.window_open"))}">${this.icon("mdi:window-open-variant", 16, SF_C.amber)}</span>` : ""}
         ${r.regul ? `<span class="click tp" data-e="${this.esc(r.regul)}" title="${this.esc(this.t("climate.auto_regulation"))}">${this.icon(auto ? "mdi:robot" : "mdi:robot-off", 16, auto ? SF_C.green : SF_C.grey)}</span>` : ""}
-        <span class="btn pw ${this.esc(on ? "on" : "")}" title="${this.esc(this.t("climate.turn_the_room_on_off"))}" ${c.switch_script ? this.call(c.switch_script, { regulation: r.regul, climat: r.climate }) : this.call(on ? "climate.turn_off" : "climate.turn_on", { entity_id: r.climate })}>${this.icon("mdi:power", 15)}</span></span></div>
+        <span class="btn pw ${this.esc(on ? "on" : "")}" title="${this.esc(this.t("climate.turn_the_room_on_off"))}" ${dead && cl ? 'aria-disabled="true"' : c.switch_script ? this.call(c.switch_script, { regulation: r.regul, climat: r.climate }) : this.call(on ? "climate.turn_off" : "climate.turn_on", { entity_id: r.climate })}>${this.icon("mdi:power", 15)}</span></span></div>
       <div class="dial click" data-e="${this.esc(r.climate)}">
         <svg viewBox="0 0 120 112">${marks}
           <path d="${this.esc(this._arc(60, 60, 50, A0, A1))}" fill="none" stroke="rgb(var(--sf-fg-rgb) / .07)" stroke-width="6" stroke-linecap="round"/>
           ${t !== null ? `<path d="${this.esc(this._arc(60, 60, 50, A0, Math.max(A0 + 1, ang(t))))}" fill="none" stroke="${this.esc(hc)}" stroke-width="6" stroke-linecap="round" style="filter:drop-shadow(0 0 4px ${this.esc(hc)})"/>` : ""}
           ${tg}</svg>
         <div class="t"><b>${t === null ? "—" : this.nf(Number(t), 1)}°</b>
-          <small>${this.icon(mIco, 11, hc)} ${mode === "off" ? mTxt : active ? mTxt : this.t("common.idle_2")}${hum !== null ? ` · ${Math.round(hum)} %` : ""}</small></div>
+          <small>${this.icon(mIco, 11, hc)} ${dead || mode === "off" || active ? mTxt : this.t("common.idle_2")}${hum !== null ? ` · ${Math.round(hum)} %` : ""}</small></div>
       </div>
       <div class="ctl">
-        <span class="btn${this.st(r.target) ? "" : " dis"}" ${this.st(r.target) ? this.call("input_number.decrement", { entity_id: r.target }) : 'aria-disabled="true"'}>−</span>
-        <div class="tg click" data-e="${this.esc(r.target)}"><small>${this.t("common.target")}</small>${tgt === null ? "—" : this.nf(tgt, 1) + "°"}</div>
-        <span class="btn${this.st(r.target) ? "" : " dis"}" ${this.st(r.target) ? this.call("input_number.increment", { entity_id: r.target }) : 'aria-disabled="true"'}>+</span>
+        <span class="btn${S.dec ? "" : " dis"}" ${S.dec || 'aria-disabled="true"'}>−</span>
+        <div class="tg click" data-e="${this.esc(S.id)}"><small>${this.t("common.target")}</small>${S.txt}</div>
+        <span class="btn${S.inc ? "" : " dis"}" ${S.inc || 'aria-disabled="true"'}>+</span>
       </div></div>`;
   }
   render() {

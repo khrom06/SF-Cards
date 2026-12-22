@@ -984,6 +984,7 @@ const SF_T = {
   "agenda.tomorrow": ["Demain","Tomorrow","Mañana","Morgen","Morgen","Domani","Amanhã","Jutro","Завтра","明天","غدًا"],
   "agenda.all_day": ["Journée","All day","Todo el día","Ganztägig","Hele dag","Tutto il giorno","Dia inteiro","Cały dzień","Весь день","全天","طوال اليوم"],
   "agenda.until": ["jusqu'à {t}","until {t}","hasta las {t}","bis {t}","tot {t}","fino alle {t}","até às {t}","do {t}","до {t}","至 {t}","حتى {t}"],
+  "agenda.lost": ["Pas de réponse de : {n}","Not responding: {n}","Sin respuesta: {n}","Keine Antwort von: {n}","Geen antwoord van: {n}","Nessuna risposta da: {n}","Sem resposta de: {n}","Brak odpowiedzi: {n}","Нет ответа: {n}","无响应：{n}","لا يوجد رد من: {n}"],
   "agenda.nothing": ["Rien de prévu dans les {n} jours","Nothing planned in the next {n} days","Nada previsto en los próximos {n} días","Nichts geplant in den nächsten {n} Tagen","Niets gepland in de komende {n} dagen","Niente in programma nei prossimi {n} giorni","Nada previsto nos próximos {n} dias","Nic nie zaplanowano na najbliższe {n} dni","Ничего не запланировано на ближайшие {n} дн.","未来 {n} 天没有安排","لا شيء مخطط خلال {n} أيام القادمة"],
   "agenda_ed.days": ["Jours à venir","Days ahead","Días por delante","Tage im Voraus","Dagen vooruit","Giorni a venire","Dias seguintes","Dni naprzód","Дней вперёд","未来天数","الأيام القادمة"],
   "agenda_ed.max": ["Nombre d'événements","Number of events","Número de eventos","Anzahl Termine","Aantal afspraken","Numero di eventi","Número de eventos","Liczba wydarzeń","Количество событий","事件数量","عدد الأحداث"],

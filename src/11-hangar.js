@@ -126,7 +126,7 @@ class SfHangarCard extends SfBase {
   // State of a charger: "charging" = configured status, otherwise power > 50 W; "plugged in" = status, or the mere fact of charging.
   _chState(ch) {
     const p = this.watts(ch.power);
-    const charging = ch.charging ? sfEvOn(this, ch.charging, "charging", ch.charging_states) : (p !== null && p > 50);
+    const charging = ch.charging && this.ok(ch.charging) ? sfEvOn(this, ch.charging, "charging", ch.charging_states) : (p !== null && p > 50);
     const connected = sfEvOn(this, ch.connected, "connected", ch.connected_states) || charging;
     return { p, charging, connected };
   }
@@ -136,8 +136,9 @@ class SfHangarCard extends SfBase {
         <div class="plug click" data-e="${this.esc(ch.connected || ch.power || "")}" style="color:${this.esc(st.connected ? SF_C.green : SF_C.grey)};filter:drop-shadow(0 0 6px currentColor)"><ha-icon icon="mdi:ev-station" style="--mdc-icon-size:30px"></ha-icon></div>
         <div class="flow ${this.esc(st.charging ? "on" : "")}"></div>
         <div class="val click" data-e="${this.esc(ch.power)}">${st.p === null ? "—" : Math.round(st.p) + " W"}</div>
-        <div class="lbl click" data-e="${this.esc(ch.current)}">${this.fmt(ch.current)} A</div>${this._controls(ch, st)}</div>`;
+        <div class="lbl click" data-e="${this.esc(ch.current)}">${this._amps(ch.current)} A</div>${this._controls(ch, st)}</div>`;
   }
+  _amps(id) { const n = this.num(id); return n === null ? this.fmt(id) : this.nf(this.pending(id, n), 0); }
   // Optional controls (`controls: true` on the charger): start / stop charging (`switch`) and set the current (`current`
   // = `number` entity, `step`). Nothing is shown without `controls: true`: an existing configuration does not change.
   _controls(ch, st) {
@@ -150,8 +151,8 @@ class SfHangarCard extends SfBase {
     }
     const cur = ch.current && this.st(ch.current), dom = (ch.current || "").split(".")[0];
     if (cur && (dom === "number" || dom === "input_number") && this.ok(ch.current) && isFinite(Number(cur.state))) {
-      const a = cur.attributes, step = Number(ch.current_step) || a.step || 1, v = Number(cur.state);
-      const go = (d) => this.call(`${dom}.set_value`, { entity_id: ch.current, value: Math.max(Number(ch.current_min ?? a.min ?? 0), Math.min(Number(ch.current_max ?? a.max ?? Infinity), Math.round((v + d * step) * 100) / 100)) });
+      const a = cur.attributes, step = Number(ch.current_step) || Number(a.step) || 1, v = this.pending(ch.current, Number(cur.state));
+      const go = (d) => this.nudge(`${dom}.set_value`, ch.current, "value", v, d * step, ch.current_min ?? a.min ?? 0, ch.current_max ?? a.max);
       out.push(`<span class="ctlrow"><span class="btn" aria-label="${this.esc(this.t("hangar.decrease_current"))}" ${go(-1)}>−</span><span class="btn" aria-label="${this.esc(this.t("hangar.increase_current"))}" ${go(1)}>+</span></span>`);
     }
     return out.length ? `<div class="ctl">${out.join("")}</div>` : "";

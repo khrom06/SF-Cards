@@ -6,7 +6,7 @@
  * snapshot: camera.x               # photo shown when the doorbell rings
  * leaks: [binary_sensor.x, ...]    # fuites
  * doors: [binary_sensor.x, ...]    # ouvertures (informatif)
- * power: sensor.x                 # UPS input voltage; alert if < power_below (200 V)
+ * power: sensor.x                 # UPS input voltage; alert if < power_below (200 V, or 90 V in the 100-127 V countries)
  * hide_sim: true                  # hides the simulation button
  */
 class SfAlertCard extends SfBase {
@@ -50,8 +50,8 @@ class SfAlertCard extends SfBase {
     const leaksOn = c.leaks.filter((id) => this.st(id) && this.st(id).state === "on");
     const pw = c.power ? this.st(c.power) : null;
     const pwv = c.power ? this.num(c.power) : null;
-    const powerCut = pwv !== null && pwv < (c.power_below ?? 200);
-    const mute = [...c.leaks, c.ring, c.alarm].filter((id) => id && !this.ok(id));
+    const powerCut = pwv !== null && pwv < (c.power_below ?? sfMainsLow(this._hass));
+    const mute = [...c.leaks, ...c.doors, c.ring, c.alarm, c.power].filter((id) => id && !this.ok(id));
 
     if (ring || alarmTriggered || leaksOn.length || powerCut) {
       let title = this.t("alert.alert"), what = "";
@@ -59,16 +59,16 @@ class SfAlertCard extends SfBase {
       if (leaksOn.length) { title = this.t("common.water_leak"); what = leaksOn.map((i) => this._name(i)).join(" · "); }
       if (alarmTriggered) { title = this.t("alert.intrusion"); what = this.t("alert.alarm_triggered"); }
       if (ring) { title = this.t("alert.doorbell"); what = sim ? this.t("alert.local_simulation_nothing_is_sent")
-        : this.t("alert.at_t", { t: new Date(this.st(c.ring).last_changed).toLocaleTimeString(this.locLatn, { hour: "2-digit", minute: "2-digit" }) }); }
+        : this.t("alert.at_t", { t: this.dt(Date.parse(this.st(c.ring).last_changed) || Date.now(), { hour: "2-digit", minute: "2-digit" }) }); }
       const snapState = this.st(c.snapshot);
       const snapUrl = snapState ? sfSafeUrl(snapState.attributes.entity_picture) : "";
       const img = ring && snapUrl ? `<img class="snap click" data-e="${this.esc(c.snapshot)}" src="${this.esc(snapUrl)}" alt="${this.esc(title)}" referrerpolicy="no-referrer">` : "";
-      return this.frame(this.t("alert.alert_2"), new Date().toLocaleTimeString(this.locLatn),
+      return this.frame(this.t("alert.alert_2"), this.dt(Date.now(), { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
         `<div class="big">${title}</div><div>${what}</div>${img}`, "alert");
     }
 
     const alarmTxt = !alarmS ? "—" : (Object.assign(Object.create(null), { disarmed: this.t("alert.disarmed"), armed_away: this.t("alert.armed_away"),
-      armed_home: this.t("alert.armed_home"), armed_night: this.t("alert.armed_night"), arming: this.t("alert.arming") })[alarmS.state] || this.esc(alarmS.state));
+      armed_home: this.t("alert.armed_home"), armed_night: this.t("alert.armed_night"), arming: this.t("alert.arming") })[alarmS.state] || this.esc(this.stateText(c.alarm)));
     const chip = (id, label, kind) => {
       if (!this.ok(id)) return `<span class="chip ${this.esc(kind)} mute click" data-e="${this.esc(id)}">${label} · ${this.t("common.no_data")}</span>`;
       const on = this.st(id).state === "on";
@@ -78,7 +78,7 @@ class SfAlertCard extends SfBase {
       .replace(/\s*(Humidité|Contact|Porte|Door|Humidity)$/i, "").replace(/\bEntree\b/, "entrée");
     return this.frame(this.t("alert.security"), mute.length ? this.t("alert.n_sensor_s_with_no_data", { n: mute.length }) : this.t("alert.standby"),
       `<div class="calm">
-         <div><div class="lbl">${this.t("alert.state")}</div><div class="state">${this.t("alert.normal")}</div></div>
+         <div><div class="lbl">${this.t("alert.state")}</div><div class="state"${mute.length ? ` style="color:${SF_C.amber};text-shadow:none"` : ""}>${this.t(mute.length ? "common.watch" : "alert.normal")}</div></div>
          <div class="click" data-e="${this.esc(c.alarm)}"><div class="lbl">${this.t("alert.alarm")}</div><div class="val">${alarmTxt}</div></div>
          ${c.hide_sim ? "" : `<button class="sim">▶ ${this.t("alert.simulate_a_doorbell")}</button>`}
        </div>

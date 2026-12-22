@@ -90,7 +90,7 @@ class SfUpkeepCard extends SfBase {
     const hist = hist0.length && nNow !== null ? hist0.concat([[now, nNow]]) : hist0;
     const isDate = a.device_class === "timestamp" || a.device_class === "date" || dom === "input_datetime" || /^\d{4}-\d{2}-\d{2}/.test(String(s.state));
     if (isDate) {
-      const t = Date.parse(s.state), ts = isFinite(t) ? t : isFinite(Number(a.timestamp)) ? Number(a.timestamp) * 1000 : NaN;
+      const t = sfParseDate(s.state), ts = isFinite(t) ? t : isFinite(Number(a.timestamp)) ? Number(a.timestamp) * 1000 : NaN;
       if (isFinite(ts)) {
         const every = Number(it.every_days) > 0 ? Number(it.every_days) : 0, due = every ? ts + every * SF_UK_DAY : ts;
         r.kind = "date"; r.days = Math.max(0, (due - now) / SF_UK_DAY); r.over = due < now ? (now - due) / SF_UK_DAY : 0;
@@ -123,7 +123,7 @@ class SfUpkeepCard extends SfBase {
     return r;
   }
   _date(t) {
-    try { return new Intl.DateTimeFormat(this.locLatn, { day: "numeric", month: "short" }).format(new Date(t)); } catch (e) { return new Date(t).toISOString().slice(5, 10); }
+    try { return this.dt(t, { day: "numeric", month: "short" }); } catch (e) { return new Date(t).toISOString().slice(5, 10); }
   }
   _eta(r) {
     if (r.kind === "missing") return { big: "—", small: this.t("common.no_data") };

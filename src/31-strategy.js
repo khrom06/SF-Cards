@@ -35,11 +35,12 @@ function sfHomeList(v) { return (Array.isArray(v) ? v : v ? [v] : []).filter((x)
 // Shared by the automatic dashboard and by the cards' stub configs (src/32-stubs.js).
 function sfHomeScan(c, hass) {
   const states = (hass && hass.states) || {}, ents = (hass && hass.entities) || {}, devs = (hass && hass.devices) || {};
-  const ex = new Set(sfHomeList(c.exclude)), exA = new Set(sfHomeList(c.exclude_areas)), per = Object.create(null), G = { weather: "", people: [], cameras: [], calendars: [], media: [], leaks: [], openings: [], locks: [], alarm: "" };
+  const ex = new Set(sfHomeList(c.exclude)), areaReg = Object.values((hass && hass.areas) || {}).filter((a) => a && typeof a === "object"), exA = new Set(sfHomeList(c.exclude_areas).flatMap((x) => { const l = x.trim().toLowerCase(); return [x, ...areaReg.filter((a) => String(a.name || "").trim().toLowerCase() === l).map((a) => a.area_id)]; })), per = Object.create(null), G = { weather: "", people: [], cameras: [], calendars: [], media: [], leaks: [], openings: [], locks: [], alarm: "" };
   const LC = { light: Object.create(null), cover: Object.create(null) };   // lights and covers by area ("" = no area), for the "lights" and "covers" views
   for (const id of Object.keys(states).sort()) {
     const reg = ents[id]; if (!SF_EID.test(id) || ex.has(id) || (reg && (reg.hidden || reg.entity_category))) continue;
     const s = states[id], d = id.split(".")[0], dc = s && s.attributes && s.attributes.device_class, dev = reg && reg.device_id ? devs[reg.device_id] : null, area = (reg && reg.area_id) || (dev && dev.area_id) || "";
+    if (area && exA.has(area)) continue;   // an excluded area is excluded everywhere: rooms, but also cameras, locks, leaks, media
     if (d === "weather") { if (!G.weather) G.weather = id; }
     else if (d === "person") G.people.push(id);
     else if (d === "camera") G.cameras.push(id);
@@ -50,8 +51,8 @@ function sfHomeScan(c, hass) {
     else if (d === "binary_sensor" && dc === "moisture") G.leaks.push(id);
     else if (d === "binary_sensor" && SF_ROOM_OPEN.includes(dc)) G.openings.push(id);
     const ad = s && s.attributes || {}, kind = d === "light" && !Array.isArray(ad.entity_id) ? "light" : d === "cover" && sfHomeCoverList(id, dc, sfCoverWords(hass, id)) ? "cover" : "";   // a light group (it lists entity_id) would double its members
-    if (kind && !exA.has(area)) (LC[kind][area] || (LC[kind][area] = [])).push({ id, dim: kind === "light" && Array.isArray(ad.supported_color_modes) && ad.supported_color_modes.some((m) => m !== "onoff" && m !== "unknown"), bulk: kind === "light" || SF_HOME_COVER_BULK.includes(dc), sf: Number.isFinite(ad.supported_features) ? ad.supported_features : null });
-    if (!area || exA.has(area)) continue;
+    if (kind) (LC[kind][area] || (LC[kind][area] = [])).push({ id, dim: kind === "light" && Array.isArray(ad.supported_color_modes) && ad.supported_color_modes.some((m) => m !== "onoff" && m !== "unknown"), bulk: kind === "light" || SF_HOME_COVER_BULK.includes(dc), sf: Number.isFinite(ad.supported_features) ? ad.supported_features : null });
+    if (!area) continue;
     const A = per[area] || (per[area] = { n: 0, climate: "", temp: "", hum: "", hums: [], ts: [] });
     if (["light", "cover", "climate", "media_player"].includes(d) || (d === "sensor" && dc === "temperature")) A.n++;
     if (d === "climate" && !A.climate) A.climate = id;
@@ -76,7 +77,7 @@ function sfHomeScan(c, hass) {
 async function sfHomeEnergyReport(hass, states, name) {
   if (!hass || !hass.callWS) return null;
   try {
-    const p = await hass.callWS({ type: "energy/get_prefs" }), src = (p && Array.isArray(p.energy_sources) ? p.energy_sources : []).filter((x) => x && typeof x === "object");
+    const p = await Promise.race([hass.callWS({ type: "energy/get_prefs" }), new Promise((r, no) => setTimeout(() => no(new Error("no answer")), 4000))]), src = (p && Array.isArray(p.energy_sources) ? p.energy_sources : []).filter((x) => x && typeof x === "object");
     const L = (x) => (Array.isArray(x) ? x : []).filter((i) => i && typeof i === "object"), id = (x) => (typeof x === "string" && x ? x : ""), one = (a) => (a.length > 1 ? a : a[0]);
     // Home Assistant 2026.3 and later: one "grid" source per meter, its counters on the source itself. Before: a single "grid" source with the lists flow_from / flow_to.
     const from = [], to = [], sun = [];
@@ -118,12 +119,12 @@ async function sfHomeBuild(c, hass) {
   // --- Home: banner, one tile per room (tap = the room in a popup), weather, media, agenda, leaks.
   {
     const s = [];
-    s.push(sec([sf("sf-bridge-card", { ...(weather ? { weather } : {}), people: G.people.slice(0, 8).map((p) => ({ name: name(p), entity: p })), ...(G.leaks.length ? { leaks: G.leaks.slice(0, 20) } : {}) }, full)], 4));
+    s.push(sec([sf("sf-bridge-card", { ...(weather ? { weather } : {}), people: G.people.slice(0, 8).map((p) => ({ name: name(p), entity: p })), ...(G.leaks.length ? { leaks: G.leaks.slice(0, 200) } : {}) }, full)], 4));
     if (areas.length) s.push(sec([head(tr("home.rooms"), "mdi:floor-plan"), ...areas.map((a) => sf("sf-room-card", { area: a.id, size: "compact", ...roomEx }, { columns: 6, rows: "auto" }))], 2));
     const daily = [weather ? sf("sf-weather-card", { weather }) : null, G.calendars.length ? sf("sf-agenda-card", { calendars: G.calendars.slice(0, 8) }) : null];
     if (daily.some(Boolean)) s.push(sec([head(tr("home.daily"), "mdi:calendar-today"), ...daily]));
     const todo = shown("todo")[0];
-    const more = [G.media.length ? sf("sf-media-card", { entities: G.media.slice(0, 8) }) : null, todo ? fam("sf-todo-card", { entity: todo }) : null, G.leaks.length ? sf("sf-alert-card", { leaks: G.leaks.slice(0, 20), hide_sim: true }) : null, ...(Array.isArray(c.home_cards) ? c.home_cards.filter((x) => x && typeof x === "object") : [])];
+    const more = [G.media.length ? sf("sf-media-card", { entities: G.media.slice(0, 8) }) : null, todo ? fam("sf-todo-card", { entity: todo }) : null, G.leaks.length ? sf("sf-alert-card", { leaks: G.leaks.slice(0, 200), hide_sim: true }) : null, ...(Array.isArray(c.home_cards) ? c.home_cards.filter((x) => x && typeof x === "object") : [])];
     if (more.some(Boolean)) s.push(sec(more));
     V.home = { title: tr("home.home"), path: "home", icon: "mdi:home-variant", sections: s };
   }

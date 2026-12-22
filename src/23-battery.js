@@ -89,9 +89,9 @@ class SfBatteryCard extends SfBase {
     const parts = src ? [src.s >= 20 && `<span style="white-space:nowrap;color:${SF_C.amber}">${this.icon("mdi:solar-power-variant", 12)} ${this.kw(src.s)} ${this.t("common.solar")}</span>`,
       src.g >= 20 && `<span style="white-space:nowrap;color:var(--sf-orange)">${this.icon("mdi:transmission-tower", 12)} ${this.kw(src.g)} ${this.t("common.grid")}</span>`].filter(Boolean) : [];
     const origin = parts.length ? `<br><span${src.est ? ` title="${this.esc(this.t("battery.estimated_tip"))}"` : ""}>${src.est ? "≈ " : ""}${this.t("battery.charging_from")}</span> ${parts.join(" · ")}` : bw !== null && bw >= 20 && home !== null && home > 0 ? `<br>${this.t("battery.covers_home", { p: Math.round(Math.min(100, (bw / home) * 100)) })}` : "";
-    const stat = (id, label, unit, digits) => { if (!id) return ""; const n = this.num(id); return `<div class="click" data-e="${this.esc(id)}"><div class="lbl">${this.t(label)}</div><div class="v">${n === null ? "—" : this.nf(n, digits) + unit}</div></div>`; };
+    const stat = (id, label, unit, digits) => { if (!id) return ""; const n = unit === " kWh" ? this.kwh(id) : this.num(id); return `<div class="click" data-e="${this.esc(id)}"><div class="lbl">${this.t(label)}</div><div class="v">${n === null ? "—" : this.nf(n, digits) + unit}</div></div>`; };
     const stats = [stat(c.charged_today, "Chargé aujourd'hui", " kWh", 1), stat(c.discharged_today, "Déchargé aujourd'hui", " kWh", 1),
-      stat(c.temperature, "Température", " °C", 0), stat(c.health, "Santé", " %", 0), stat(c.cycles, "Cycles", "", 0)].filter(Boolean).join("");
+      stat(c.temperature, "Température", ` ${this.esc((c.temperature && this.unit(c.temperature)) || (this.homeF ? "°F" : "°C"))}`, 0), stat(c.health, "Santé", " %", 0), stat(c.cycles, "Cycles", "", 0)].filter(Boolean).join("");
     // Per-battery detail when there are several.
     const bats = agg.items.length > 1 ? `<div class="bats">${agg.items.map((b, i) => {
       const lv = b.soc === null ? null : Math.max(0, Math.min(100, b.soc)), bc = lv === null ? SF_C.grey : lv <= 15 ? SF_C.red : lv <= 30 ? SF_C.amber : SF_C.green;

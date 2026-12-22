@@ -87,7 +87,7 @@ class SfConsoleCard extends SfBase {
         const bat = this.num(x.battery);
         return `<div class="it wide ${this.esc(st === "cleaning" ? "on" : "")}" style="--ac:${SF_C.green}"><div class="row">
           <span class="click" data-e="${this.esc(x.entity)}">${ic("mdi:robot-vacuum")}</span>
-          <div class="grow"><div class="nm">${this.esc(x.label || "Aspirateur")}</div><div class="sv" style="${this.esc(st === "error" ? `color:${SF_C.red}` : "")}">${txt}${bat !== null ? ` · ${Math.round(bat)} %` : ""}</div></div>
+          <div class="grow"><div class="nm">${this.esc(x.label || this.entityName(x.entity))}</div><div class="sv" style="${this.esc(st === "error" ? `color:${SF_C.red}` : "")}">${txt}${bat !== null ? ` · ${Math.round(bat)} %` : ""}</div></div>
           ${st === "cleaning" ? `<span class="btn" ${this.call("vacuum.pause", { entity_id: x.entity })}>${this.icon("mdi:pause", 16)}</span>`
             : `<span class="btn" ${this.call("vacuum.start", { entity_id: x.entity })}>${this.icon("mdi:play", 16)}</span>`}
           <span class="btn" ${this.call("vacuum.return_to_base", { entity_id: x.entity })}>${this.icon("mdi:home-import-outline", 16)}</span></div>
@@ -106,15 +106,15 @@ class SfConsoleCard extends SfBase {
       }
       case "stepper": {
         // input_number: increment/decrement; number: set_value bounded to the declared step.
-        const v = this.num(x.entity), a = (s && s.attributes) || {}, step = a.step || 1;
-        const dom = (x.entity || "").split(".")[0];
+        const n0 = this.num(x.entity), a = (s && s.attributes) || {}, step = Number(a.step) || 1;
+        const dom = (x.entity || "").split(".")[0], v = n0 === null ? null : this.pending(x.entity, n0);
         const go = (dir) => dom === "input_number"
           ? this.call(`input_number.${dir > 0 ? "increment" : "decrement"}`, { entity_id: x.entity })
-          : this.call("number.set_value", { entity_id: x.entity, value: Math.max(a.min ?? -Infinity, Math.min(a.max ?? Infinity, (v ?? 0) + dir * step)) });
+          : this.nudge("number.set_value", x.entity, "value", v ?? 0, dir * step, a.min, a.max);
         return `<div class="it wide ${this.esc(dead ? "dead" : "")}"><div class="row"><span class="click" data-e="${this.esc(x.entity)}">${ic("mdi:tune-vertical")}</span>
           <div class="grow"><div class="nm">${this.esc(x.label)}</div></div>
           <span class="btn" ${v === null ? "" : go(-1)}>−</span>
-          <span class="big click" data-e="${this.esc(x.entity)}" style="min-width:52px;text-align:center;font-size:15px">${v === null ? "—" : this.nf(v, x.digits ?? (step < 1 ? 1 : 0))}<span class="sv"> ${this.esc(x.unit ?? this.unit(x.entity))}</span></span>
+          <span class="big click" data-e="${this.esc(x.entity)}" style="min-width:52px;text-align:center;font-size:15px">${v === null ? "—" : this.nf(v, x.digits ?? (step < 1 ? Math.min(3, (String(step).split(".")[1] || "0").length) : 0))}<span class="sv"> ${this.esc(x.unit ?? this.unit(x.entity))}</span></span>
           <span class="btn" ${v === null ? "" : go(1)}>+</span></div></div>`;
       }
       case "select": {

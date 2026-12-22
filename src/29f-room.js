@@ -109,13 +109,14 @@ class SfRoomCard extends SfBase {
       const r = await this._hass.callWS({ type: "history/history_during_period", start_time: new Date(now - hrs * 3600000).toISOString(), end_time: new Date(now).toISOString(),
         entity_ids: [id], include_start_time_state: true, significant_changes_only: false, minimal_response: true, no_attributes: true });
       const pts = (r && Array.isArray(r[id]) ? r[id] : []).slice(-20000)
-        .map((x) => [typeof x.lu === "number" ? x.lu * 1000 : typeof x.lc === "number" ? x.lc * 1000 : Date.parse(x.last_updated || x.last_changed || ""), parseFloat(x.s ?? x.state)])
-        .filter((q) => isFinite(q[0]) && isFinite(q[1])).sort((p, q) => p[0] - q[0]);
-      const step = Math.max(1, Math.ceil(pts.length / 160));   // at most ~160 points drawn
-      return pts.filter((_, i) => i % step === 0 || i === pts.length - 1);
+        .map(sfHistPoint).filter((q) => isFinite(q[0]) && q[1] !== null).sort((p, q) => p[0] - q[0]);
+      if (pts.length <= 160) return pts;
+      const out = sfTrendReduce(pts, pts[0][0], pts[pts.length - 1][0], 80);   // at most 160 points drawn, the lowest and the highest always among them
+      if (out[out.length - 1] !== pts[pts.length - 1]) out.push(pts[pts.length - 1]);
+      return out;
     }, { fallback: () => [] });
   }
-  _hm(t) { try { return new Intl.DateTimeFormat(this.locLatn, { hour: "2-digit", minute: "2-digit" }).format(new Date(t)); } catch (e) { return new Date(t).toISOString().slice(11, 16); } }
+  _hm(t) { try { return this.dt(t, { hour: "2-digit", minute: "2-digit" }); } catch (e) { return new Date(t).toISOString().slice(11, 16); } }
   _fname(id, room) {
     const s = this.st(id); let n = this.entityName(id, id.split(".")[1].replace(/_/g, " "));
     if (room && n.length > room.length + 1 && n.toLowerCase().startsWith(room.toLowerCase() + " ")) n = n.slice(room.length + 1);   // "Living room lamp" -> "lamp"
@@ -202,7 +203,7 @@ class SfRoomCard extends SfBase {
       .none { color:${SF_C.dim}; font-size:12px; }`;
   }
   _temp(m) {
-    const t = m.temperature ? this.num(m.temperature) : null, cl = this._clim(m.climate), cur = t === null && m.climate && this.st(m.climate) ? Number(this.st(m.climate).attributes.current_temperature) : t;
+    const t = m.temperature ? this.num(m.temperature) : null, cl = this._clim(m.climate), cur = t === null && m.climate && this.st(m.climate) ? this.numAttr(this.st(m.climate).attributes.current_temperature) : t;
     const v = cur === null || !isFinite(cur) ? null : cur, unit = (m.temperature && this.unit(m.temperature)) || (this._hass.config && this._hass.config.unit_system && this._hass.config.unit_system.temperature) || "°C";
     return { v, unit: String(unit), cl, id: m.temperature || m.climate || "" };
   }

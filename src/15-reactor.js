@@ -158,13 +158,13 @@ class SfReactorCard extends SfBase {
     if (hasSolar) nodes.push(this._node(pts.solar, this.t("common.solar"), "mdi:solar-power-variant", solar, SF_C.amber, c.solar));
     nodes.push(this._node(pts.grid, exporting ? this.t("reactor.export") : this.t("common.grid"), "mdi:transmission-tower", grid === null ? null : Math.abs(grid), exporting ? SF_C.green : "var(--sf-orange)", c.grid));
 
-    const fossil = this.num(c.fossil), price = this.num(c.price);
+    const fossil = this.num(c.fossil), price = this.priceOf(c.price);
     // Footer: only the indicators whose entities are configured.
     const foot = [
       (hasSolar || hasBat) && `<div><div class="lbl">${this.t(hasSolar ? "Autonomie solaire" : "Autonomie")}</div><div class="v" style="color:${this.esc(cc)}">${autonomy === null ? "—" : Math.round(autonomy) + " %"}</div></div>`,
       bsrc && `<div${bsrc.est ? ` title="${this.esc(this.t("battery.estimated_tip"))}"` : ""}><div class="lbl">${this.t("reactor.battery_charge_solar")}</div><div class="v" style="color:${this.esc(bsrc.s >= bsrc.g ? SF_C.green : "var(--sf-orange)")}">${bsrc.est ? "≈ " : ""}${Math.round((bsrc.s / (bsrc.s + bsrc.g)) * 100)} %</div></div>`,
       c.fossil && `<div class="click" data-e="${this.esc(c.fossil)}"><div class="lbl">${this.t("reactor.fossil_grid_share")}</div><div class="v">${fossil === null ? "—" : this.nf(fossil, 0) + " %"}</div></div>`,
-      c.price && `<div class="click" data-e="${this.esc(c.price)}"><div class="lbl">${this.t("reactor.live_cost")}</div><div class="v">${price === null || grid === null ? "—" : this.nf((Math.max(grid, 0) / 1000) * price, 2) + " €/h"}</div></div>`,
+      c.price && `<div class="click" data-e="${this.esc(c.price)}"><div class="lbl">${this.t("reactor.live_cost")}</div><div class="v">${price === null || grid === null ? "—" : `${this.nf((Math.max(grid, 0) / 1000) * price.v, 2)} ${this.esc(price.cur)}/h`}</div></div>`,
     ].filter(Boolean);
     return this.frame(this.t("reactor.energy"), `${exporting ? this.t("reactor.exporting_surplus") : hasSolar && solar > 50 ? this.t("reactor.solar_active") : this.t("reactor.grid")}${hidden ? ` · ${this.t("reactor.n_idle", { n: hidden })}` : ""}${extra ? ` · ${this.t("reactor.n_more", { n: extra })}` : ""}`, `
       <div class="stage" style="${this.esc(narrow ? `aspect-ratio:auto;height:${H}px` : `min-height:${H}px`)}">

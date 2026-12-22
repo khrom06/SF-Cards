@@ -24,18 +24,18 @@ class SfLedgerCard extends SfBase {
   render() {
     const c = this._config, p = this.st(c.period);
     const seg = p ? this.arr(p.attributes.options).map((o) => `<span class="btn ${this.esc(p.state === o ? "on" : "")}" ${this.call("input_select.select_option", { entity_id: c.period, option: o })}>${this.esc(o)}</span>`).join("") : "";
-    const max = Math.max(1, ...c.devices.map((d) => this.num(d.total) || 0));
+    const max = Math.max(1, ...c.devices.map((d) => this.kwh(d.total) || 0));
     const devs = c.devices.map((d) => {
-      const tot = this.num(d.total), e = this.num(d.edf) || 0, s = this.num(d.solar) || 0, cost = this.num(d.cost);
+      const tot = this.kwh(d.total), e = this.kwh(d.edf) || 0, s = this.kwh(d.solar) || 0, cost = this.money(d.cost);
       return `<div class="dev click" data-e="${this.esc(d.total)}"><div>${this.icon(d.icon || "mdi:flash", 16, SF_C.cyan)} ${this.esc(d.name)}
           <div class="lbl" style="margin-top:2px;text-transform:none">${tot === null ? "—" : this.nf(tot, 1) + " kWh"}</div></div>
         <div class="bar"><i style="width:${this.esc((s / max) * 100)}%;background:${SF_C.amber};box-shadow:0 0 8px ${SF_C.amber}"></i><i style="width:${this.esc((e / max) * 100)}%;background:var(--sf-orange)"></i></div>
-        <div class="val" style="text-align:right">${cost === null ? "—" : this.nf(cost, 2) + " €"}</div></div>`;
+        <div class="val" style="text-align:right">${cost === null ? "—" : `${this.nf(cost.v, 2)} ${this.esc(cost.cur)}`}</div></div>`;
     }).join("");
-    const fr = this.num(c.solar_fraction), tc = this.num(c.total_cost), ap = this.num(c.avg_price);
+    const fr = this.num(c.solar_fraction), tc = this.money(c.total_cost), ap = this.money(c.avg_price);
     const hasSolar = !!c.solar_fraction || c.devices.some((d) => d.solar);
-    const kp = [[c.total_cost, "Coût réseau", tc === null ? "—" : this.nf(tc, 2) + " €", ""], [c.solar_fraction, "Part solaire", fr === null ? "—" : Math.round(fr) + " %", `color:${SF_C.amber}`],
-      [c.avg_price, "Prix moyen", ap === null ? "—" : this.nf(ap, 3) + " €", ""]].filter((k) => k[0]);
+    const kp = [[c.total_cost, "Coût réseau", tc === null ? "—" : `${this.nf(tc.v, 2)} ${this.esc(tc.cur)}`, ""], [c.solar_fraction, "Part solaire", fr === null ? "—" : Math.round(fr) + " %", `color:${SF_C.amber}`],
+      [c.avg_price, "Prix moyen", ap === null ? "—" : `${this.nf(ap.v, 3)} ${this.esc(ap.cur)}`, ""]].filter((k) => k[0]);
     return this.frame(this.t("ledger.energy_summary"), p ? this.esc(p.state) : "", `
       <div class="seg">${seg}</div>
       <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,${this.esc(kp.length > 2 ? 100 : 60)}px),1fr))">${kp.map((k) => `<div class="kpi click" data-e="${this.esc(k[0])}"><div class="lbl">${this.t(k[1])}</div><div class="v" style="${this.esc(k[3])}">${k[2]}</div></div>`).join("")}

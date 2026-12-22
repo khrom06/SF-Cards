@@ -67,6 +67,7 @@ class SfTimelineCard extends SfBase {
     else if (dom === "alarm_control_panel" && Object.prototype.hasOwnProperty.call(SF_TL_ALARM, sl)) { const b = SF_TL_ALARM[sl]; txt = b[0]; ico = cfg.icon || b[1]; tone = b[2]; }
     else if (dom === "lock") { const un = sl === "unlocked"; txt = un ? "déverrouillé" : sl === "locked" ? "verrouillé" : s; ico = cfg.icon || (un ? "mdi:lock-open" : "mdi:lock"); tone = un ? "warn" : "ok"; }
     else if (dom === "person" || dom === "device_tracker") { txt = sl === "home" ? "présent" : sl === "not_home" ? "absent" : s; ico = cfg.icon || "mdi:account"; }
+    else if (dom === "cover") { txt = sfOwn({ open: "ouvert", closed: "fermé", opening: "console.opening", closing: "console.closing" }, sl) || s; ico = cfg.icon || a.icon || (sl === "closed" ? "mdi:window-shutter" : "mdi:window-shutter-open"); tone = sl === "closed" ? "dim" : "ok"; }
     else if (["on", "off"].includes(sl)) { txt = sl === "on" ? "activé" : "désactivé"; tone = sl === "on" ? "ok" : "dim"; if (!cfg.icon && dom === "light") ico = sl === "on" ? "mdi:lightbulb-on" : "mdi:lightbulb-off"; }
     else txt = s;
     return { txt, ico, tone };
@@ -107,13 +108,14 @@ class SfTimelineCard extends SfBase {
     let body;
     if (!d || !rows.length) body = `<div class="empty">${this.esc(this.t(d && !this._ld.busy ? "Aucun événement" : "Chargement…"))}</div>`;
     else {
-      const today = new Date().toDateString(), yest = new Date(Date.now() - 86400000).toDateString(); let curDay = "", html = "";
+      const today = new Date().toDateString(), yest = ((y) => { y.setDate(y.getDate() - 1); return y.toDateString(); })(new Date());   // a day is not always 24 h
+       let curDay = "", html = "";
       for (const e of rows) {
         const dt = new Date(e.t), dk = dt.toDateString();
-        if (dk !== curDay) { curDay = dk; let lbl; try { lbl = dk === today ? this.t("common.today") : dk === yest ? this.t("timeline.yesterday") : new Intl.DateTimeFormat(this.locLatn, { weekday: "short", day: "numeric", month: "short" }).format(dt); } catch (er) { lbl = dk; } html += `<div class="day">${this.esc(lbl)}</div>`; }
+        if (dk !== curDay) { curDay = dk; let lbl; try { lbl = dk === today ? this.t("common.today") : dk === yest ? this.t("timeline.yesterday") : this.dt(dt, { weekday: "short", day: "numeric", month: "short" }); } catch (er) { lbl = dk; } html += `<div class="day">${this.esc(lbl)}</div>`; }
         const cfg = cfgOf[e.id] || {}, w = this._what(e, cfg), st = this.st(e.id), nm = cfg.name || this.entityName(e.id);
         const col = cfg.color || (w.tone === "bad" ? SF_C.red : w.tone === "warn" ? SF_C.amber : w.tone === "dim" ? SF_C.greyText : SF_C.cyan);
-        let tm = ""; try { tm = new Intl.DateTimeFormat(this.locLatn, { hour: "2-digit", minute: "2-digit" }).format(dt); } catch (er) { tm = ""; }
+        let tm = ""; try { tm = this.dt(dt, { hour: "2-digit", minute: "2-digit" }); } catch (er) { tm = ""; }
         html += `<div class="row" data-e="${this.esc(e.id)}" style="color:${this.esc(col)}"><span class="tm">${this.esc(tm)}</span><span class="ic">${this.icon(w.ico, 16, col)}</span>
           <span class="tx"><b title="${this.esc(nm)}">${this.esc(nm)}</b> · ${this.esc(this.t(w.txt))}${e.n > 1 ? `<span class="n">× ${this.esc(e.n)}</span>` : ""}</span></div>`;
       }

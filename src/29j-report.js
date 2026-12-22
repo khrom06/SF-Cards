@@ -71,23 +71,24 @@ class SfReportCard extends SfBase {
   }
   // The price per kWh of each grid counter: `price` is one price for all of them, or a list in the same order. null when one is missing (no cost rather than a wrong one).
   _prices() {
-    const one = (p) => (typeof p === "number" ? p : typeof p === "string" && /^\d+([.,]\d+)?$/.test(p) ? parseFloat(p.replace(",", ".")) : typeof p === "string" && SF_EID.test(p) ? this.num(p) : null);
+    const one = (p) => { const m = this.priceOf(p); return m ? m.v : null; };   // an entity in ct/kWh is brought back to the main currency
     const p = this._config.price, n = Math.max(1, this._ids("grid").length), a = Array.from({ length: n }, (_, i) => one(Array.isArray(p) ? p[i] : p));
     return a.every((x) => x !== null && isFinite(x)) ? a : null;
   }
   _cur() {
-    const c = this._config, cid = this._ids("cost")[0], u = cid ? this.unit(cid).split("/")[0].trim() : "";
-    return String(c.currency || { EUR: "€", USD: "$", GBP: "£", CHF: "CHF", PLN: "zł" }[u.toUpperCase()] || (u && u.length <= 4 ? u : "€"));
+    const c = this._config, p = [c.price].flat()[0], from = this._ids("cost")[0] || (typeof p === "string" && SF_EID.test(p) ? p : "");
+    return String(c.currency || (from ? sfMoneyUnit(this.unit(from)).cur : "") || this.money0());
   }
-  _fmt(t, o) { try { return new Intl.DateTimeFormat(this.locLatn, o).format(new Date(t)); } catch (e) { return ""; } }
+  _fmt(t, o) { try { return this.dt(t, o); } catch (e) { return ""; } }
   // Everything the card and the exported image show, computed once from the statistics.
   _model() {
     const d = this._ld.data, v = d && !d.error ? d.value : null; if (!v || v.per !== this._period() || v.off !== (this._off || 0)) return null;
     const n = v.n, z = new Array(2 * n).fill(0), add = (k) => this._ids(k).reduce((t, id) => (v.series[id] ? t.map((x, i) => x + v.series[id][i]) : t), z);
     const g = add("grid"), ex = add("export"), s = add("solar").map((x, i) => Math.max(0, x - ex[i])), c = this._ids("cost").length ? add("cost") : null;
-    const sum = (a, from) => a.slice(from, from + n).reduce((p, q) => p + q, 0), price = this._prices(), hasSolar = this._ids("solar").length > 0;
-    const tot = (from) => { const G = sum(g, from), S = sum(s, from), C = G + S; return { cons: C, solar: S, grid: G, auto: C > 0 ? (S / C) * 100 : null, cost: c ? sum(c, from) : price ? this._ids("grid").reduce((t, id, i) => t + (v.series[id] ? sum(v.series[id], from) : 0) * price[i], 0) : null }; };
-    const cur = tot(n), prev = tot(0), grid = g.slice(n), solar = s.slice(n), cons = grid.map((x, i) => x + solar[i]), t = v.t.slice(n, 2 * n);
+    const sum = (a, from, k = n) => a.slice(from, from + k).reduce((p, q) => p + q, 0), price = this._prices(), hasSolar = this._ids("solar").length > 0;
+    const tot = (from, k = n) => { const G = sum(g, from, k), S = sum(s, from, k), C = G + S; return { cons: C, solar: S, grid: G, auto: C > 0 ? (S / C) * 100 : null, cost: c ? sum(c, from, k) : price ? this._ids("grid").reduce((t, id, i) => t + (v.series[id] ? sum(v.series[id], from, k) : 0) * price[i], 0) : null }; };
+    // The change against the previous period leaves out the bucket that is not over yet (today, or this month): half a day is not less than a whole one.
+    const cur = tot(n), prev = tot(0), open = !v.off, cmp = open ? { cur: tot(n, n - 1), prev: tot(0, n - 1) } : { cur, prev }, grid = g.slice(n), solar = s.slice(n), cons = grid.map((x, i) => x + solar[i]), t = v.t.slice(n, 2 * n);
     const lab = (x) => this._fmt(x, v.per === "week" ? { weekday: "short" } : v.per === "month" ? { day: "numeric" } : { month: "short" });
     const long = (x) => this._fmt(x, v.per === "year" ? { month: "long" } : { weekday: "long", day: "numeric", month: "short" });
     const all = this._devs().map((x) => { const st = this.st(x.entity); return { name: String(x.name || this.entityName(x.entity)), icon: x.icon ? String(x.icon) : "", v: sum(v.series[x.entity] || z, n) }; })
@@ -98,20 +99,20 @@ class SfReportCard extends SfBase {
     if (devs[0] && cur.cons > 0) hl.push(this.t("report.hl_top", { n: devs[0].name, p: this.nf(Math.min(100, (devs[0].v / cur.cons) * 100), 0) }));
     let range = "";
     try { const f = new Intl.DateTimeFormat(this.locLatn, v.per === "year" ? { month: "short", year: "numeric" } : { day: "numeric", month: "short" }); range = f.formatRange ? f.formatRange(new Date(t[0]), new Date(v.t[2 * n] - 1)) : `${f.format(new Date(t[0]))} – ${f.format(new Date(v.t[2 * n] - 1))}`; } catch (e) { range = ""; }
-    return { per: v.per, n, labels: t.map(lab), grid, solar, cons, iMax, cur, prev, devs, rest: rest > 0.05 && devs.length ? rest : 0, hl, hasSolar, money: this._cur(), range };
+    return { per: v.per, n, labels: t.map(lab), grid, solar, cons, iMax, cur, prev, cmp, devs, rest: rest > 0.05 && devs.length ? rest : 0, hl, hasSolar, money: this._cur(), range };
   }
   // KPI tiles: [label, value, delta text, tone] — tone "good" / "bad" / "" (less energy or cost is good, more solar is good).
   _kpis(M) {
     // energy totals: kWh, or MWh from 10 000 kWh (a year of a whole house) so the value fits its tile
     const kwh = (v) => (v >= 9999.5 ? `${this.nf(v / 1000, 1)} MWh` : `${this.nf(v, 0)} kWh`);
     const pct = (a, b) => (b > 0.05 ? ((a - b) / b) * 100 : null), sg = (x, d = 0) => `${Math.abs(x) < 0.5 * Math.pow(10, -d) ? "" : x > 0 ? "+" : "−"}${this.nf(Math.abs(x), d)}`, k = [];
-    const dC = pct(M.cur.cons, M.prev.cons); k.push([this.t("report.consumption"), kwh(M.cur.cons), dC === null ? "" : `${sg(dC)} %`, dC === null || Math.abs(dC) < 0.5 ? "" : dC < 0 ? "good" : "bad"]);
+    const A = M.cmp.cur, B = M.cmp.prev, dC = pct(A.cons, B.cons); k.push([this.t("report.consumption"), kwh(M.cur.cons), dC === null ? "" : `${sg(dC)} %`, dC === null || Math.abs(dC) < 0.5 ? "" : dC < 0 ? "good" : "bad"]);
     if (M.hasSolar) {
-      const dS = pct(M.cur.solar, M.prev.solar); k.push([this.t("report.solar_used"), kwh(M.cur.solar), dS === null ? "" : `${sg(dS)} %`, dS === null || Math.abs(dS) < 0.5 ? "" : dS > 0 ? "good" : "bad"]);
-      const dA = M.cur.auto !== null && M.prev.auto !== null ? M.cur.auto - M.prev.auto : null;
+      const dS = pct(A.solar, B.solar); k.push([this.t("report.solar_used"), kwh(M.cur.solar), dS === null ? "" : `${sg(dS)} %`, dS === null || Math.abs(dS) < 0.5 ? "" : dS > 0 ? "good" : "bad"]);
+      const dA = A.auto !== null && B.auto !== null ? A.auto - B.auto : null;
       k.push([this.t("report.autonomy"), M.cur.auto === null ? "—" : `${this.nf(M.cur.auto, 0)} %`, dA === null ? "" : this.t("report.points", { n: sg(dA) }), dA === null || Math.abs(dA) < 0.5 ? "" : dA > 0 ? "good" : "bad"]);
     }
-    if (M.cur.cost !== null) { const dM = M.prev.cost !== null && M.prev.cons > 0.05 ? M.cur.cost - M.prev.cost : null; k.push([this.t("report.grid_cost"), `${this.nf(M.cur.cost, 2)} ${M.money}`, dM === null ? "" : `${sg(dM, 2)} ${M.money}`, dM === null || Math.abs(dM) < 0.005 ? "" : dM < 0 ? "good" : "bad"]); }
+    if (M.cur.cost !== null) { const dM = B.cost !== null && B.cons > 0.05 ? A.cost - B.cost : null; k.push([this.t("report.grid_cost"), `${this.nf(M.cur.cost, 2)} ${M.money}`, dM === null ? "" : `${sg(dM, 2)} ${M.money}`, dM === null || Math.abs(dM) < 0.005 ? "" : dM < 0 ? "good" : "bad"]); }
     return k;
   }
   _title() { return String(this._config.title || this.t(`report.title_${this._period()}`)); }

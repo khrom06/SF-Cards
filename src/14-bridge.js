@@ -111,16 +111,18 @@ class SfBridgeCard extends SfBase {
   _isHC(now) {
     const c = this._config, toMin = (x) => { const [h, m] = String(x).split(":").map(Number); return h * 60 + m; };
     const raw = c.hc_windows && c.hc_windows.length ? c.hc_windows : (c.hc_start && c.hc_end ? [{ start: c.hc_start, end: c.hc_end }] : []);
-    const wins = raw.filter((w) => w && w.start && w.end).map((w) => [toMin(w.start), toMin(w.end)]).filter(([a, b]) => !isNaN(a) && !isNaN(b));
+    const wins = raw.filter((w) => w && w.start && w.end).map((w) => [toMin(w.start) % 1440, toMin(w.end) % 1440 || 1440]).filter(([a, b]) => !isNaN(a) && !isNaN(b));
+    const inWin = (t) => wins.some(([a, b]) => (a > b ? (t >= a || t < b) : (t >= a && t < b)));
     const t = now.getHours() * 60 + now.getMinutes();
     const price = this.num(c.price), hcp = this.num(c.hc_price);
     let hc = null;
-    if (wins.length) hc = wins.some(([a, b]) => (a > b ? (t >= a || t < b) : (t >= a && t < b)));
+    if (wins.length) hc = inWin(t);
     else if (price !== null && hcp !== null) hc = Math.abs(price - hcp) < 0.0005;
     let left = null;
     if (hc !== null && wins.length) {
-      const edges = wins.map((w) => w[hc ? 1 : 0]);
-      left = Math.min(...edges.map((e) => { const d = (e - t + 1440) % 1440; return d === 0 ? 1440 : d; }));
+      // The next minute when the answer changes: two periods that touch (22:00-00:00 and 00:00-06:00) are one. Never (one period around the clock): nothing to announce.
+      const d = wins.flat().map((e) => (e - t + 1440) % 1440 || 1440).filter((x) => inWin((t + x) % 1440) !== hc);
+      left = d.length ? Math.min(...d) : null;
     }
     return { hc, left };
   }
@@ -203,7 +205,7 @@ class SfBridgeCard extends SfBase {
     const c = this._config, an = [];
     const pw = this._ids(c.power_in, true), net = this._ids(c.internet, true), v = pw[0] ? this.num(pw[0]) : null;
     const bad = (tone) => an.push([tone, this.t("bridge.bad_entry"), ""]);   // malformed entry: a generic label (the raw value is never printed), nothing to open
-    if (pw.length && (v === null || v < 200)) an.push(["red", v === null ? this.t("bridge.ups_not_responding") : this.t("bridge.power_cut_v_v", { v: Math.round(v) }), pw[0] || ""]);
+    if (pw.length && (v === null || v < (sfBridgeNum(c.power_below) ?? sfMainsLow(this._hass)))) an.push(["red", v === null ? this.t("bridge.ups_not_responding") : this.t("bridge.power_cut_v_v", { v: Math.round(v) }), pw[0] || ""]);
     const leaks = this._ids(c.leaks), doors = this._ids(c.doors);
     leaks.forEach((id) => { if (id && this._cls("leak", id) === "bad") an.push(["red", this.t("bridge.leak_n", { n: this._short(id) }), id]); });
     if (net.length) {
@@ -255,7 +257,6 @@ class SfBridgeCard extends SfBase {
   }
   render() {
     const c = this._config, now = new Date();
-    const hh = String(now.getHours()).padStart(2, "0"), mm = String(now.getMinutes()).padStart(2, "0");
     const date = now.toLocaleDateString(this.locLatn, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
     const an = this._anomalies();
@@ -277,27 +278,27 @@ class SfBridgeCard extends SfBase {
     const wt = w && w.attributes && typeof w.attributes === "object" ? sfParseNum(w.attributes.temperature) : null;
     const out = c.outdoor ? this.num(c.outdoor) : (this.ok(c.weather) ? wt : null);
     const { hc, left } = this._isHC(now);
-    const price = this.num(c.price);
+    const price = c.price ? this.money(c.price) : null;
     const mode = this.st(c.mode);
     const modeTxt = mode ? this.esc(mode.state.replace(/^[^\p{L}]+/u, "")) : "—";
-    const sol = this.num(c.solar_left);
+    const sol = c.solar_left ? this.kwh(c.solar_left) : null;
 
     const crew = c.people.map((p) => {
       // "at home" = state `home`, or one of the `home_states` (custom home zone, smaller than "home").
       const hs = (c.home_states || ["home"]).map((x) => String(x).trim().toLowerCase());
-      const home = this.st(p.entity) && hs.includes(String(this.st(p.entity).state).trim().toLowerCase());
-      return `<span class="member click ${this.esc(home ? "" : "away")}" data-e="${this.esc(p.entity)}"><span class="av" style="background:${this.esc(p.color || SF_C.cyan)};box-shadow:0 0 8px ${this.esc(p.color || SF_C.cyan)}">${this.esc(String(p.name || "?")[0])}</span>${this.esc(p.name)} · ${home ? this.t("common.home") : this.t("common.away")}</span>`;
+      const known = this.ok(p.entity), home = known && hs.includes(String(this.st(p.entity).state).trim().toLowerCase());
+      return `<span class="member click ${this.esc(home ? "" : "away")}" data-e="${this.esc(p.entity)}"><span class="av" style="background:${this.esc(p.color || SF_C.cyan)};box-shadow:0 0 8px ${this.esc(p.color || SF_C.cyan)}">${this.esc(String(p.name || "?")[0])}</span>${this.esc(p.name)} · ${home ? this.t("common.home") : known ? this.t("common.away") : this.t("common.no_data")}</span>`;
     }).join("");
 
     return `<div class="hud fill bridge"><div class="floor"></div><div class="horizon"></div>
       <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
       <div class="top ${this.esc(this.layoutKey(this.width))}${status ? "" : " nost"}">
-        <div><div class="clock">${hh}:${mm}<span class="s">${String(now.getSeconds()).padStart(2, "0")}</span></div>
+        <div><div class="clock">${this.esc(this.clock(now))}<span class="s">${String(now.getSeconds()).padStart(2, "0")}</span></div>
           <div class="date">${this.esc(date)}</div></div>
         ${status ? `<div class="status">${status}</div>` : ""}
         <div class="meta">
           <div class="click" data-e="${this.esc(c.weather)}"><div class="lbl">${this.t("bridge.outside")}</div><div class="v">${this.icon(wIco, 18, SF_C.cyan)}${out === null ? "—" : this.nf(out, 1) + "°"}</div><div class="lbl" style="margin-top:2px">${wTxt}</div></div>
-          ${c.price || hc !== null ? `<div class="click" data-e="${this.esc(c.price || "")}"><div class="lbl">${this.t("bridge.tariff")}</div><div class="v" style="color:${this.esc(hc === null ? SF_C.text : hc ? SF_C.green : SF_C.amber)}">${hc === null ? "" : this.t(hc ? "HC" : "HP") + " "}<span style="font-size:12px;color:${SF_C.text}">${price === null ? "" : this.nf(price, 3) + " €"}</span></div>${left === null ? "" : `<div class="lbl" style="margin-top:2px">${this.t("bridge.x_in_hhm", { x: this.t(hc ? "HP" : "HC"), h: Math.floor(left / 60), m: String(left % 60).padStart(2, "0") })}</div>`}</div>` : ""}
+          ${c.price || hc !== null ? `<div class="click" data-e="${this.esc(c.price || "")}"><div class="lbl">${this.t("bridge.tariff")}</div><div class="v" style="color:${this.esc(hc === null ? SF_C.text : hc ? SF_C.green : SF_C.amber)}">${hc === null ? "" : this.t(hc ? "HC" : "HP") + " "}<span style="font-size:12px;color:${SF_C.text}">${price === null ? "" : `${this.nf(price.v, 3)} ${this.esc(price.cur)}`}</span></div>${left === null ? "" : `<div class="lbl" style="margin-top:2px">${this.t("bridge.x_in_hhm", { x: this.t(hc ? "HP" : "HC"), h: Math.floor(left / 60), m: String(left % 60).padStart(2, "0") })}</div>`}</div>` : ""}
           ${c.mode ? `<div class="click" data-e="${this.esc(c.mode)}"><div class="lbl">${this.t("common.house_mode")}</div><div class="v">${modeTxt}</div></div>` : ""}
           ${c.solar_left ? `<div class="click" data-e="${this.esc(c.solar_left)}"><div class="lbl">${this.t("bridge.solar_remaining")}</div><div class="v">${this.icon("mdi:solar-power-variant", 16, SF_C.amber)}${sol === null ? "—" : this.nf(sol, 1) + " kWh"}</div></div>` : ""}
         </div>

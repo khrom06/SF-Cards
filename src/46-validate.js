@@ -55,6 +55,7 @@ function sfCheckValue(path, v, f, out) {
     if (typeof v !== "boolean" && v !== "true" && v !== "false") bad("expected true or false");
   } else if (sel.select) {
     const vals = (sel.select.options || []).map((o) => String(o.value));
+    if (f.name === "summary" && v === "text") return;   // the documented English word for "texte"
     if (!vals.includes(String(v))) bad(`'${String(v).slice(0, 30)}' is not one of: ${vals.join(", ")}`);
   } else if (sel.text) {
     if (sel.text.multiple ? !(Array.isArray(v) ? v : [v]).every((x) => ["string", "number"].includes(typeof x)) : !["string", "number"].includes(typeof v)) bad("expected text");

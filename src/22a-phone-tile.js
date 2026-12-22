@@ -26,6 +26,7 @@ function sfPhoneOn(card) {
   const c = card && card._config;
   if (!c || c.phone !== "tile" || SF_PHONE_NO.has(sfCanon(card.localName))) return false;
   let mq = card._sfMq;
+  if (!mq && !card.isConnected) { try { return !!window.matchMedia(SF_PHONE_MQ).matches; } catch (e) { return false; } }   // not on the page (yet): no listener that nothing would remove
   if (!mq) {
     try { mq = card._sfMq = window.matchMedia(SF_PHONE_MQ); } catch (e) { return false; }
     // turning the phone, resizing the window: switch between the tile and the full card
@@ -49,11 +50,15 @@ function sfPhoneInner(card) {
 function sfPhoneTile(card) {
   const c = card._config, tag = sfCanon(card.localName), inner = sfPhoneInner(card);
   const kind = SF_CARD_NAMES[SF_ALIAS_REV[tag] || tag] || SF_CARD_NAMES[tag];
-  const name = [c.phone_name, c.title, c.name].find((x) => typeof x === "string" && x.trim()) || (kind ? card.t(kind) : "SF");
-  const js = tag + "|" + name;   // a #hash that stays the same while the card is edited (from its kind and its name only)
+  const own = [c.phone_name, c.title, c.name].find((x) => typeof x === "string" && x.trim()), areas = card._hass && card._hass.areas, area = typeof c.area === "string" && c.area && areas ? sfOwn(areas, c.area) : null;
+  const name = own || (area && typeof area.name === "string" && area.name) || (kind ? card.t(kind) : "SF");
+  // A #hash that stays the same while the card is edited: from its kind and its name, or, for a card without a name, from its area or the first entity it shows (two rooms
+  // without a name must not open each other's popup).
+  const first = own ? "" : (typeof c.area === "string" && c.area) || (/"([a-z0-9_]+\.[a-z0-9_]+)"/i.exec(JSON.stringify(inner)) || ["", ""])[1];
+  const js = tag + "|" + (own || (first ? "@" + first : name));
   let h = 0; for (let i = 0; i < js.length; i++) h = (h * 31 + js.charCodeAt(i)) | 0;
   const tile = { name, icon: typeof c.phone_icon === "string" && c.phone_icon ? c.phone_icon : SF_PHONE_ICON[tag] || "mdi:open-in-new", summary: SF_PHONE_SUM[tag] || "text",
-    hash: "sf-" + tag.replace(/^sf-|-card$/g, "") + "-" + (h >>> 0).toString(36).slice(0, 5), card: inner };
+    hash: "sf-" + tag.replace(/^sf-|-card$/g, "") + "-" + (own ? (h >>> 0).toString(36).slice(0, 5) : (h >>> 0).toString(36).slice(-5)), card: inner };
   const L = { tiles: [tile], columns: 1 };
   for (const k of ["theme", "look", "accent"]) if (typeof c[k] === "string" && c[k]) L[k] = c[k];
   return L;

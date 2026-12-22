@@ -45,7 +45,7 @@ class SfWeatherCard extends SfBase {
   _cols(w) { return Math.max(3, Math.floor((w - 36 + 6) / 58)); }
   layoutKey(w) { return `${this._cols(w)}${w < 280 ? "n" : ""}`; }
   _wx(cond) { const e = SF_WEATHER[String(cond)]; return e ? { label: this.t(e[0]), icon: e[1] } : { label: cond ? String(cond) : "", icon: "mdi:weather-cloudy" }; }
-  _fmt(d, o) { try { return new Intl.DateTimeFormat(this.locLatn, o).format(d); } catch (e) { return ""; } }
+  _fmt(d, o) { try { return this.dt(d, o); } catch (e) { return ""; } }
   // Steadman apparent temperature: AT = T + 0.33 e - 0.70 v - 4.00 (T in °C, v in m/s, e = water vapour pressure in hPa). Null when an input is missing.
   _steadman(t, tu, hum, wind, wu) {
     if (t === null || hum === null || hum === undefined || wind === null || wind === undefined || !isFinite(Number(t)) || !isFinite(Number(hum)) || !isFinite(Number(wind))) return null;
