@@ -340,15 +340,21 @@ class SfNsCard extends SfBase {
         const a = el.dataset.act;
         if (a === "close" && ev.target.closest && ev.target.closest(".sheet") && !ev.target.closest(".x")) return;
         if (el.dataset.confirm && !el.classList.contains("armed")) {
-          el.classList.add("armed"); el.dataset.keep = el.innerHTML; el.innerHTML = `<div class="nm">${this.esc(el.dataset.confirm)}</div>`;
-          setTimeout(() => { if (el.isConnected && el.classList.contains("armed")) { el.classList.remove("armed"); el.innerHTML = el.dataset.keep; } }, 4000);
-          return;
+          this._armNs(el, 4000); return;
         }
-        if (el.classList.contains("armed")) { el.classList.remove("armed"); el.innerHTML = el.dataset.keep; }
+        this._armedNs = null; if (el.classList.contains("armed")) { el.classList.remove("armed"); el.innerHTML = el.dataset.keep; }
         this._do(el, a, id);
       });
     });
     root.querySelectorAll("[data-info]").forEach((el) => el.addEventListener("click", () => this._moreInfo(el.dataset.info)));
+    // the page was rewritten between the two presses (another tile changed): the question stays
+    const p = this._armedNs, left = p ? p.until - Date.now() : 0, again = left > 0 ? [...root.querySelectorAll("[data-confirm]")].find((x) => `${x.dataset.act}|${x.dataset.e || ""}` === p.key) : null; if (again) this._armNs(again, left);
+  }
+  // First press on something risky: the tile asks, for `ms`.
+  _armNs(el, ms) {
+    el.classList.add("armed"); el.dataset.keep = el.innerHTML; el.innerHTML = `<div class="nm">${this.esc(el.dataset.confirm)}</div>`;
+    this._armedNs = { key: `${el.dataset.act}|${el.dataset.e || ""}`, until: Date.now() + ms };
+    setTimeout(() => { if (el.isConnected && el.classList.contains("armed")) { el.classList.remove("armed"); el.innerHTML = el.dataset.keep; } }, ms);
   }
   // Attributes of a tile that toggles an entity: a lock, a valve, a garage door / gate / door (or a group holding one) asks for a second press, as on the other cards;
   // an alarm panel (no toggle in Home Assistant) opens its dialog.

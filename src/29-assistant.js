@@ -60,7 +60,7 @@ class SfAssistantCard extends SfBase {
       const s = this.st(c[k]), v = s && !["unavailable", "unknown", ""].includes(s.state) ? String(s.state).slice(0, 300) : "—";
       return `<div class="ln" data-e="${this.esc(c[k])}"><span class="k">${this.esc(this.t(lbl))}</span><span class="v">${this.esc(v)}${s && v !== "—" ? `<small>${this.esc(this._ago(s))}</small>` : ""}</span></div>`; }).join("");
     const acts = (Array.isArray(c.actions) ? c.actions : []).filter((a) => a && typeof a.service === "string").slice(0, 6).map((a) => {
-      const call = this.call(a.service, a.data && typeof a.data === "object" ? a.data : {}, a.confirm ? String(a.confirm) : "");
+      const call = this.call(a.service, a.data && typeof a.data === "object" ? a.data : {}, this._ask(a.service, a.data, a.confirm));
       return call ? `<span class="btn" role="button" ${call}>${a.icon ? this.icon(a.icon, 14) : ""}${this.esc(a.name || a.service)}</span>` : ""; }).join("");
     return this.frame(this.esc(c.name || this.t("assistant.assistant")), "", `<div class="as" style="--pc:${col}"><span class="orb ${ph === "thinking" || ph === "acting" || ph === "listening" ? "live" : ""}">${this.icon(P[1], 24, col)}</span>
       <span class="ph">${this.esc(this.t(P[0]))}<small>${this.esc(stE ? this._ago(stE) : "")}</small></span></div>${rows}${acts ? `<div class="acts">${acts}</div>` : ""}`);
