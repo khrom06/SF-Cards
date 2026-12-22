@@ -252,8 +252,8 @@ test("editor: the batteries of the energy card are listed, and `summary: text` i
 });
 
 /* ---------------------------------------------------------------- found by the review of the first fixes */
-const RISKY = [["cover.open_cover", { entity_id: "cover.garage_x, cover.shutter" }], ["lock.unlock", { entity_id: "all" }], ["lock.unlock", { device_id: "abc" }], ["cover.open_cover", { area_id: "garage" }], ["cover.toggle", {}], ["homeassistant.toggle", { area_id: "garage" }], ["valve.open_valve", { label_id: "water" }], ["lock.unlock", { entity_id: "lock.front" }]];
-const SAFE = [["cover.stop_cover", { entity_id: "cover.garage_x" }], ["cover.stop_cover", { area_id: "garage" }], ["light.turn_off", { area_id: "garage" }], ["cover.close_cover", { entity_id: "cover.shutter" }], ["cover.close_cover", { entity_id: "cover.shutter, cover.shutter" }]];
+const RISKY = [["cover.open_cover", { entity_id: "cover.garage_x, cover.shutter" }], ["lock.unlock", { entity_id: "all" }], ["lock.unlock", { device_id: "abc" }], ["cover.open_cover", { area_id: "garage" }], ["cover.toggle", {}], ["homeassistant.toggle", { area_id: "garage" }], ["valve.open_valve", { label_id: "water" }], ["lock.unlock", { entity_id: "lock.front" }], ["scene.apply", { entities: { "lock.front": "unlocked" } }], ["Lock.Unlock", { area_id: "x" }], ["cover.open_cover", { entity_id: "Cover.Garage_X" }]];
+const SAFE = [["cover.stop_cover", { entity_id: "cover.garage_x" }], ["cover.stop_cover", { area_id: "garage" }], ["light.turn_off", { area_id: "garage" }], ["scene.apply", { entities: { "switch.lamp": "on" } }], ["cover.close_cover", { entity_id: "cover.shutter" }], ["cover.close_cover", { entity_id: "cover.shutter, cover.shutter" }]];
 test("a service that may open something asks twice, however its target is written, on the room, controls and assistant cards", async () => {
   const st = { ...DOORS, "sensor.t": U(20, "°C") };
   for (const [list, want] of [[RISKY, 0], [SAFE, 1]]) for (const [service, data] of list) for (const [tag, cfg] of [["sf-room-card", { name: "Hall", temperature: "sensor.t", actions: [{ service, data, name: "ZZZ" }] }], ["sf-controls-card", { groups: [{ items: [{ kind: "action", service, data, label: "ZZZ" }] }] }],
@@ -275,6 +275,14 @@ test("report card: prices follow their meter, an external statistic (tibber:x) c
   t = await go({ grid: ["sensor.hc", "sensor.hp"], cost: ["sensor.hc_cost", "sensor.hp_cost"] }); if (/7\.00/.test(t) || !/hp_cost|hp cost/i.test(t)) fail("one cost counter has no statistics: no total, and say which one: " + t.slice(-300));
   t = await go({ grid: ["sensor.hc", "sensor.absent"], price: 0.2 }); if (/2\.80/.test(t) || !/sensor\.absent|absent/.test(t)) fail("one meter has no statistics: say it: " + t.slice(-300));
   t = await go({ grid: ["sensor.hc", "sensor.hp"], price: 0.2 }); if (/No statistics for:/.test(t)) fail("nothing missing: no notice: " + t.slice(-200));
+});
+test("report card: a counter that starts in the middle of the period is named, and gives no partial total", async () => {
+  const late = async (m) => { const r = await STATS({ "sensor.hc": 2, "sensor.hp": 4, "sensor.hc_cost": 1, "sensor.hp_cost": 1 })(m), cut = Date.now() - 2 * 86400000; if (r && r["sensor.hp_cost"]) r["sensor.hp_cost"] = r["sensor.hp_cost"].filter((x) => (typeof x.start === "number" ? x.start : Date.parse(x.start)) > cut); return r; };
+  const el = await mount("sf-report-card", { grid: ["sensor.hc", "sensor.hp"], cost: ["sensor.hc_cost", "sensor.hp_cost"] }, { ...HASS(EN, "en"), callWS: late }); await wait(100);
+  const t = text(el); el.remove(); if (!/hp_cost|hp cost/i.test(t.slice(-300)) || /\d €/.test(t)) fail("5 days out of 7 are missing: say it, no cost: " + t.slice(-300));
+});
+test("automatic dashboard: a meter that is an external statistic (opower:elec) gets its report", async () => {
+  const r = await GEN([{ type: "grid", stat_energy_from: "opower:elec" }], EN); if (!r || r.grid !== "opower:elec" && String(r.grid) !== "opower:elec") fail("no report card: " + JSON.stringify(r));
 });
 test("editor: an object written where a list is expected neither crashes nor disappears", async () => {
   eq("groups: {items}", (await edit("sf-controls-card", { type: "custom:sf-controls-card", groups: { items: [{ kind: "toggle", entity: "switch.lamp" }] } }, title)).groups, [{ items: [{ kind: "toggle", entity: "switch.lamp" }] }]);
