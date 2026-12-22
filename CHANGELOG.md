@@ -3,6 +3,12 @@
 All notable changes to SF Cards. Versions follow [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
+### Fixed
+- **Locks and alarm panels did nothing when pressed.** Home Assistant has no "toggle" for them. A lock is now locked or unlocked according to its state; an alarm panel, or a lock with a code, opens its own dialog.
+- **The wall tablet and the room card's own actions toggled a garage door, a gate or a lock in one press.** They ask for a second press like the other cards. So does a group that contains such an entity.
+- **Energy report empty or wrong on recent Home Assistant.** The Energy dashboard settings changed format in 2026.3, and a home can have several meters: both formats are read, every meter is added up, each with its own price.
+- **The visual editor dropped what you had emptied on purpose** (`rooms: []`, `title: ""`): the automatic content came back at the next change. Empty values you wrote are kept.
+- **The visual editor lost a list written as a single entry** (`cars: { name: … }`): it is now read as a list of one.
 
 ## [1.37.0] - 2026-12-21
 **Easier for newcomers: cards that fill themselves in from your real sensors, plain-language editors, bigger text and bigger buttons.**

@@ -352,7 +352,7 @@ const SF_SPECS = {
   "sf-robots-card": {
     title: "robots.title",
     stub: { robots: [] },
-    norm: (c) => { if (Array.isArray(c.robots)) c.robots = c.robots.map((e) => (typeof e === "string" ? { entity: e } : e)).filter((e) => e && typeof e === "object"); },
+    norm: (c) => { if (typeof c.robots === "string" && c.robots) c.robots = [c.robots]; if (Array.isArray(c.robots)) c.robots = c.robots.map((e) => (typeof e === "string" ? { entity: e } : e)).filter((e) => e && typeof e === "object"); },
     labels: { title: "robots.ed_title", rain: "robots.ed_rain", returning_alert: "robots.ed_return_min", low_battery: "robots.ed_low", read_only: "robots.ed_readonly", battery: "robots.ed_battery", map: "robots.ed_map", name: "robots.ed_name" },
     listsFirst: true,   // the robots and "Detect my robots" come first, the settings are folded below
     fields: () => [sfT("title")],
@@ -365,8 +365,8 @@ const SF_SPECS = {
     stub: {},
     labels: { period: "Période affichée", grid: "Compteur réseau (kWh importés)", solar: "Compteur solaire (kWh produits ou autoconsommés)", export: "Compteur d'export (kWh, si le compteur solaire est la production)",
       cost: "Compteur de coût (monnaie)", price: "Prix du kWh (entité ou nombre)", currency: "Devise" },
-    fields: () => [sfT("title"), sfS("period", [["week", "Semaine (7 jours)"], ["month", "Mois (30 jours)"], ["year", "Année (12 mois)"]]), sfE("grid", "sensor"), sfE("solar", "sensor"), sfE("export", "sensor"),
-      sfE("cost", "sensor"), sfG(sfT("price"), sfT("currency"))],
+    fields: (d) => [sfT("title"), sfS("period", [["week", "Semaine (7 jours)"], ["month", "Mois (30 jours)"], ["year", "Année (12 mois)"]]), sfEs("grid", "sensor"), sfEs("solar", "sensor"), sfEs("export", "sensor"),
+      sfEs("cost", "sensor"), sfG(d && Array.isArray(d.price) ? { name: "price", selector: { text: { multiple: true } } } : sfT("price"), sfT("currency"))],
     lists: [{ key: "devices", title: "Appareils (compteurs kWh)", add: "Ajouter un appareil", item: "Appareil", itemTitle: (x) => x.name || x.entity, new: () => ({}), schema: () => [sfE("entity", "sensor"), sfG(sfT("name"), sfI("icon"))] }],
   },
   "sf-cycles-card": {

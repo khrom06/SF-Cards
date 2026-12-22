@@ -1,0 +1,129 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- One test per defect found by the review of 2026-12-22 (run by run.sh in headless Chrome). Each one failed before its fix. The data has the shape Home Assistant really
+     sends (energy/get_prefs of 2026.3 and later, `null` measurements…), not the shape the cards would like. Writes its verdict (JSON) into #result. -->
+<body>
+<script>
+class FakeIcon extends HTMLElement {} customElements.define("ha-icon", FakeIcon);
+window.requestAnimationFrame = (f) => setTimeout(f, 0);
+window.__errors = [];
+window.addEventListener("error", (e) => window.__errors.push(`${e.message} @${(e.filename || "").split("/").pop()}:${e.lineno}`));
+window.addEventListener("unhandledrejection", (e) => window.__errors.push(`unhandled rejection: ${e.reason && e.reason.message || e.reason}`));
+window.__SF_TEST = true;
+class FakeForm extends HTMLElement {} customElements.define("ha-form", FakeForm);
+</script>
+<script src="i18n-all.js"></script><script src="../dist/sf-cards.js"></script>
+<script src="fixtures.js"></script>
+<script>
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const sr = (el) => el.shadowRoot;
+const text = (el) => { const c = document.createElement("div"); c.innerHTML = sr(el).innerHTML; c.querySelectorAll("style").forEach((s) => s.remove()); return c.textContent.replace(/\s+/g, " ").trim(); };
+const mount = async (tag, cfg, hass) => { const el = document.createElement(tag); el.setConfig(cfg); document.body.appendChild(el); el.hass = hass; await wait(40); return el; };
+const spy = (states, lang = "en", more = {}) => { const calls = [], h = { ...HASS(states, lang), ...more, callService: (d, s, data) => { calls.push(`${d}.${s} ${JSON.stringify(data)}`); return Promise.resolve(); } }; return { h, calls }; };
+const eq = (label, got, want) => { if (JSON.stringify(got) !== JSON.stringify(want)) fail(`${label}: got ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`); };
+const T = [];
+const test = (name, fn) => T.push([name, fn]);
+
+/* ---------------------------------------------------------------- physical actions */
+const DOORS = { "cover.garage_x": S("closed", { device_class: "garage" }), "cover.portail": S("closed"), "cover.shutter": S("closed", { device_class: "shutter" }), "lock.front": S("locked"),
+  "valve.water": S("closed"), "alarm_control_panel.home": S("disarmed"), "switch.lamp": S("off"), "input_select.m": S("Jour"),
+  "group.entry": S("closed", { entity_id: ["cover.shutter", "cover.garage_x"] }), "group.lamps": S("off", { entity_id: ["switch.lamp"] }) };
+test("wall tablet: two presses", async () => {
+  for (const [ent, want] of [["cover.garage_x", "cover.open_cover"], ["cover.portail", "cover.open_cover"], ["lock.front", "lock.unlock"], ["valve.water", "homeassistant.toggle"], ["group.entry", "homeassistant.toggle"]]) {
+    for (const where of ["tiles", "shortcuts"]) {
+      const { h, calls } = spy(DOORS), el = await mount("sf-ns-card", { mode_entity: "input_select.m", [where]: [{ entity: ent, name: "X", icon: "mdi:home" }] }, h);
+      let b = null; for (const m of ["Jour", "Matin", "Soir", "Nuit"]) { h.states["input_select.m"] = { ...h.states["input_select.m"], state: m }; el.hass = { ...h }; await wait(30); b = sr(el).querySelector(`[data-act="toggle"][data-e="${ent}"]`); if (b) break; }
+      if (!b) { fail(`wall tablet ${where}: no button for ${ent}`); el.remove(); continue; }
+      b.click(); eq(`wall tablet ${where} ${ent}: nothing is sent on the first press`, calls, []);
+      b.click(); eq(`wall tablet ${where} ${ent}: sent on the second press`, calls, [`${want} {"entity_id":"${ent}"}`]);
+      el.remove();
+    }
+  }
+});
+test("wall tablet: a shutter and a lamp still act on one press", async () => {
+  for (const ent of ["cover.shutter", "switch.lamp", "group.lamps"]) {
+    const { h, calls } = spy({ ...DOORS, "input_select.m": S("Soir") }), el = await mount("sf-ns-card", { mode_entity: "input_select.m", tiles: [{ entity: ent, name: "X", icon: "mdi:home" }] }, h);
+    const b = sr(el).querySelector(`[data-act="toggle"][data-e="${ent}"]`); if (!b) fail(`no button for ${ent}`); else { b.click(); if (calls.length !== 1) fail(`${ent}: one press, one call, got ${JSON.stringify(calls)}`); } el.remove();
+  }
+});
+test("a group that holds a garage door needs two presses on the controls card, and so does an entity action of the room card", async () => {
+  let { h, calls } = spy(DOORS), el = await mount("sf-controls-card", { groups: [{ items: [{ kind: "toggle", entity: "group.entry", label: "Entry" }] }] }, h);
+  let b = sr(el).querySelector("[data-call]"); b.click(); eq("group: first press", calls, []); b.click(); if (calls.length !== 1) fail("group: second press sends"); el.remove();
+  ({ h, calls } = spy({ ...DOORS, "sensor.t": U(20, "°C") })); el = await mount("sf-room-card", { name: "Hall", temperature: "sensor.t", actions: [{ entity: "cover.garage_x", name: "Garage" }] }, h);
+  b = [...sr(el).querySelectorAll("[data-call]")].find((x) => x.textContent.includes("Garage")); b.click(); eq("room action: first press", calls, []); el.remove();
+});
+test("lock and alarm have no toggle service in Home Assistant: the tile locks / unlocks, the alarm opens its own dialog", async () => {
+  for (const [st, want] of [["locked", "lock.unlock"], ["unlocked", "lock.lock"], ["open", "lock.lock"], ["jammed", "lock.lock"]]) {
+    const { h, calls } = spy({ "lock.front": S(st) }), el = await mount("sf-controls-card", { groups: [{ items: [{ kind: "toggle", entity: "lock.front", label: "Front" }] }] }, h);
+    const b = sr(el).querySelector("[data-call]"); b.click(); eq(`lock ${st}: first press`, calls, []); b.click(); eq(`lock ${st}`, calls, [`${want} {"entity_id":"lock.front"}`]); el.remove();
+  }
+  for (const [tag, cfg] of [["sf-controls-card", { groups: [{ items: [{ kind: "toggle", entity: "alarm_control_panel.home", label: "Alarm" }] }] }], ["sf-ns-card", { mode_entity: "input_select.m", tiles: [{ entity: "alarm_control_panel.home", name: "Alarm", icon: "mdi:shield" }], shortcuts: [{ entity: "alarm_control_panel.home", name: "Alarm", icon: "mdi:shield" }] }]]) {
+    const { h, calls } = spy({ ...DOORS, "input_select.m": S("Soir") }), el = await mount(tag, cfg, h), infos = []; el.addEventListener("hass-more-info", (e) => infos.push(e.detail.entityId));
+    const b = sr(el).querySelector('[data-e="alarm_control_panel.home"]'); if (!b) { fail(`${tag}: no alarm tile`); el.remove(); continue; }
+    b.click(); eq(`${tag} alarm: no service call`, calls, []); eq(`${tag} alarm: its dialog opens`, infos, ["alarm_control_panel.home"]); el.remove();
+  }
+});
+
+/* ---------------------------------------------------------------- energy settings */
+const GEN = async (energy_sources, states, cfg = {}) => {
+  const V = await customElements.get("ll-strategy-dashboard-sf-home").generate(cfg, { ...HASS(states, "en"), areas: {}, entities: {}, devices: {}, callWS: async (m) => { if (m.type === "energy/get_prefs") return { energy_sources, device_consumption: [] }; throw new Error("no"); } });
+  let found = null; const walk = (x) => { if (!x || typeof x !== "object") return; if (x.type === "custom:sf-report-card") found = x; Object.values(x).forEach(walk); }; walk(V); return found;
+};
+const EN = { "sensor.hc": U(100, "kWh"), "sensor.hp": U(200, "kWh"), "sensor.exp": U(5, "kWh"), "sensor.sun": U(50, "kWh"), "sensor.sun2": U(50, "kWh"), "sensor.hc_cost": U(1, "EUR"), "sensor.hp_cost": U(2, "EUR") };
+test("automatic dashboard: the grid source of Home Assistant 2026.3 and later (no flow_from) is read", async () => {
+  const r = await GEN([{ type: "grid", stat_energy_from: "sensor.hc", stat_energy_to: "sensor.exp", stat_cost: "sensor.hc_cost", cost_adjustment_day: 0 }, { type: "solar", stat_energy_from: "sensor.sun" }], EN);
+  if (!r) return fail("2026.3 format: no energy report at all");
+  eq("2026.3 format", [r.grid, r.export, r.solar, r.cost], ["sensor.hc", "sensor.exp", "sensor.sun", "sensor.hc_cost"]);
+});
+test("automatic dashboard: peak and off-peak meters are both counted, in both formats, and two solar strings too", async () => {
+  const flat = await GEN([{ type: "grid", stat_energy_from: "sensor.hc", stat_energy_to: null }, { type: "grid", stat_energy_from: "sensor.hp", stat_energy_to: "sensor.exp" }, { type: "solar", stat_energy_from: "sensor.sun" }, { type: "solar", stat_energy_from: "sensor.sun2" }], EN);
+  const old = await GEN([{ type: "grid", flow_from: [{ stat_energy_from: "sensor.hc" }, { stat_energy_from: "sensor.hp" }], flow_to: [{ stat_energy_to: "sensor.exp" }] }, { type: "solar", stat_energy_from: "sensor.sun" }, { type: "solar", stat_energy_from: "sensor.sun2" }], EN);
+  for (const [n, r] of [["flat", flat], ["old", old]]) eq(`two meters, ${n}`, r && [r.grid, r.export, r.solar, r.cost], [["sensor.hc", "sensor.hp"], "sensor.exp", ["sensor.sun", "sensor.sun2"], ["sensor.hc_cost", "sensor.hp_cost"]]);
+});
+test("automatic dashboard: a meter with its own price keeps it; a meter without a price gives no total cost rather than a wrong one", async () => {
+  const st = { "sensor.hc": U(1, "kWh"), "sensor.hp": U(1, "kWh") };
+  let r = await GEN([{ type: "grid", stat_energy_from: "sensor.hc", number_energy_price: 0.1 }, { type: "grid", stat_energy_from: "sensor.hp", number_energy_price: 0.2 }], st);
+  eq("two prices", r && r.price, [0.1, 0.2]); if (r && r.cost !== undefined) fail("two prices: no cost counter expected");
+  r = await GEN([{ type: "grid", stat_energy_from: "sensor.hc", number_energy_price: 0.1 }, { type: "grid", stat_energy_from: "sensor.hp" }], st);
+  if (r.price !== undefined || r.cost !== undefined) fail("one price missing: no cost, got " + JSON.stringify(r));
+});
+const STATS = (per) => async (m) => { if (m.type !== "recorder/statistics_during_period") throw new Error("no"); const o = {}, d0 = new Date(m.start_time).getTime(); for (const id of m.statistic_ids) if (id in per) { o[id] = []; for (let i = 0; i < 14; i++) { const a = new Date(d0); a.setDate(a.getDate() + i); const b = new Date(a); b.setDate(b.getDate() + 1); o[id].push({ start: a.getTime(), end: b.getTime(), change: per[id] }); } } return o; };
+test("report card: several meters are added up, each with its own price", async () => {
+  const el = await mount("sf-report-card", { grid: ["sensor.hc", "sensor.hp"], solar: ["sensor.sun", "sensor.sun2"], export: ["sensor.exp"], price: [0.1, 0.2] }, { ...HASS(EN, "en"), callWS: STATS({ "sensor.hc": 2, "sensor.hp": 4, "sensor.sun": 3, "sensor.sun2": 2, "sensor.exp": 1 }) });
+  await wait(100); const t = text(el);
+  if (!/70 kWh/.test(t)) fail("7 days of 2 + 4 + (3 + 2 - 1) = 70 kWh expected: " + t.slice(0, 260));
+  if (!/7\.00 €/.test(t)) fail("7 x (2 x 0.1 + 4 x 0.2) = 7.00 € expected: " + t.slice(0, 260)); el.remove();
+});
+
+/* ---------------------------------------------------------------- the visual editor never loses what was written */
+const edit = async (tag, cfg, change) => { const e = document.createElement(`${tag}-editor`); let out = null; e.addEventListener("config-changed", (ev) => { out = ev.detail.config; }); e.hass = HASS({ ...base }, "en"); e.setConfig(cfg); document.body.appendChild(e); await wait(20);
+  const f = [...e.shadowRoot.querySelectorAll("ha-form")].find((x) => x.data && x.data.type === cfg.type); f.dispatchEvent(new CustomEvent("value-changed", { detail: { value: change({ ...f.data }) } })); await wait(10); e.remove(); return out; };
+const title = (d) => ({ ...d, title: "New" });
+test("editor: an empty list or an empty text written on purpose survives an edit of another field", async () => {
+  eq("lights: []", (await edit("sf-room-card", { type: "custom:sf-room-card", area: "x", lights: [] }, title)).lights, []);
+  eq("ranges: []", (await edit("sf-trend-card", { type: "custom:sf-trend-card", ranges: [], series: [{ entity: "sensor.a" }] }, title)).ranges, []);
+  eq("unit: '' in a list", (await edit("sf-trend-card", { type: "custom:sf-trend-card", series: [{ entity: "sensor.a", unit: "" }] }, title)).series, [{ entity: "sensor.a", unit: "" }]);
+  const l = await edit("sf-launcher-card", { type: "custom:sf-launcher-card", tiles: [{ name: "A", card: { type: "entities", entities: [], title: "" } }] }, title); eq("nested card", l.tiles[0].card, { type: "entities", entities: [], title: "" });
+});
+test("editor: what the user empties, and what the editor itself creates, is still left out of the YAML", async () => {
+  const r = await edit("sf-room-card", { type: "custom:sf-room-card", area: "x", name: "Hall" }, (d) => ({ ...d, name: "" })); if ("name" in r) fail("an emptied field must go: " + JSON.stringify(r));
+  const v = await edit("sf-vehicles-card", { type: "custom:sf-vehicles-card" }, title); for (const k of Object.keys(v)) if (!["type", "title"].includes(k)) fail(`the editor invented '${k}': ${JSON.stringify(v)}`);
+});
+test("editor: a list written as one object, or as one robot id, is shown and kept", async () => {
+  eq("cars: {…}", (await edit("sf-vehicles-card", { type: "custom:sf-vehicles-card", cars: { name: "A", soc: "sensor.car_soc" } }, title)).cars, [{ name: "A", soc: "sensor.car_soc" }]);
+  eq("rooms: {…}", (await edit("sf-climate-card", { type: "custom:sf-climate-card", rooms: { name: "A", climate: "climate.a" } }, title)).rooms, [{ name: "A", climate: "climate.a" }]);
+  eq("checks: {…}", (await edit("sf-health-card", { type: "custom:sf-health-card", checks: { entity: "sensor.a", max: 5 } }, title)).checks, [{ entity: "sensor.a", max: 5 }]);
+  eq("robots: id", (await edit("sf-robots-card", { type: "custom:sf-robots-card", robots: "vacuum.a" }, title)).robots, [{ entity: "vacuum.a" }]);
+});
+
+(async () => { try {
+  const only = decodeURIComponent(location.hash.slice(1));
+  for (const [name, fn] of T) { if (only && !name.includes(only)) continue; const n = failures.length; try { await fn(); } catch (e) { fail(`crashed: ${e && e.stack || e}`); } for (let i = n; i < failures.length; i++) failures[i] = `[${name}] ${failures[i]}`; }
+  for (const e of window.__errors) fail(`JavaScript error: ${e}`);
+} catch (e) { fail(`the test crashed: ${e && e.stack || e}`); }
+finally {
+  const out = document.createElement("pre"); out.id = "result";
+  out.textContent = JSON.stringify({ ok: failures.length === 0, failures });
+  document.body.appendChild(out);
+} })();
+</script>

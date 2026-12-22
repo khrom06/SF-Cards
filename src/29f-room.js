@@ -121,11 +121,6 @@ class SfRoomCard extends SfBase {
     if (room && n.length > room.length + 1 && n.toLowerCase().startsWith(room.toLowerCase() + " ")) n = n.slice(room.length + 1);   // "Living room lamp" -> "lamp"
     return n.charAt(0).toUpperCase() + n.slice(1);
   }
-  _svc(id) {
-    const d = id.split(".")[0];
-    return d === "script" ? "script.turn_on" : d === "scene" ? "scene.turn_on" : d === "button" ? "button.press" : d === "input_button" ? "input_button.press"
-      : ["light", "switch", "fan", "input_boolean", "automation"].includes(d) ? `${d}.toggle` : "homeassistant.toggle";
-  }
   // Climate of the room: { label, color, target, active }.
   _clim(id) {
     const s = id && this.st(id); if (!s || !this.ok(id)) return null;
@@ -246,8 +241,10 @@ class SfRoomCard extends SfBase {
   }
   _actions(m) {
     const c = this._config, acts = (Array.isArray(c.actions) ? c.actions : []).filter((x) => x && typeof x === "object").slice(0, 6).map((x) => {
-      const ent = typeof x.entity === "string" && SF_EID.test(x.entity) ? x.entity : "", conf = x.confirm ? String(x.confirm) : "";
-      const call = typeof x.service === "string" && x.service ? this.call(x.service, x.data && typeof x.data === "object" ? x.data : ent ? { entity_id: ent } : {}, conf) : ent ? this.call(this._svc(ent), { entity_id: ent }, conf) : "";
+      const ent = typeof x.entity === "string" && SF_EID.test(x.entity) ? x.entity : "", data = x.data && typeof x.data === "object" ? x.data : ent ? { entity_id: ent } : {}, svc = typeof x.service === "string" ? x.service : "";
+      // a garage door, a gate, a lock, a valve: a second press, whether the action names the entity or a service (stopping a cover never waits)
+      const conf = x.confirm ? String(x.confirm) : svc !== "cover.stop_cover" && [ent].concat(data.entity_id || []).some((i) => typeof i === "string" && this._risky(i)) ? this.t("editor.confirm") : "";
+      const call = svc ? this.call(svc, data, conf) : !ent ? "" : this._toggleSvc(ent) ? this.call(this._toggleSvc(ent), { entity_id: ent }, conf) : this.toggleCall(ent);
       return call ? `<div class="btn" ${call}>${x.icon ? this.icon(String(x.icon), 16) : ""}${this.esc(x.name || (ent ? this._fname(ent, m.name) : x.service))}</div>` : "";
     }).filter(Boolean);
     if (c.all_off !== false && m.lights.length >= 2) acts.push(`<div class="btn" ${this.call("light.turn_off", { entity_id: m.lights })}>${this.icon("mdi:lightbulb-off-outline", 16)}${this.esc(this.t("room.all_off_btn"))}</div>`);

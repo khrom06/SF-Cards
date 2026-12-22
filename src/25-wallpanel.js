@@ -350,14 +350,16 @@ class SfNsCard extends SfBase {
     });
     root.querySelectorAll("[data-info]").forEach((el) => el.addEventListener("click", () => this._moreInfo(el.dataset.info)));
   }
+  // Attributes of a tile that toggles an entity: a lock, a valve, a garage door / gate / door (or a group holding one) asks for a second press, as on the other cards;
+  // an alarm panel (no toggle in Home Assistant) opens its dialog.
+  _tg(id) { const svc = this._toggleSvc(id); return `data-act="${svc ? "toggle" : "info"}" data-e="${this.esc(id)}"${svc && this._risky(id) ? ` data-confirm="${this.esc(this.t("editor.confirm"))}"` : ""}`; }
   _do(el, a, id) {
     const c = this._config, dom = (id || "").split(".")[0];
     if (a === "toggle") {
-      if (dom === "scene") return this._call(el, "scene", "turn_on", { entity_id: id });
-      if (dom === "button") return this._call(el, "button", "press", { entity_id: id });
       if (dom === "cover") return this._call(el, "cover", this.st(id) && this.st(id).state === "closed" ? "open_cover" : "close_cover", { entity_id: id });
       if (dom === "media_player") return this._call(el, "media_player", this.isOn(id) ? "turn_off" : "turn_on", { entity_id: id });
-      return this._call(el, "homeassistant", "toggle", { entity_id: id });
+      const [sd, sv] = (this._toggleSvc(id) || "").split("."); if (!sv) return this._moreInfo(id);
+      return ["lock", "scene", "script", "button", "input_button"].includes(sd) ? this._call(el, sd, sv, { entity_id: id }) : this._call(el, "homeassistant", "toggle", { entity_id: id });
     }
     if (a === "lights_off") return this._call(el, "light", "turn_off", { entity_id: c.lights_off });
     if (a === "goodnight") {
@@ -462,7 +464,7 @@ class SfNsCard extends SfBase {
   }
   shortcuts() {
     if (!this._config.shortcuts.length) return "";
-    return this.panel(`<div class="btns">${this._config.shortcuts.map((s) => `<div class="btn tap" data-act="toggle" data-e="${this.esc(s.entity)}">${this.ic(s.icon)}<span>${this.esc(s.name)}</span></div>`).join("")}</div>`);
+    return this.panel(`<div class="btns">${this._config.shortcuts.map((s) => `<div class="btn tap" ${this._tg(s.entity)}>${this.ic(s.icon)}<span>${this.esc(s.name)}</span></div>`).join("")}</div>`);
   }
   energyBlocks() {
     const e = this._config.energy || {}; if (!e.solar) return "";
@@ -512,7 +514,7 @@ class SfNsCard extends SfBase {
     return `<div class="tiles" style="--c:${this._tileCols()}">${list.slice(0, 6).map((x) => { const eid = String(x.entity || ""), on = this.isOn(eid) && !eid.startsWith("scene."), cv = eid.startsWith("cover."), s = this.st(eid);
       const CV = { open: "ouverts", closed: "fermés", opening: "ouverture…", closing: "fermeture…" };
       const txt = this.t(cv ? this.own(CV, s && s.state) || "" : eid.startsWith("scene.") ? "scène" : on ? "allumé" : "éteint");
-      return `<div class="tile tap ${on ? "on" : ""}" style="--tc:${this.esc(x.color || "var(--sf-cyan)")}" data-act="toggle" data-e="${this.esc(eid)}">${this.ic(x.icon)}<div class="nm">${this.esc(x.name)}</div><div class="st">${this.esc(txt)}</div></div>`; }).join("")}</div>`;
+      return `<div class="tile tap ${on ? "on" : ""}" style="--tc:${this.esc(x.color || "var(--sf-cyan)")}" ${this._tg(eid)}>${this.ic(x.icon)}<div class="nm">${this.esc(x.name)}</div><div class="st">${this.esc(txt)}</div></div>`; }).join("")}</div>`;
   }
   carsMini() {
     const c = this._config; if (!c.cars.length) return "";
@@ -536,8 +538,8 @@ class SfNsCard extends SfBase {
   dock() {
     const c = this._config, cv = this.st(c.cover), b = [];
     if (c.lights_off.length) b.push(`<div class="btn tap" data-act="lights_off" data-confirm="${this.esc(this.t("wallpanel.turn_everything_off"))}">${this.ic("mdi:lightbulb-off-outline")}<span>${this.esc(this.t("wallpanel.turn_off"))}</span></div>`);
-    if (c.cover) b.push(`<div class="btn tap" data-act="toggle" data-e="${this.esc(c.cover)}">${this.ic(cv && cv.state === "closed" ? "mdi:window-shutter" : "mdi:window-shutter-open")}<span>${this.esc(this.t("wallpanel.shutters"))}</span></div>`);
-    if (c.scene_dim) b.push(`<div class="btn tap" data-act="toggle" data-e="${this.esc(c.scene_dim)}">${this.ic("mdi:weather-night")}<span>${this.esc(this.t("wallpanel.dimmed"))}</span></div>`);
+    if (c.cover) b.push(`<div class="btn tap" ${this._tg(c.cover)}>${this.ic(cv && cv.state === "closed" ? "mdi:window-shutter" : "mdi:window-shutter-open")}<span>${this.esc(this.t("wallpanel.shutters"))}</span></div>`);
+    if (c.scene_dim) b.push(`<div class="btn tap" ${this._tg(c.scene_dim)}>${this.ic("mdi:weather-night")}<span>${this.esc(this.t("wallpanel.dimmed"))}</span></div>`);
     if (c.shortcuts.length || this.vac) b.push(`<div class="btn tap" data-act="popup" data-e="vac">${this.ic("mdi:robot-vacuum")}<span>${this.esc((this.vac && this.vac.name) || this.t("wallpanel.vacuum"))}</span></div>`);
     if (c.mode_entity) b.push(`<div class="btn tap" data-act="info" data-e="${this.esc(c.mode_entity)}">${this.ic("mdi:home-clock")}<span>${this.esc(this.t("common.mode"))}</span></div>`);
     return b.length ? `<div class="dock"><div class="btns">${b.join("")}</div></div>` : "";
@@ -547,7 +549,7 @@ class SfNsCard extends SfBase {
     if (this._pop !== "vac") return "";
     const c = this._config, V = this.vac, v = V && this.st(V.entity), bat = V && this.num(V.battery);
     const VS = { docked: "console.docked", cleaning: "console.cleaning", returning: "common.returning_to_base", idle: "common.waiting", paused: "console.paused", error: "console.error" };
-    const sh = c.shortcuts.map((x) => `<div class="btn tap big" data-act="toggle" data-e="${this.esc(x.entity)}">${this.ic(x.icon)}<span>${this.esc(x.name)}</span></div>`).join("");
+    const sh = c.shortcuts.map((x) => `<div class="btn tap big" ${this._tg(x.entity)}>${this.ic(x.icon)}<span>${this.esc(x.name)}</span></div>`).join("");
     const ctl = V ? `<div class="btn tap" data-act="vac_home" data-e="${this.esc(V.entity)}">${this.ic("mdi:home-import-outline")}<span>${this.esc(this.t("wallpanel.return_to_base"))}</span></div>
       <div class="btn tap" data-act="vac_stop" data-e="${this.esc(V.entity)}">${this.ic("mdi:stop")}<span>${this.esc(this.t("wallpanel.stop"))}</span></div>` : "";
     return `<div class="pop" data-act="close"><div class="sheet" data-stop="1"><div class="shead"><span>${this.ic("mdi:robot-vacuum")} ${this.esc((V && V.name) || this.t("wallpanel.vacuum"))}</span><span class="r">${v ? this.esc(this.stateText(V.entity, VS)) : ""}${bat !== null && bat !== undefined ? ` · ${Math.round(bat)} %` : ""}</span>

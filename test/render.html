@@ -901,8 +901,8 @@ __SF.SF_HOOK.tr = (lang, key) => {
       for (const x of risky) { const [id, ...nm] = x.split(" "); if (__SF.sfHomeCoverList(id, "", nm.join(" "))) fail(`strategy: "${x}" must be taken for a gate / door (kept out of the covers)`); }
       for (const x of plain) { const [id, ...nm] = x.split(" "); if (!__SF.sfHomeCoverList(id, "", nm.join(" "))) fail(`strategy: "${x}" must stay an ordinary cover (no false positive)`); }
       if (__SF.sfHomeCoverList("cover.x", "garage", "") || !__SF.sfHomeCoverList("cover.garage", "shutter", "Garage")) fail("strategy: a device class decides alone when there is one"); }
-    // -- toggling a lock, an alarm panel, a valve or a garage door / gate / door asks for a second press
-    for (const [ent, st] of [["lock.car", S("locked")], ["alarm_control_panel.home", S("disarmed")], ["valve.water", S("open")], ["cover.garage_x", S("closed", { device_class: "garage", friendly_name: "Garage" })], ["cover.front_door", S("closed", { friendly_name: "Front door" })], ["cover.shutter_ok", S("closed", { device_class: "shutter" })]]) {
+    // -- toggling a lock, a valve or a garage door / gate / door asks for a second press
+    for (const [ent, st] of [["lock.car", S("locked")], ["valve.water", S("open")], ["cover.garage_x", S("closed", { device_class: "garage", friendly_name: "Garage" })], ["cover.front_door", S("closed", { friendly_name: "Front door" })], ["cover.shutter_ok", S("closed", { device_class: "shutter" })]]) {
       const calls = [], states = { ...base, [ent]: st }, e = mount("sf-console-card", { groups: [{ items: [{ kind: "toggle", entity: ent, label: "X" }] }] }, "en", states);
       e.hass = { ...HASS(states, "en"), callService: (d, sv) => { calls.push(d + "." + sv); return Promise.resolve(); } }; await wait(40);
       const t = e.shadowRoot.querySelector(".it"), want = ent !== "cover.shutter_ok";

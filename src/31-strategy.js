@@ -76,13 +76,21 @@ function sfHomeScan(c, hass) {
 async function sfHomeEnergyReport(hass, states, name) {
   if (!hass || !hass.callWS) return null;
   try {
-    const p = await hass.callWS({ type: "energy/get_prefs" }), src = (p && Array.isArray(p.energy_sources) ? p.energy_sources : []), grid = src.find((x) => x && x.type === "grid") || {}, sol = src.find((x) => x && x.type === "solar");
-    const from = (grid.flow_from || [])[0] || {}, to = (grid.flow_to || [])[0] || {};
+    const p = await hass.callWS({ type: "energy/get_prefs" }), src = (p && Array.isArray(p.energy_sources) ? p.energy_sources : []).filter((x) => x && typeof x === "object");
+    const L = (x) => (Array.isArray(x) ? x : []).filter((i) => i && typeof i === "object"), id = (x) => (typeof x === "string" && x ? x : ""), one = (a) => (a.length > 1 ? a : a[0]);
+    // Home Assistant 2026.3 and later: one "grid" source per meter, its counters on the source itself. Before: a single "grid" source with the lists flow_from / flow_to.
+    const from = [], to = [], sun = [];
+    for (const g of src.filter((x) => x.type === "grid")) for (const m of [g, ...L(g.flow_from), ...L(g.flow_to)]) {
+      if (id(m.stat_energy_from) && !from.some((x) => x.stat_energy_from === m.stat_energy_from)) from.push(m);
+      if (id(m.stat_energy_to) && !to.includes(m.stat_energy_to)) to.push(m.stat_energy_to);
+    }
+    for (const x of src) if (x.type === "solar" && id(x.stat_energy_from) && !sun.includes(x.stat_energy_from)) sun.push(x.stat_energy_from);
     const rep = {};
-    if (from.stat_energy_from) rep.grid = from.stat_energy_from;
-    if (sol && sol.stat_energy_from) { rep.solar = sol.stat_energy_from; if (to.stat_energy_to) rep.export = to.stat_energy_to; }
-    // with a price entity, Home Assistant keeps the cost in a counter named after the energy sensor
-    if (from.stat_cost) rep.cost = from.stat_cost; else if (from.stat_energy_from && states[`${from.stat_energy_from}_cost`]) rep.cost = `${from.stat_energy_from}_cost`; else if (from.entity_energy_price) rep.price = from.entity_energy_price; else if (typeof from.number_energy_price === "number") rep.price = from.number_energy_price;
+    if (from.length) rep.grid = one(from.map((m) => m.stat_energy_from));
+    if (sun.length) { rep.solar = one(sun); if (to.length) rep.export = one(to); }
+    // with a price, Home Assistant keeps the cost in a counter named after the energy sensor. Every meter needs a cost (or every meter a price): a total that leaves one out would be wrong.
+    const cost = from.map((m) => id(m.stat_cost) || (states[`${m.stat_energy_from}_cost`] ? `${m.stat_energy_from}_cost` : "")), price = from.map((m) => id(m.entity_energy_price) || (typeof m.number_energy_price === "number" ? m.number_energy_price : null));
+    if (from.length && cost.every(Boolean)) rep.cost = one(cost); else if (from.length && price.every((x) => x !== null)) rep.price = one(price);
     const dv = (p && Array.isArray(p.device_consumption) ? p.device_consumption : []).filter((x) => x && SF_EID.test(String(x.stat_consumption || ""))).slice(0, 12);
     if (dv.length) rep.devices = dv.map((x) => ({ entity: x.stat_consumption, name: String(x.name || name(x.stat_consumption)) }));
     return rep;
@@ -167,7 +175,7 @@ async function sfHomeBuild(c, hass) {
     if (Object.keys(flow).length) s.push(sec([sf("sf-reactor-card", flow)]));
     let rep = c.report && typeof c.report === "object" ? { ...c.report } : null;
     if (!rep) rep = await sfHomeEnergyReport(hass, states, name);
-    if (rep && (SF_EID.test(String(rep.grid || "")) || SF_EID.test(String(rep.solar || "")))) s.push(sec([sf("sf-report-card", rep, full)], 2));
+    if (rep && [rep.grid, rep.solar].flat().some((x) => SF_EID.test(String(x || "")))) s.push(sec([sf("sf-report-card", rep, full)], 2));
     // a solar forecast sensor (Forecast.Solar, Open-Meteo Solar Forecast…) carries its curve in a `watts` attribute
     const fc = (re) => shown("sensor").find((id) => re.test(id) && !/remaining/.test(id) && states[id].attributes && states[id].attributes.watts && typeof states[id].attributes.watts === "object");
     const today = fc(/today/), hz = today ? fam("sf-horizon-card", { forecast: today, ...(fc(/tomorrow/) ? { forecast_tomorrow: fc(/tomorrow/) } : {}) }) : null;

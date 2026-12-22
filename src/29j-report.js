@@ -13,6 +13,7 @@
  * cost: sensor.grid_cost                  # money counter (optional)…
  * price: 0.21                             # …or a price per kWh (number or entity), used when there is no cost counter
  * currency: "€"
+ * # grid, solar, export and cost also take a list, added up: grid: [sensor.peak_energy, sensor.off_peak_energy]; price then takes one price per grid counter, in the same order
  * devices: [{ name: Car, entity: sensor.car_energy, icon: mdi:car-electric }]   # kWh counters
  */
 // Should the report go to the system share sheet? Only on a touch device (a phone, a tablet: coarse pointer) whose browser can share files
@@ -33,7 +34,8 @@ class SfReportCard extends SfBase {
   set hass(h) { this._hass = h; this._load(); this._schedule(); }
   get hass() { return this._hass; }
   connectedCallback() { super.connectedCallback(); this._load(); }
-  _id(k) { const v = this._config[k]; return typeof v === "string" && SF_EID.test(v) ? v : ""; }
+  // The counters of a role: one entity, or a list whose values are added up (peak and off-peak meters, two solar strings…).
+  _ids(k) { const v = this._config[k]; return [...new Set((Array.isArray(v) ? v : [v]).filter((x) => typeof x === "string" && SF_EID.test(x)))].slice(0, 10); }
   _devs() { return (Array.isArray(this._config.devices) ? this._config.devices : []).filter((x) => x && typeof x.entity === "string" && SF_EID.test(x.entity)).slice(0, 12); }
   _period() { const p = this._per || String(this._config.period || "week"); return p === "month" || p === "year" ? p : "week"; }
   // Bucket boundaries in local time: the period before, then the period shown (2n buckets, 2n + 1 boundaries).
@@ -48,7 +50,7 @@ class SfReportCard extends SfBase {
   }
   async _load() {
     if (!this._config || !this._hass || !this._hass.callWS || !this.isConnected) return;
-    const ids = [...new Set([this._id("grid"), this._id("solar"), this._id("export"), this._id("cost"), ...this._devs().map((d) => d.entity)].filter(Boolean))]; if (!ids.length) return;
+    const ids = [...new Set([...["grid", "solar", "export", "cost"].flatMap((k) => this._ids(k)), ...this._devs().map((d) => d.entity)].filter(Boolean))]; if (!ids.length) return;
     const R = this._starts();
     await this._ld.run(`${ids.join(",")}|${R.per}|${R.t[0]}`, async () => {
       const r = await this._hass.callWS({ type: "recorder/statistics_during_period", start_time: new Date(R.t[0]).toISOString(), end_time: new Date(R.t[R.t.length - 1]).toISOString(),
@@ -67,22 +69,24 @@ class SfReportCard extends SfBase {
       return { ...R, series };
     }, { fallback: () => null });
   }
-  _price() {
-    const p = this._config.price;
-    if (typeof p === "number" || (typeof p === "string" && /^\d+([.,]\d+)?$/.test(p))) return parseFloat(String(p).replace(",", "."));
-    return typeof p === "string" && SF_EID.test(p) ? this.num(p) : null;
+  // The price per kWh of each grid counter: `price` is one price for all of them, or a list in the same order. null when one is missing (no cost rather than a wrong one).
+  _prices() {
+    const one = (p) => (typeof p === "number" ? p : typeof p === "string" && /^\d+([.,]\d+)?$/.test(p) ? parseFloat(p.replace(",", ".")) : typeof p === "string" && SF_EID.test(p) ? this.num(p) : null);
+    const p = this._config.price, n = Math.max(1, this._ids("grid").length), a = Array.from({ length: n }, (_, i) => one(Array.isArray(p) ? p[i] : p));
+    return a.every((x) => x !== null && isFinite(x)) ? a : null;
   }
   _cur() {
-    const c = this._config, u = this._id("cost") ? this.unit(this._id("cost")).split("/")[0].trim() : "";
+    const c = this._config, cid = this._ids("cost")[0], u = cid ? this.unit(cid).split("/")[0].trim() : "";
     return String(c.currency || { EUR: "€", USD: "$", GBP: "£", CHF: "CHF", PLN: "zł" }[u.toUpperCase()] || (u && u.length <= 4 ? u : "€"));
   }
   _fmt(t, o) { try { return new Intl.DateTimeFormat(this.locLatn, o).format(new Date(t)); } catch (e) { return ""; } }
   // Everything the card and the exported image show, computed once from the statistics.
   _model() {
     const d = this._ld.data, v = d && !d.error ? d.value : null; if (!v || v.per !== this._period() || v.off !== (this._off || 0)) return null;
-    const n = v.n, z = new Array(2 * n).fill(0), g = v.series[this._id("grid")] || z, ex = v.series[this._id("export")] || z, s = (v.series[this._id("solar")] || z).map((x, i) => Math.max(0, x - ex[i])), c = v.series[this._id("cost")] || null;
-    const sum = (a, from) => a.slice(from, from + n).reduce((p, q) => p + q, 0), price = this._price(), hasSolar = !!this._id("solar");
-    const tot = (from) => { const G = sum(g, from), S = sum(s, from), C = G + S; return { cons: C, solar: S, grid: G, auto: C > 0 ? (S / C) * 100 : null, cost: c ? sum(c, from) : price !== null ? G * price : null }; };
+    const n = v.n, z = new Array(2 * n).fill(0), add = (k) => this._ids(k).reduce((t, id) => (v.series[id] ? t.map((x, i) => x + v.series[id][i]) : t), z);
+    const g = add("grid"), ex = add("export"), s = add("solar").map((x, i) => Math.max(0, x - ex[i])), c = this._ids("cost").length ? add("cost") : null;
+    const sum = (a, from) => a.slice(from, from + n).reduce((p, q) => p + q, 0), price = this._prices(), hasSolar = this._ids("solar").length > 0;
+    const tot = (from) => { const G = sum(g, from), S = sum(s, from), C = G + S; return { cons: C, solar: S, grid: G, auto: C > 0 ? (S / C) * 100 : null, cost: c ? sum(c, from) : price ? this._ids("grid").reduce((t, id, i) => t + (v.series[id] ? sum(v.series[id], from) : 0) * price[i], 0) : null }; };
     const cur = tot(n), prev = tot(0), grid = g.slice(n), solar = s.slice(n), cons = grid.map((x, i) => x + solar[i]), t = v.t.slice(n, 2 * n);
     const lab = (x) => this._fmt(x, v.per === "week" ? { weekday: "short" } : v.per === "month" ? { day: "numeric" } : { month: "short" });
     const long = (x) => this._fmt(x, v.per === "year" ? { month: "long" } : { weekday: "long", day: "numeric", month: "short" });

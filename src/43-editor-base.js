@@ -5,6 +5,9 @@ class SfEditorBase extends HTMLElement {
     // and we do not rebuild, to keep the focus.
     if (j === this._emitted) return;
     this._config = JSON.parse(j);
+    sfNoteEmpty(this._config);
+    // a list written as a single object (`cars: { name: … }`), which the cards accept: shown as a list of one, not lost
+    for (const l of (this.spec && this.spec.lists) || []) { const v = this._config[l.key]; if (!l.keep && sfOneItem(v)) this._config[l.key] = [v]; }
     if (this.spec && this.spec.norm) this.spec.norm(this._config);   // e.g. entities given as text -> objects (the editor list expects objects)
     this._emitted = null;   // an accepted config resets the echo (otherwise going back to an already emitted value would be ignored)
     this._build();
@@ -188,10 +191,11 @@ class SfEditorBase extends HTMLElement {
     // `keep` (the banner's checks): what the editor cannot display is neither lost nor altered, it is shown as a raw row that can be deleted. A single
     // object with an entity is wrapped into a list; any other value that is not a list stays as written until the user adds or deletes something.
     const raw = (x) => !!ls.keep && (!x || typeof x !== "object" || Array.isArray(x));
+    if (ls.keep && sfEmpty(val) && SF_KEPT.has(parent)) SF_KEPT.get(parent).delete(ls.key);   // the banner: an empty `checks` is the same as none
     if (ls.keep && !blank(val)) {
       if (Array.isArray(val)) { if (val.some(blank)) parent[ls.key] = val.filter((x) => !blank(x)); }
       else if (typeof val === "object" && val.entity) parent[ls.key] = [val];
-    } else if (!Array.isArray(val)) parent[ls.key] = [];
+    } else if (!Array.isArray(val)) parent[ls.key] = sfOneItem(val) ? [val] : [];
     else if (val.some((x) => !x || typeof x !== "object")) parent[ls.key] = val.filter((x) => x && typeof x === "object");   // a YAML typo (null, number) must not blank the editor
     const arr = Array.isArray(parent[ls.key]) ? parent[ls.key] : [parent[ls.key]], box = document.createElement("div");
     const changed = () => { parent[ls.key] = arr; onChange(); };

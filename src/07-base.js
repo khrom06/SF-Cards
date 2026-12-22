@@ -223,13 +223,26 @@ class SfBase extends HTMLElement {
   }
   // Toggle an entity according to its domain (script: run).
   toggleCall(id) {
-    const d = (id || "").split(".")[0];
-    // A lock, an alarm panel, a valve and a garage door / gate / door are security matters: toggling them asks for a second press.
-    if (["lock", "alarm_control_panel", "valve"].includes(d) || (d === "cover" && this._riskyCover(id))) return this.call("homeassistant.toggle", { entity_id: id }, this.t("editor.confirm"));
-    if (d === "script") return this.call("script.turn_on", { entity_id: id });
-    if (d === "scene") return this.call("scene.turn_on", { entity_id: id });
-    if (d === "button") return this.call("button.press", { entity_id: id });
-    return this.call(["light", "switch", "fan", "input_boolean", "automation"].includes(d) ? `${d}.toggle` : "homeassistant.toggle", { entity_id: id });
+    const svc = this._toggleSvc(id);
+    if (!svc) return `data-e="${this.esc(id)}"`;   // nothing to toggle blindly: Home Assistant's own dialog
+    // A lock, a valve, a garage door / gate / door (or a group holding one) are security matters: toggling them asks for a second press.
+    return this.call(svc, { entity_id: id }, this._risky(id) ? this.t("editor.confirm") : "");
+  }
+  // The service that toggles an entity. Home Assistant has no `toggle` for a lock nor an alarm panel (homeassistant.toggle ignores them): a lock is locked or unlocked
+  // according to its state; an alarm panel, or a lock that wants a code, has no safe one-tap action: "" = open its dialog.
+  _toggleSvc(id) {
+    const d = String(id || "").split(".")[0], s = this.st(id);
+    if (d === "alarm_control_panel" || (d === "lock" && s && s.attributes && s.attributes.code_format)) return "";
+    if (d === "lock") return s && s.state === "locked" ? "lock.unlock" : "lock.lock";
+    if (d === "script" || d === "scene") return `${d}.turn_on`;
+    if (d === "button" || d === "input_button") return `${d}.press`;
+    return ["light", "switch", "fan", "input_boolean", "automation"].includes(d) ? `${d}.toggle` : "homeassistant.toggle";
+  }
+  // Does switching this entity open or close something that matters for security? A group (`entity_id` attribute) is as risky as its members.
+  _risky(id, depth = 0) {
+    const d = String(id || "").split(".")[0], s = this.st(id), m = s && s.attributes && s.attributes.entity_id;
+    if (["lock", "alarm_control_panel", "valve"].includes(d) || (d === "cover" && this._riskyCover(id))) return true;
+    return depth < 3 && Array.isArray(m) && m.slice(0, 200).some((x) => typeof x === "string" && x !== id && this._risky(x, depth + 1));
   }
   // A cover that is not a shutter, a blind, a curtain…: a garage door, a gate, a door (same rule as the automatic dashboard, src/31-strategy.js).
   _riskyCover(id) { const s = this.st(id); return !!s && !sfHomeCoverList(id, s.attributes && s.attributes.device_class, sfCoverWords(this._hass, id)); }
