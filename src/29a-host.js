@@ -12,7 +12,7 @@
  * gpu_vram: sensor.pc_vram_percent     ram: sensor.pc_ram_percent       ram_used: sensor.pc_ram_gb
  * swap: sensor.pc_swap                 disk: sensor.pc_disk             disk_free: sensor.pc_disk_free
  * net_rx: sensor.pc_rx                 net_tx: sensor.pc_tx             # kB/s (B/s, MB/s and Mbit/s units are converted)
- * wifi: sensor.pc_wifi                 containers: sensor.pc_containers   load: sensor.pc_load   uptime: sensor.pc_uptime  # uptime in hours
+ * wifi: sensor.pc_wifi                 containers: sensor.pc_containers   load: sensor.pc_load   uptime: sensor.pc_uptime  # any duration unit (hours without one), or a boot time
  * power: sensor.pc_power           energy_total: sensor.pc_energy    power_estimate: true   # total draw (W) and energy counter (kWh); "≈" marks an estimate
  * warn: 75   crit: 90                  temp_warn: 75   temp_crit: 88     # colour thresholds (percent / °C)
  */
@@ -43,11 +43,17 @@ class SfHostCard extends SfBase {
   _kbps(id) {
     const n = this.num(id); if (n === null) return null;
     const u = this.unit(id).toLowerCase().replace(/\s/g, "");
-    const f = Object.assign(Object.create(null), { "b/s": 1 / 1024, "kb/s": 1, "mb/s": 1024, "gb/s": 1048576, "kbit/s": 1 / 8, "mbit/s": 128, "gbit/s": 131072 })[u];
+    const f = Object.assign(Object.create(null), { "b/s": 1 / 1024, "kb/s": 1, "mb/s": 1024, "gb/s": 1048576, "kib/s": 1, "mib/s": 1024, "gib/s": 1048576, "bit/s": 1 / 8192, "kbit/s": 1 / 8, "mbit/s": 128, "gbit/s": 131072 })[u];
     return n * (f === undefined ? 1 : f);
   }
   _rate(k) { return k === null ? "—" : k >= 1024 ? `${this.nf(k / 1024, k >= 10240 ? 0 : 1)} MB/s` : `${this.nf(k, k >= 100 ? 0 : 1)} kB/s`; }
-  _uptime(h) { if (h === null) return ""; const d = Math.floor(h / 24), r = Math.floor(h % 24); return d > 0 ? `${d} d ${r} h` : `${r} h`; }
+  // Uptime in hours: a duration in any unit (hours when it has none), or the moment the machine started (Home Assistant's own Uptime and System Monitor sensors).
+  _up(id) {
+    if (!this.ok(id)) return null;
+    const h = this._in(id, SF_UNIT_HOURS); if (h !== null) return h;
+    const t = Date.parse(this.st(id).state); return isFinite(t) && t <= Date.now() ? (Date.now() - t) / 3600000 : null;
+  }
+  _uptime(h) { if (h === null) return ""; const d = Math.floor(h / 24), r = Math.floor(h % 24); const U = sfDurUnits(this.lang); return d > 0 ? `${d} ${U[3]} ${r} ${U[2]}` : `${r} ${U[2]}`; }
   // Short in-memory history of the traffic (the card only keeps what it saw since the page was opened).
   _track(rx, tx) {
     const now = Date.now(), h = this._hist || (this._hist = { t: 0, rx: [], tx: [] });
@@ -72,11 +78,12 @@ class SfHostCard extends SfBase {
       .g .mid { position:absolute; inset:0; display:grid; place-content:center; text-align:center; pointer-events:none; }
       .g .mid b { font-family:Orbitron,sans-serif; font-weight:700; font-size:clamp(18px, 3.4vw, 26px); color:var(--sf-strong); text-shadow:0 0 10px var(--sf-halo); }
       .g .mid b i { font-style:normal; font-size:.5em; opacity:.7; margin-left:1px; }
-      .g .mid span { font-size:12px; letter-spacing:.132em; color:${SF_C.dim}; text-transform:uppercase; margin-top:2px; }
+      .g .mid span { font-size:12px; letter-spacing:0; color:${SF_C.dim}; text-transform:uppercase; margin-top:2px; }
       .g .chips { display:flex; justify-content:center; flex-wrap:wrap; gap:4px; margin-top:4px; min-height:18px; }
       .chip { font-size:12px; padding:1px 8px; border-radius:10px; border:1px solid currentColor; background:rgb(var(--sf-fg-rgb) / .03); }
       .bars { display:grid; gap:9px; margin-top:12px; }
       .bar .top { display:flex; justify-content:space-between; align-items:baseline; font-size:12px; letter-spacing:.084em; text-transform:uppercase; color:${SF_C.dim}; margin-bottom:4px; }
+      .bar .top b, .bar .top small, .net .rw b { unicode-bidi:isolate; } .bar .top b, .net .rw b { direction:ltr; }
       .bar .top b { font-family:Orbitron,sans-serif; font-weight:500; letter-spacing:.04em; font-size:12px; color:var(--sf-strong); text-transform:none; }
       .bar .top small { font-size:12px; letter-spacing:.04em; text-transform:none; margin-left:6px; color:${SF_C.dim}; }
       .bar .tr { height:7px; border-radius:4px; background:rgb(var(--sf-fg-rgb) / .08); overflow:hidden; }
@@ -91,15 +98,15 @@ class SfHostCard extends SfBase {
       .foot3 { display:grid; gap:8px; margin-top:12px; }
       .foot3 > div { padding:7px 8px; border-radius:8px; text-align:center; background:rgb(var(--sf-cyan-rgb) / .04); border:1px solid rgb(var(--sf-cyan-rgb) / .12); }
       .foot3 .v { font-family:Orbitron,sans-serif; font-size:15px; color:var(--sf-strong); margin-top:3px; }
-      .off .g, .off .bars, .off .net, .off .foot3 { filter:grayscale(1); opacity:.45; }
+      .off .g, .off .bars, .off .net, .off .foot3 { filter:grayscale(1); opacity:.72; }
       .off .g .halo { animation:none; }`;
   }
   _gauge(g, w, off) {
     const v = off ? null : this.num(g.e), tone = this._tone(v, g.col), pct = v === null ? 0 : Math.max(0, Math.min(100, v));
     const chips = g.sub.map(([id, u]) => {
       if (!id) return "";
-      const n = off ? null : this.num(id), temp = u === "°C", col = temp ? this._tone(n, SF_C.dim, true) : SF_C.dim;
-      return `<span class="chip click" data-e="${this.esc(id)}" style="color:${col}">${n === null ? "—" : `${this.nf(n, u === "GB" ? 1 : 0)} ${u}`}</span>`;
+      const temp = u === "°C", n = off ? null : u === "GB" ? this._in(id, SF_UNIT_GB) : u === "W" ? this.watts(id) : this.num(id), col = temp ? this._tone(off ? null : this.tempC(id), SF_C.dim, true) : SF_C.dim, un = temp ? this.unit(id) || u : u;
+      return `<span class="chip click" data-e="${this.esc(id)}" style="color:${col}">${n === null ? "—" : `${this.nf(n, u === "GB" ? 1 : 0)} ${this.esc(un)}`}</span>`;
     }).join("");
     const arc = `cx="50" cy="50" r="40" pathLength="100" transform="rotate(135 50 50)"`;
     return `<div class="g click" data-e="${this.esc(g.e)}" style="color:${tone}">
@@ -122,10 +129,10 @@ class SfHostCard extends SfBase {
   render() {
     const c = this._config, off = !this._isOnline(), gs = this._gauges();
     const w = this.width, cols = this.balance(gs.length, 118, 10, w);
-    const up = this.num(c.uptime), rx = off ? null : this._kbps(c.net_rx), tx = off ? null : this._kbps(c.net_tx);
+    const up = c.uptime ? this._up(c.uptime) : null, rx = off ? null : this._kbps(c.net_rx), tx = off ? null : this._kbps(c.net_tx);
     const bars = [
       c.gpu_vram && this._bar("VRAM", c.gpu_vram, "var(--sf-auto)", "", off),
-      c.disk && this._bar(this.t("host.disk"), c.disk, SF_C.cyan, c.disk_free && this.num(c.disk_free) !== null ? this.t("host.free", { v: `${this.nf(this.num(c.disk_free), 0)} ${this.unit(c.disk_free) || "GB"}` }) : "", off),
+      c.disk && this._bar(this.t("host.disk"), c.disk, SF_C.cyan, c.disk_free && this.num(c.disk_free) !== null ? this.t("host.free", { v: `\u2068${this.nf(this.num(c.disk_free), 0)} ${this.unit(c.disk_free) || "GB"}\u2069` }) : "", off),
       c.swap && this._bar("Swap", c.swap, SF_C.amber, "", off),
     ].filter(Boolean);
     let net = "";
@@ -137,7 +144,7 @@ class SfHostCard extends SfBase {
     }
     const chip = (lbl, id, val) => id ? `<div class="click" data-e="${this.esc(id)}"><div class="lbl">${this.esc(lbl)}</div><div class="v">${off ? "—" : val}</div></div>` : "";
     const wifi = c.wifi ? this.num(c.wifi) : null, ct = c.containers ? this.num(c.containers) : null, ld = c.load ? this.num(c.load) : null;
-    const pw = c.power ? this.num(c.power) : null, en = c.energy_total ? this.num(c.energy_total) : null, est = c.power_estimate ? "≈ " : "";
+    const pw = c.power ? this.watts(c.power) : null, en = c.energy_total ? this.kwh(c.energy_total) : null, est = c.power_estimate ? "≈ " : "";
     const foot = [chip(this.t("host.power"), c.power, pw === null ? "—" : `${est}${this.nf(pw, 0)} W`), chip(this.t("host.energy"), c.energy_total, en === null ? "—" : `${est}${this.nf(en, en >= 100 ? 0 : 2)} kWh`), chip(this.t("host.containers"), c.containers, ct === null ? "—" : this.nf(ct, 0)), chip("Wi-Fi", c.wifi, wifi === null ? "—" : `${this.nf(wifi, 0)} dBm`), chip(this.t("host.load"), c.load, ld === null ? "—" : this.nf(ld, 2))].filter(Boolean).join("");
     const nFoot = [c.power, c.energy_total, c.containers, c.wifi, c.load].filter(Boolean).length;
     const pill = `<span class="pill" style="color:${off ? SF_C.greyText : SF_C.green}">${this.esc(this.t(off ? "host.offline" : "host.online"))}</span>`;

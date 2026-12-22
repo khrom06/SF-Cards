@@ -58,9 +58,9 @@ __SF.SF_HOOK.tr = (lang, key) => {
     if (/solar/i.test(text(el))) fail(`${tag}: shows solar although no solar entity is configured`);
     el.remove();
   }
-  // 4. Battery card without entity: it must hide itself.
+  // 4. Battery card without entity: it says what is missing (it used to hide itself: an empty card nobody could find).
   { const el = mount("sf-battery-card", {}, "en"); await wait(40);
-    if (getComputedStyle(el).display !== "none") fail("sf-battery-card without entity: should be hidden"); el.remove(); }
+    if (getComputedStyle(el).display === "none" || !/Card to complete/i.test(el.shadowRoot.textContent)) fail("sf-battery-card without entity: must say what is missing"); el.remove(); }
   // 5. Launcher: a standard HA card opens through the "card helpers".
   window.loadCardHelpers = async () => ({ createCardElement: (c) => { const d = document.createElement("div"); d.className = "std-" + c.type; d.textContent = "STD " + c.type; return d; } });
   { const el = mount("sf-launcher-card", { tiles: [{ name: "Std", hash: "std", card: { type: "vertical-stack", cards: [] } }] }, "en");
@@ -401,7 +401,8 @@ __SF.SF_HOOK.tr = (lang, key) => {
     await run(cc, { ...X("sensor.conn", "SuspendedEV"), ...X("sensor.chg", "off") }, "waiting", "SuspendedEV");
     await run(cc, { ...X("sensor.conn", "charge-done"), ...X("sensor.chg", "off") }, "waiting", "charge-done");
     await run(cc, { ...X("sensor.conn", "Disconnected"), ...X("sensor.chg", "Disconnected") }, "idle", "Disconnected");
-    await run(cc, { ...X("sensor.conn", "unavailable"), ...X("sensor.chg", "unavailable") }, "idle", "unavailable");
+    await run(cc, { ...X("sensor.conn", "unavailable"), ...X("sensor.chg", "unavailable") }, "charging", "unavailable status, but power flows");
+    await run(cc, { ...X("sensor.conn", "unavailable"), ...X("sensor.chg", "unavailable"), "sensor.ev": U(0, "W") }, "idle", "unavailable");
     await run({ ...cc, charging_states: ["Zorglub"] }, { ...X("sensor.conn", "on"), ...X("sensor.chg", "zorglub") }, "charging", "états personnalisés");
     await run({ connected: "sensor.conn", power: "sensor.ev" }, { ...X("sensor.conn", "off"), "sensor.ev": U(3000, "W") }, "charging", "puissance en secours");
     await run({ connected: "sensor.conn", power: "sensor.ev" }, { ...X("sensor.conn", "connected"), "sensor.ev": U(0, "W") }, "waiting", "branché sans puissance"); }
@@ -1614,7 +1615,7 @@ __SF.SF_HOOK.tr = (lang, key) => {
     if (!v1.shadowRoot.querySelector(".hud")) fail("validation: a card with warnings must still render"); v1.remove(); v2.remove();
     // editor banner
     const ed = document.createElement("sf-health-card-editor"); ed.hass = HASS(base, "fr"); ed.setConfig({ title: "x", checkz: [] }); document.body.appendChild(ed); await wait(30);
-    const wb = ed.shadowRoot.querySelector(".warnings"); if (!wb || wb.hidden || !/did you mean 'checks'/.test(wb.textContent)) fail("validation: the editor must show a warning banner for a probable typo"); ed.remove(); }
+    const wb = ed.shadowRoot.querySelector(".warnings"); if (!wb || wb.hidden || !/« checks »/.test(wb.textContent)) fail("validation: the editor must show a warning banner for a probable typo"); ed.remove(); }
   // 5p. Theme tokens in SVG: a var() in a presentation attribute is copied into the inline style (works in every engine) after each render.
   { const el = mount("sf-battery-card", { soc: "sensor.bat_soc", power: "sensor.bat_p" }, "en"); await wait(50);
     const circles = [...el.shadowRoot.querySelectorAll("[stroke],[fill]")].filter((x) => /var\(/.test(x.getAttribute("stroke") || "") || /var\(/.test(x.getAttribute("fill") || ""));
@@ -1823,7 +1824,9 @@ __SF.SF_HOOK.tr = (lang, key) => {
     el.remove();
     let bad = 0; const hb = { ...HASS(base, "en"), callApi: async () => { bad++; throw new Error("down"); } };
     const e2 = document.createElement("sf-agenda-card"); e2.setConfig({ calendars: ["calendar.ag_family"] }); document.body.appendChild(e2); e2.hass = hb; await wait(40); for (let i = 0; i < 30; i++) e2.hass = hb; await wait(40);
-    if (bad !== 1) fail("agenda: a failing calendar must not be retried in bursts (got " + bad + ")"); if (!/Nothing planned/.test(e2.shadowRoot.textContent)) fail("agenda: an empty agenda says so"); e2.remove();
+    if (bad !== 1) fail("agenda: a failing calendar must not be retried in bursts (got " + bad + ")"); if (/Nothing planned/.test(e2.shadowRoot.textContent)) fail("agenda: a calendar that does not answer is not an empty agenda"); e2.remove();
+    const e3 = document.createElement("sf-agenda-card"); e3.setConfig({ calendars: ["calendar.ag_family"] }); document.body.appendChild(e3); e3.hass = { ...HASS(base, "en"), callApi: async () => [] }; await wait(40);
+    if (!/Nothing planned/.test(e3.shadowRoot.textContent)) fail("agenda: an empty agenda says so"); e3.remove();
     for (const b of [{ calendars: 5 }, { calendars: [null, 5, { entity: 3 }], timers: "timer.none" }, { timers: ["timer.ag_oven"], days: "x", max: -1 }]) { try { const x = document.createElement("sf-agenda-card"); x.setConfig(b); document.body.appendChild(x); x.hass = ha; await wait(20); if (/undefined|NaN|\[object/.test(x.shadowRoot.textContent)) fail("agenda: suspicious text with " + JSON.stringify(b)); x.remove(); } catch (err) { fail("agenda: throws with " + JSON.stringify(b)); } }
   }
   // 5x. Report card: totals, comparison, solar = production − export, periods, devices, facts, image, failures without bursts.
@@ -1841,7 +1844,7 @@ __SF.SF_HOOK.tr = (lang, key) => {
     else { if (Math.round(M.cur.cost) !== 14 || Math.round(M.cur.auto) !== 38) fail("report: cost 14 and autonomy 38 % expected");
       if (M.devs.length !== 1 || M.devs[0].name !== "Car" || Math.round(M.devs[0].v) !== 35 || Math.round(M.rest) !== 77) fail("report: device ranking and the rest: " + JSON.stringify([M.devs, M.rest]));
       if (M.hl.length !== 3) fail("report: three facts expected (" + M.hl.length + ")"); }
-    const t = el.shadowRoot.textContent; if (!/112 kWh/.test(t) || !/−38 %/.test(t) || !/14[.,]00/.test(t) || !/−14[.,]00/.test(t)) fail("report: KPIs with their comparison (112 kWh, −38 %, 14.00, −14.00): " + t.replace(/\s+/g, " ").slice(0, 260));
+    const t = el.shadowRoot.textContent; if (!/112 kWh/.test(t) || !/−38 %/.test(t) || !/14[.,]00/.test(t) || !/−12[.,]00/.test(t)) fail("report: KPIs with their comparison, today left out of it (112 kWh, −38 %, 14.00, −12.00): " + t.replace(/\s+/g, " ").slice(0, 260));
     if (el.shadowRoot.querySelectorAll(".bars .col").length !== 7) fail("report: one bar per day of the week");
     const cv = el._draw(); if (!cv || cv.width !== 1080 || cv.height !== 1350 || cv.toDataURL("image/png").length < 5000) fail("report: the exported image must be drawn (1080 x 1350)");
     el.shadowRoot.querySelector('[data-per="month"]').click(); await wait(80);
@@ -1997,7 +2000,7 @@ __SF.SF_HOOK.tr = (lang, key) => {
         const fn = got("sf-fan-card").map((x) => x.entity); if (fn.join() !== "fan.ceiling") fail(`family: one fan card per visible fan: ${fn}`);
         if (got("sf-todo-card").map((x) => x.entity).join() !== "todo.shopping") fail("family: to-do card on the home view");
         const off = await Strat.generate({ family: false }, hF); if (collect(off, (x) => typeof x.type === "string" && tags.includes(x.type.slice(7))).length) fail("family: family: false leaves them out");
-        const th = await Strat.generate({ family: true, theme: "light", look: "calm" }, hF), hb = collect(th, (x) => x.type === "custom:sf-heartbeat-card")[0]; if (!hb || hb.theme !== "light" || "look" in hb) fail("family: only the theme is passed on");
+        const th = await Strat.generate({ family: true, theme: "light", look: "calm" }, hF), hb = collect(th, (x) => x.type === "custom:sf-heartbeat-card")[0]; if (!hb || hb.theme !== "light" || hb.look !== "calm") fail("family: the theme and the look are passed on");
       }
       for (const bad of [[null, null], [undefined, {}], ["x", { states: {} }], [{ areas: 5, views: 7, energy: "x", report: [] }, { states: { "light.a": { state: "on", attributes: {} } }, callWS: async () => { throw new Error("no energy"); } }], [{}, { states: null, areas: null }]]) {
         try { const r = await Strat.generate(bad[0], bad[1]); if (!r || !Array.isArray(r.views) || !r.views.length) fail("strategy: must always return at least one view"); } catch (err) { fail("strategy: generate() threw: " + err.message); } }

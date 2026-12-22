@@ -10,6 +10,7 @@
  *     invert: false
  *     ok_state: "on"    # binary: state considered OK
  *     unit: "°C"        # force the unit
+ *     # duration: seconds, or the unit the sensor declares (ms, s, min, h, d); warn / max are in the sensor's own unit
  */
 class SfMachinesCard extends SfBase {
   defaults() { return { tiles: [] }; }
@@ -41,10 +42,9 @@ class SfMachinesCard extends SfBase {
         const t0 = now - h * 3600000, r = await this._hass.callWS({ type: "history/history_during_period", start_time: new Date(t0).toISOString(), end_time: new Date(now).toISOString(),
           entity_ids: [...ids], include_start_time_state: true, significant_changes_only: false, minimal_response: true, no_attributes: true });
         for (const id of ids) {
-          const raw = (r && Array.isArray(r[id]) ? r[id] : []).map((x) => [typeof x.lu === "number" ? x.lu * 1000 : typeof x.lc === "number" ? x.lc * 1000 : Date.parse(x.last_updated || x.last_changed || ""), parseFloat(x.s ?? x.state)])
-            .filter((q) => isFinite(q[0]) && isFinite(q[1])).sort((a, b) => a[0] - b[0]).map(([t, v]) => [Math.max(t, t0), v]);
-          if (raw.length && raw[raw.length - 1][0] < now) raw.push([now, raw[raw.length - 1][1]]);   // a stable entity gets a flat line up to now
-          pts[`${id}@${h}`] = { t0, t1: now, p: sfTrendReduce(raw, t0, now, 48) };
+          const raw = (r && Array.isArray(r[id]) ? r[id] : []).map(sfHistPoint).filter((q) => isFinite(q[0])).sort((a, b) => a[0] - b[0]).map(([t, v]) => [Math.max(t, t0), v]);
+          if (raw.length && raw[raw.length - 1][1] !== null && raw[raw.length - 1][0] < now) raw.push([now, raw[raw.length - 1][1]]);   // a stable entity gets a flat line up to now
+          pts[`${id}@${h}`] = { t0, t1: now, p: sfTrendReduce(raw, t0, now, 48).filter((q) => q[1] !== null) };
         }
       }
       return pts;
@@ -68,7 +68,7 @@ class SfMachinesCard extends SfBase {
       .tile .u { font-size:12px; color:${SF_C.dim}; margin-left:3px; }
       .bar { height:3px; margin-top:8px; border-radius:2px; background:rgb(var(--sf-fg-rgb) / .07); overflow:hidden; }
       .bar i { display:block; height:100%; border-radius:2px; transition: width 1s; }
-      .led { position:absolute; top:10px; right:10px; width:7px; height:7px; border-radius:50%; }
+      .led { position:absolute; top:10px; inset-inline-end:10px; width:7px; height:7px; border-radius:50%; }
       .spk { display:block; width:100%; height:22px; margin-top:8px; }
       .spk path { fill:none; stroke-width:1.6; stroke-linejoin:round; stroke-linecap:round; vector-effect:non-scaling-stroke; }
       .spk .sa { stroke:none; opacity:.14; }
@@ -78,8 +78,8 @@ class SfMachinesCard extends SfBase {
       @keyframes beat { from { stroke-dashoffset:260; } to { stroke-dashoffset:0; } }`;
   }
   _dur(sec) {
-    const h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60);
-    return h ? `${h}h${String(m).padStart(2, "0")}` : `${m} min`;
+    const t = Math.round(sec / 60), h = Math.floor(t / 60), m = t % 60;   // rounded first: 7199 s is 2h00, not 1h60
+    const U = sfDurUnits(this.lang); return h ? `${h}${U[2]}${String(m).padStart(2, "0")}` : `${m} ${U[1]}`;
   }
   _tile(t) {
     const id = t.entity, kind = t.kind || "value";
@@ -88,7 +88,7 @@ class SfMachinesCard extends SfBase {
       const tm = this.timerInfo(t.timer), dead = !this.ok(id);
       const on = tm.actif || this.isOn(id), col = dead ? SF_C.grey : on ? (t.color || SF_C.cyan) : SF_C.grey;
       const act = tm.actif && t.stop ? this.call("homeassistant.turn_off", { entity_id: t.stop }, this.t("common.stop")) : this.toggleCall(id);
-      const txt = dead ? "—" : tm.actif ? (tm.reste === null ? "ON" : `${tm.reste} min`) : on ? "ON" : "OFF";
+      const txt = dead ? "—" : tm.actif ? (tm.reste === null ? this.t("console.on") : `${tm.reste} ${sfDurUnits(this.lang)[1]}`) : this.t(on ? "console.on" : "console.off");
       return `<div class="tile" ${act} style="cursor:pointer">
         <span class="led" style="background:${this.esc(col)};box-shadow:0 0 6px ${this.esc(col)}"></span>
         <div class="lbl">${this.esc(t.label)}</div><div class="v" style="color:${this.esc(dead ? SF_C.greyText : "var(--sf-strong)")}">${txt}</div></div>`;
@@ -99,13 +99,13 @@ class SfMachinesCard extends SfBase {
       col = SF_C.green;
       if (kind === "binary") {
         const good = s.state === (t.ok_state || "on");
-        v = good ? "OK" : (t.bad_text || "KO"); col = good ? SF_C.green : SF_C.red;
+        v = good ? "OK" : (t.bad_text || this.t("common.problem")); col = good ? SF_C.green : SF_C.red;
       } else if (kind === "duration" && n !== null) {
-        v = this._dur(n); pct = t.max ? Math.min(100, (n / t.max) * 100) : null;
+        v = this._dur((this._in(id, SF_UNIT_HOURS) ?? 0) * (sfOwn(SF_UNIT_HOURS, this.unit(id).trim().toLowerCase()) === undefined ? 1 : 3600)); pct = t.max ? Math.min(100, (n / t.max) * 100) : null;
         if (t.warn !== undefined && n < t.warn) col = SF_C.amber;
       } else if (kind === "timestamp") {
         const d = new Date(s.state);
-        v = isNaN(d) ? s.state : d.toLocaleString(this.locLatn, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+        v = isNaN(d) ? s.state : this.dt(d, { weekday: "short", hour: "2-digit", minute: "2-digit" });
         col = SF_C.cyan;
       } else if (kind === "text" || n === null) {
         v = t.map && Object.prototype.hasOwnProperty.call(t.map, s.state) && t.map[s.state] ? t.map[s.state] : s.state;

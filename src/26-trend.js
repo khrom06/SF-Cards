@@ -14,15 +14,31 @@
  */
 const SF_TREND_COLORS = [SF_C.cyan, SF_C.amber, SF_C.green, "var(--sf-auto)", "var(--sf-heat)", "var(--sf-cool)", "var(--sf-pink)", "var(--sf-yellow)"];
 const SF_TREND_MAX_SERIES = 8, SF_TREND_POINTS = 240;
-// Reduces a series [[t, v], …] to at most n points (mean per time slice); empty slices are simply absent from the curve.
+// Reduces a series [[t, v], …] (sorted) to at most n time slices: the lowest and the highest point of each one, where they really happened, so that a short peak is drawn
+// and counted at its true height (a mean would flatten it). A point whose value is null is a hole (the entity did not answer): it is kept, as one [t, null], when it lasts
+// more than a slice; the last value before it is held until the hole starts.
 function sfTrendReduce(pts, t0, t1, n = SF_TREND_POINTS) {
   const span = t1 - t0; if (!(span > 0) || !pts.length) return [];
-  const sum = new Float64Array(n), cnt = new Uint32Array(n);
-  for (const [t, v] of pts) { if (t < t0 || t > t1) continue; const i = Math.min(n - 1, Math.floor(((t - t0) / span) * n)); sum[i] += v; cnt[i]++; }
-  const out = [];
-  for (let i = 0; i < n; i++) if (cnt[i]) out.push([t0 + ((i + 0.5) / n) * span, sum[i] / cnt[i]]);
+  n = Math.max(1, Math.floor(n / 2));   // two points (lowest, highest) are kept per slice: `n` stays the maximum number of points
+  const out = [], slice = span / n; let cur = -1, lo = null, hi = null, last = null;
+  const flush = () => { if (!lo) return; if (lo === hi) out.push(lo); else out.push(...(lo[0] < hi[0] ? [lo, hi] : [hi, lo])); lo = hi = null; };
+  for (let k = 0; k < pts.length; k++) {
+    const p = pts[k], t = p[0], v = p[1]; if (t < t0 || t > t1) continue;
+    if (v === null) {
+      let j = k + 1; while (j < pts.length && pts[j][1] === null) j++;
+      const end = j < pts.length ? pts[j][0] : t1;
+      if (end - t >= slice) { flush(); cur = -1; if (last) { const o = out[out.length - 1]; if (o && t > o[0]) out.push([t, last[1]]); } out.push([t, null]); last = null; }
+      k = j - 1; continue;
+    }
+    const i = Math.min(n - 1, Math.floor((t - t0) / slice));
+    if (i !== cur) { flush(); cur = i; }
+    if (!lo || v < lo[1]) lo = p; if (!hi || v > hi[1]) hi = p;
+    last = p;
+  }
+  flush();
   return out;
 }
+const sfVals = (pts) => pts.filter((p) => p[1] !== null).map((p) => p[1]);   // the values of a curve, holes left out
 class SfTrendCard extends SfBase {
   defaults() { return { hours: 24, ranges: [6, 24, 168], layout: "auto", height: 150, series: [] }; }
   _series() { return (Array.isArray(this._config.series) ? this._config.series : []).filter((s) => s && typeof s.entity === "string" && /^[a-z0-9_]+\.[a-z0-9_]+$/i.test(s.entity)).slice(0, SF_TREND_MAX_SERIES); }
@@ -42,7 +58,7 @@ class SfTrendCard extends SfBase {
   _pts(i, d) {
     const s = this._series()[i]; if (!s) return [];
     const f = this._factor(s), raw = this._pts0(s, d);
-    return f === 1 ? raw : raw.map(([t, v]) => [t, v * f]);
+    return f === 1 ? raw : raw.map(([t, v]) => [t, v === null ? null : v * f]);
   }
   // `factor` multiplies the values (e.g. 1000 to compare a kW sensor with a forecast in W); ignored if not a finite non-zero number.
   _factor(s) { const f = Number(s.factor); return isFinite(f) && f !== 0 ? f : 1; }
@@ -67,35 +83,39 @@ class SfTrendCard extends SfBase {
     const ser = this._series();
     if (!ser.length || !this._hass || !this._hass.callWS) return;
     const key = this._keyNow(), hrs = this._hours(), W = this._win(Date.now());
-    const ran = await this._ld.run(key, () => this._fetch(ser, hrs, W), { ttl: hrs > 48 ? 600000 : 120000, force, fallback: () => ({ t0: W.t0, t1: W.t1, pts: {} }) });
+    const ran = await this._ld.run(key, () => this._fetch(ser, hrs, W), { ttl: hrs > 48 ? 600000 : 120000, force, fallback: () => ({ t0: W.t0, t1: W.t1, pts: {}, ext: {} }) });
     if (ran && this._keyNow() !== key) this._load();   // the range changed while loading
   }
   async _fetch(ser, hrs, W) {
-    const { t0, t1, tEnd } = W, ids = [...new Set(ser.filter((s) => !this._attr(s)).map((s) => s.entity))], out = {}, stat = {};
+    const { t0, t1, tEnd } = W, ids = [...new Set(ser.filter((s) => !this._attr(s)).map((s) => s.entity))], out = {}, stat = {}, ext = {};
     const ISO = (t) => new Date(t).toISOString();
     if (hrs > 48 && !W.today && ids.length) {
       try {
-        const r = await this._hass.callWS({ type: "recorder/statistics_during_period", start_time: ISO(t0), end_time: ISO(tEnd), statistic_ids: ids, period: hrs > 336 ? "day" : "hour", types: ["mean"] });
-        for (const id of ids) { out[id] = (r && Array.isArray(r[id]) ? r[id] : []).map((q) => [typeof q.start === "number" ? q.start : Date.parse(q.start), Number(q.mean)]).filter((p) => isFinite(p[0]) && isFinite(p[1])); stat[id] = out[id].length > 0; }
+        const r = await this._hass.callWS({ type: "recorder/statistics_during_period", start_time: ISO(t0), end_time: ISO(tEnd), statistic_ids: ids, period: hrs > 336 ? "day" : "hour", types: ["mean", "min", "max"] });
+        // Home Assistant sends `mean: null` for a meter (it has a sum, no mean) as soon as another entity of the request has one: null is "no value", never 0.
+        const num = (v) => (v === null || v === undefined ? NaN : Number(v));
+        for (const id of ids) {
+          const q = (r && Array.isArray(r[id]) ? r[id] : []).map((x) => ({ t: typeof x.start === "number" ? x.start : Date.parse(x.start), v: num(x.mean), lo: num(x.min), hi: num(x.max) })).filter((x) => isFinite(x.t) && isFinite(x.v));
+          q.sort((a, b) => a.t - b.t);   // a missing period is a hole, not a straight line (1.6: a day can last 25 hours)
+          const step = hrs > 336 ? 86400000 : 3600000; out[id] = q.flatMap((x, k) => (k && x.t - q[k - 1].t > 1.6 * step ? [[q[k - 1].t + step, null], [x.t, x.v]] : [[x.t, x.v]])); stat[id] = q.length > 0;
+          if (q.length) { let lo = Infinity, hi = -Infinity; for (const x of q) { lo = Math.min(lo, isFinite(x.lo) ? x.lo : x.v); hi = Math.max(hi, isFinite(x.hi) ? x.hi : x.v); } ext[id] = [lo, hi]; }   // the curve is the mean, the legend gives the true extremes
+        }
       } catch (e) { /* fall back to the history below */ }
     }
     const missing = ids.filter((id) => !out[id] || !out[id].length);
     if (missing.length) {
       const r = await this._hass.callWS({ type: "history/history_during_period", start_time: ISO(t0), end_time: ISO(tEnd), entity_ids: missing,
         include_start_time_state: true, significant_changes_only: false, minimal_response: true, no_attributes: true });
-      for (const id of missing) out[id] = (r && Array.isArray(r[id]) ? r[id] : []).map((x) => {
-        const t = typeof x.lu === "number" ? x.lu * 1000 : typeof x.lc === "number" ? x.lc * 1000 : Date.parse(x.last_updated || x.last_changed || "");
-        return [t, parseFloat(x.s ?? x.state)];
-      }).filter((p) => isFinite(p[0]) && isFinite(p[1]));
+      for (const id of missing) out[id] = (r && Array.isArray(r[id]) ? r[id] : []).map(sfHistPoint).filter((p) => isFinite(p[0]));
     }
-    // A stable series has only one point (its state at the start of the window): its last value is extended up to now to draw a line
-    // (valid for the history, where the state persists; not for hourly statistics). A point before the start is brought back to the start.
+    // A stable series has only one point (its state at the start of the window): its last value is extended up to now to draw a line,
+    // unless the entity no longer answers (valid for the history, where the state persists; not for hourly statistics). A point before the start is brought back to the start.
     const pts = {}; for (const id of ids) {
       const raw = (out[id] || []).sort((a, b) => a[0] - b[0]).map(([t, v]) => [Math.max(t, t0), v]);
-      if (raw.length && !stat[id] && raw[raw.length - 1][0] < tEnd) raw.push([tEnd, raw[raw.length - 1][1]]);
+      if (raw.length && !stat[id] && raw[raw.length - 1][1] !== null && raw[raw.length - 1][0] < tEnd) raw.push([tEnd, raw[raw.length - 1][1]]);
       pts[id] = sfTrendReduce(raw, t0, t1);
     }
-    return { t0, t1, pts };
+    return { t0, t1, pts, ext };
   }
   // Colour of each series: the one from the config, otherwise the first palette hue not already taken by a series (no duplicates).
   _cols(ser) {
@@ -104,7 +124,7 @@ class SfTrendCard extends SfBase {
   }
   _rangeLabel(h) { return h === "today" ? this.t("common.today") : h >= 48 && h % 24 === 0 ? this.t("trend.n_d", { n: h / 24 }) : this.t("common.n_h", { n: h }); }
   _fmtT(t, long) {
-    try { return new Intl.DateTimeFormat(this.locLatn, long ? { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" } : { hour: "2-digit", minute: "2-digit" }).format(new Date(t)); } catch (e) { return ""; }
+    try { return this.dt(t, long ? { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" } : { hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; }
   }
   css() {
     return `
@@ -138,7 +158,7 @@ class SfTrendCard extends SfBase {
     const cols = this._cols(ser), units = ser.map((s) => s.unit || (this._attr(s) ? "" : this.unit(s.entity))), same = units.every((u) => u === units[0]);
     const comb = c.layout === "combined" || (c.layout !== "separate" && (same || ser.some((s) => s.axis === "right")));
     const btn = this._ranges().map((r) => `<button class="rg ${r === this._range() ? "on" : ""}" data-rg="${this.esc(r)}">${this.esc(this._rangeLabel(r))}</button>`).join("");
-    const any = d && ser.some((s, i) => this._pts(i, d).length);
+    const any = d && ser.some((s, i) => sfVals(this._pts(i, d)).length);
     let body;
     if (!d || !any) body = `<div class="empty">${this.esc(this.t(d && !this._ld.busy ? "Aucune donnée" : "Chargement…"))}</div>`;
     else {
@@ -146,11 +166,11 @@ class SfTrendCard extends SfBase {
       const groups = comb ? [ser.map((s, i) => i)] : ser.map((s, i) => [i]);
       const W = 600, X = (t) => ((t - d.t0) / (d.t1 - d.t0)) * W;
       const html = groups.map((idx) => {
-        const all = idx.flatMap((i) => this._pts(i, d).map((p) => p[1]));
+        const all = idx.flatMap((i) => sfVals(this._pts(i, d)));
         if (!all.length) return "";
         // Two scales only if some series are marked `axis: right` AND others are not (otherwise a single one, on the left).
         const R = idx.filter((i) => ser[i].axis === "right"), L = idx.filter((i) => ser[i].axis !== "right"), two = R.length > 0 && L.length > 0;
-        const scale = (ids) => { const v = ids.flatMap((i) => this._pts(i, d).map((p) => p[1])); if (!v.length) return null;
+        const scale = (ids) => { const v = ids.flatMap((i) => sfVals(this._pts(i, d))); if (!v.length) return null;
           let lo = Math.min(...v), hi = Math.max(...v); if (hi - lo < 1e-9) { lo -= 1; hi += 1; } const pad = (hi - lo) * 0.08; return { lo: lo - pad, hi: hi + pad, pad }; };
         const sc = two ? { L: scale(L), R: scale(R) } : { L: scale(idx), R: null };
         const dgOf = (ids) => (ids.length === 1 && Number.isFinite(Number(ser[ids[0]].digits)) ? Number(ser[ids[0]].digits) : 1);
@@ -158,8 +178,10 @@ class SfTrendCard extends SfBase {
           const col = cols[i], pts = this._pts(i, d), S = two && ser[i].axis === "right" ? sc.R : sc.L;
           if (!pts.length || !S) return "";
           const Y = (v) => H - ((v - S.lo) / (S.hi - S.lo)) * H;
-          const path = pts.map(([t, v], k) => `${k ? "L" : "M"}${X(t).toFixed(1)} ${Y(v).toFixed(1)}`).join("");
-          const area = idx.length === 1 && pts.length > 1 && !this._attr(ser[i]) ? `<path class="ar" d="${path}L${X(pts[pts.length - 1][0]).toFixed(1)} ${H}L${X(pts[0][0]).toFixed(1)} ${H}Z" fill="${this.esc(col)}"/>` : "";
+          // one piece of curve per stretch without a hole
+          const runs = [[]]; for (const p of pts) { if (p[1] === null) { if (runs[runs.length - 1].length) runs.push([]); } else runs[runs.length - 1].push(p); }
+          const draw = (r) => r.map(([t, v], k) => `${k ? "L" : "M"}${X(t).toFixed(1)} ${Y(v).toFixed(1)}`).join(""), real = runs.filter((r) => r.length), path = real.map(draw).join("");
+          const area = idx.length === 1 && pts.length > 1 && !this._attr(ser[i]) ? `<path class="ar" d="${real.map((r) => `${draw(r)}L${X(r[r.length - 1][0]).toFixed(1)} ${H}L${X(r[0][0]).toFixed(1)} ${H}Z`).join("")}" fill="${this.esc(col)}"/>` : "";
           return `${area}<path class="ln2" d="${path}" stroke="${this.esc(col)}"${this._attr(ser[i]) ? ' stroke-dasharray="7 5" opacity=".85"' : ""}/>`;
         }).join("");
         this._plots.push({ idx, d });
@@ -177,7 +199,7 @@ class SfTrendCard extends SfBase {
     }
     const lg = ser.map((s, i) => {
       const col = cols[i], st = this.st(s.entity), nm = s.name || this.entityName(s.entity);
-      const pts = d ? this._pts(i, d) : [], vs = pts.map((p) => p[1]), dg = Number.isFinite(Number(s.digits)) ? Number(s.digits) : 1, u = units[i];
+      const pts = d ? this._pts(i, d).filter((p) => p[1] !== null) : [], x0 = d && !this._attr(s) && d.ext ? d.ext[s.entity] : null, vs = x0 ? x0.map((v) => v * this._factor(s)) : pts.map((p) => p[1]), dg = Number.isFinite(Number(s.digits)) ? Number(s.digits) : 1, u = units[i];
       // value now: the entity's state, or for an attribute series the point nearest to now
       let cur = this._attr(s) ? null : this.num(s.entity); if (cur !== null) cur *= this._factor(s);
       if (this._attr(s) && pts.length) { const nw = Date.now(); let b = pts[0]; for (const p of pts) if (Math.abs(p[0] - nw) < Math.abs(b[0] - nw)) b = p; cur = Math.abs(b[0] - nw) <= 3600000 ? b[1] : null; }
@@ -203,7 +225,7 @@ class SfTrendCard extends SfBase {
           const pts = this._pts(i, P.d); if (!pts.length) continue;
           let best = pts[0]; for (const p of pts) if (Math.abs(p[0] - t) < Math.abs(best[0] - t)) best = p;
           const dg = Number.isFinite(Number(ser[i].digits)) ? Number(ser[i].digits) : 1;
-          lines.push(`${P.idx.length > 1 ? (ser[i].name || ser[i].entity) + " : " : ""}${this.nf(best[1], dg)}`);
+          lines.push(`${P.idx.length > 1 ? (ser[i].name || ser[i].entity) + " : " : ""}${best[1] === null ? "—" : this.nf(best[1], dg)}`);
         }
         cur.style.left = `${f * 100}%`; ro.textContent = lines.join("\n"); el.classList.add("hov");
       };

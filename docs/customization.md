@@ -11,13 +11,13 @@ Everything that applies to every SF card: the visual editor, languages, light th
 - **Dynamic layouts** — the energy card re‑flows by itself for 2 or 12 devices, on a phone, a wall tablet or a wide desktop dashboard; idle devices can be hidden automatically and the number of displayed devices is capped.
 - **Eleven languages** — English, French, Spanish, German, Dutch, Italian, Portuguese, Polish, Russian, Chinese and Arabic (right-to-left), picked automatically from each user's Home Assistant profile (English for any other language).
 - **Light or dark** — dark neon by default; `theme: light` or `auto` (follows the Home Assistant theme) per card, or once for all cards with a CSS variable.
-- **Accessible** — keyboard and screen-reader friendly (real buttons, focus ring, Enter / Space), respects *reduce motion*, alert levels are spelled out, popups are proper dialogs.
+- **Accessible** — keyboard and screen-reader friendly (real buttons, focus ring, Enter / Space), animations can be switched off, alert levels are spelled out, popups are proper dialogs.
 - **No dependencies, no external resources** — one JavaScript file plus one small file per extra language, loaded only by the people who use it; the two fonts are embedded (SIL OFL).
 - **Safe by design** — a missing, `unknown` or `unavailable` entity shows a grey "—" / "no data", never a fake "OK".
 
 ## Visual editor
 
-Edit a dashboard, open any SF card and switch to the **visual editor**. **Every SF card has one** — to our knowledge SF Cards is the only collection where all the cards can be set up by clicking, with no YAML:
+Edit a dashboard, open any SF card and switch to the **visual editor**. **Every SF card has one** — to our knowledge SF Cards is the only collection where all the cards can be set up by clicking, and almost everything can be done there; the few advanced options that still need a little YAML are named as such:
 
 - fields are real Home Assistant pickers (entities filtered by domain, icons, numbers, toggles);
 - **Help in the editor** (robots card first, the other cards follow): a short sentence under each option says what it does, and the **? Help** button at the top opens a help page for that card in your browser, in your language. The link only carries the card name and the language, nothing about your home (like any web page, it is served by GitHub Pages, which sees the visit). You can also open it yourself: [Robots card help](https://khrom06.github.io/SF-Cards/help.html?card=sf-robots-card) (use the *Language* menu to switch);
@@ -67,22 +67,34 @@ theme: light                  # dark (default) | light | auto
 - The wall-panel card (`sf-ns-card`) is dark-only by design (always-on screen).
 - No filter is involved any more, so animations cost the same in both themes.
 
-## Look and accent
+<a id="look-and-accent"></a>
+
+## Look, accent and animations
 
 <p align="center"><img src="../assets/looks.png" alt="The same room card: neon, calm dark, calm light, amber accent, pink accent on light" width="820"></p>
 
-Two options work on **every** card, without changing its layout:
+Three options work on **every** card, without changing its layout:
 
 ```yaml
 type: custom:sf-room-card     # any SF card
 look: calm                    # neon (default) | calm
 accent: amber                 # amber | green | pink | red | any #rrggbb colour
+motion: off                   # on (default) | off: no animation at all
 ```
 
 - **`look: calm`** keeps the layout, fonts and colours but removes the glow, the corner brackets, the scan lines and the blinking dot. It reads better on a wall screen at night and sits well next to standard Home Assistant or Mushroom cards. Combine it with `theme: light` for a plain light card.
 - **`accent`** replaces the main cyan. The four presets follow the dark and light palettes (readable in both); a custom `#rrggbb` is used as is.
-- **Set them once for every card**: add `sf-look: calm` and / or `sf-accent: amber` to your Home Assistant theme (like `sf-theme`), then leave the options out of the cards. An option set on a card always wins.
-- Both are in the visual editor of every card ("Style" and "Accent colour").
+- **`motion: off`** stops every animation. Useful on an old wall tablet (animations are most of what the cards cost at rest), or if movement bothers you. The *reduce motion* setting of your device is followed anyway.
+- **Set them once for every card**, with your Home Assistant theme. An option set on a card always wins. No theme file yet? Setting the option on each card is easier. If you have one (in `/config/themes/`), add the lines under its name, then run the action **Reload themes** (**Tools → Actions**):
+
+  ```yaml
+  My theme:
+    sf-theme: light        # dark | light | auto
+    sf-look: calm
+    sf-accent: amber
+    sf-motion: "off"       # with the quotes
+  ```
+- The three options are in the visual editor of every card ("Style", "Animations" and "Accent colour").
 - `sf-radiators-card` already had an `accent` option (the colour of the radiators): it keeps that meaning there; use the theme variable to recolour its frame.
 
 ## Layout
@@ -99,7 +111,7 @@ The cards **adapt their arrangement to the room you give them** (their own width
 
 ## Accessibility
 
-Everything clickable is a real button for keyboards and screen readers (role, focus ring, **Enter / Space**, a name read aloud, `aria-pressed` on selectors). Popups are dialogs: the focus moves in and comes back, **Esc** closes. Alert levels are spelled out ("critical", "warning") instead of relying on colour alone. With *reduce motion* enabled in your system, animations are switched off, and touch screens get larger tap targets.
+Everything clickable is a real button for keyboards and screen readers (role, focus ring, **Enter / Space**, a name read aloud, `aria-pressed` on selectors). Popups are dialogs: the focus moves in and comes back, **Esc** closes. Alert levels are spelled out ("critical", "warning") instead of relying on colour alone. If your phone or computer is set to *reduce motion* (in its accessibility settings), the animations stop by themselves; you can also stop them on one card (visual editor → **Animations** → *Off*). Touch screens get larger tap targets.
 
 ## Numbers
 

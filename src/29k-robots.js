@@ -213,12 +213,12 @@ class SfRobotsCard extends SfBase {
         <circle cx="32" cy="32" r="${R}" fill="none" stroke="rgb(var(--sf-fg-rgb) / .14)" stroke-width="6"></circle>
         <circle cx="32" cy="32" r="${R}" fill="none" stroke="${this.esc(i.low ? SF_C.amber : SF_C.cyan)}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${this.esc(dash.toFixed(1))} ${this.esc(C.toFixed(1))}" transform="rotate(-90 32 32)"></circle>
         <text x="32" y="37" text-anchor="middle" font-size="14" fill="${this.esc(SF_C.text)}" font-family="Orbitron,sans-serif">${this.esc(i.bat === null ? "—" : this.nf(i.bat, 0))}</text></svg>`;
-      return `<div class="${this.esc(cls)} big" data-row="${this.esc(i.id)}"><div class="top">${ic}<div class="mid"><div class="nm">${this.esc(i.name)}</div></div></div>
+      return `<div class="${this.esc(cls)} big" data-nm="${this.esc(i.name)}" data-row="${this.esc(i.id)}"><div class="top">${ic}<div class="mid"><div class="nm">${this.esc(i.name)}</div></div></div>
         <div class="hero">${ring}<div class="hv"><div class="stbig"><span class="stt">${this.esc(i.label)}</span></div><div class="sv"><span class="bt${i.low ? " lowb" : ""}">${this._batH(i)}</span>${snd}</div></div></div>
         ${banner}<div class="acts">${acts.primary ? this._btn(acts.primary, "pri") : ""}${sec}</div>${note}${dr}</div>`;
     }
     // the main button, the direct "Return to base" of a working robot and the "More" button share one line (they never wrap apart)
-    return `<div class="${this.esc(cls)}" data-row="${this.esc(i.id)}"><div class="top">${ic}<div class="mid"><div class="nm">${this.esc(i.name)}</div><div class="sv">${status}</div></div></div>
+    return `<div class="${this.esc(cls)}" data-nm="${this.esc(i.name)}" data-row="${this.esc(i.id)}"><div class="top">${ic}<div class="mid"><div class="nm">${this.esc(i.name)}</div><div class="sv">${status}</div></div></div>
       <div class="line2">${acts.primary ? this._btn(acts.primary, "pri") : ""}${shown ? this._btn(shown, "") : ""}<button type="button" class="btn tg" data-tg="${this.esc(i.id)}" aria-expanded="${open ? "true" : "false"}" aria-label="${this.esc(`${i.name}: ${this.t("robots.more")}`)}">${this.icon(open ? "mdi:chevron-up" : "mdi:chevron-down", 18)}<span>${this.esc(this.t("robots.more_short"))}</span></button></div>
       ${banner}${note}${open ? `<div class="acts">${sec}</div>${dr}` : ""}</div>`;
   }
@@ -313,7 +313,7 @@ class SfRobotsCard extends SfBase {
       body = `<div class="band" role="group" aria-label="${this.esc(this.t("robots.title"))}">${gs.map(([k, items], n) => `${both ? `${n ? `<span class="gsep" aria-hidden="true">|</span>` : ""}<span class="glab">${lab(k)}</span>` : ""}${items.map((i) => this._chip(i, i.id === sel.id)).join("")}`).join("")}</div>${this._row(sel, rain, true, true)}`;
     }
     if (this.isConnected) { clearTimeout(this._wkT); this._wkT = isFinite(this._wk) ? setTimeout(() => { this._lastHtml = null; this._schedule(); }, Math.min(this._wk, 2147000000) + 250) : null; }
-    return this.frame(title, sub, `<div class="rb-card ${this.esc(mode)}">${ro ? `<div class="ronote">${this.esc(this.t("robots.why_ro"))}</div>` : ""}${infos.filter((i) => i.mapBad).map((i) => `<div class="bn warn" role="alert">${this.icon("mdi:map-marker-alert", 18)}<span>${this.esc(this.t("robots.map_bad", { name: i.name }))}</span></div>`).join("")}${rain === "bad" ? `<div class="bn warn" role="alert">${this.icon("mdi:weather-cloudy-alert", 18)}<span>${this.esc(this.t("robots.rain_bad"))}</span></div>` : ""}${body}</div>`);
+    return this.frame(title, sub, `<div class="rb-card ${this.esc(mode)}">${ro ? `<div class="ronote">${this.esc(this.t("robots.why_ro"))}</div>` : ""}${infos.filter((i) => i.mapBad).map((i) => `<div class="bn warn">${this.icon("mdi:map-marker-alert", 18)}<span>${this.esc(this.t("robots.map_bad", { name: i.name }))}</span></div>`).join("")}${rain === "bad" ? `<div class="bn warn">${this.icon("mdi:weather-cloudy-alert", 18)}<span>${this.esc(this.t("robots.rain_bad"))}</span></div>` : ""}${body}</div>`);
   }
   // A read-only card never calls a service, whatever the path (tap, keyboard, confirmation).
   _onCall(el) {
@@ -360,6 +360,7 @@ class SfRobotsCard extends SfBase {
     const sent = this._sent || (this._sent = new Map()), tm = this._sentT || (this._sentT = new Map());
     clearTimeout(tm.get(id)); sent.set(id, { st: String(s.state), el, svc: el.dataset.call });
     const row = el.closest(".rb-row");
+    if (this.shadowRoot.activeElement === el) this._refocus = id;   // a disabled button loses the keyboard focus: given back when the robot has answered
     el.disabled = true;   // the pressed button is greyed at once; the state text stays, "Sending…" is a small suffix
     if (row) { row.classList.add("wait"); const sv = row.querySelector(".sv"); if (sv && !sv.querySelector(".snd")) { const x = document.createElement("span"); x.className = "snd"; x.textContent = " · " + this.t("robots.sending"); sv.appendChild(x); } }
     tm.set(id, setTimeout(() => {
@@ -374,7 +375,12 @@ class SfRobotsCard extends SfBase {
     const root = this.shadowRoot;
     // a held key must never confirm a start: the repeat of Enter on a button would click it again and again
     root.querySelectorAll("[data-confirm]").forEach((el) => el.addEventListener("keydown", (ev) => { if (ev.repeat) ev.preventDefault(); }));
+    if (!this._escOn) root.addEventListener("focusin", (ev) => { if (this._refocus && ev.target.dataset.rb !== this._refocus) this._refocus = null; });   // the user went to another button: the focus is theirs
     if (!this._escOn) { this._escOn = true; root.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && this._armed) this._rbDisarm(); }); }   // Escape cancels a pending confirmation
+    if (this._refocus && !(this._sent && this._sent.has(this._refocus))) {
+      const b = root.querySelector(`[data-rb="${CSS.escape(this._refocus)}"]`), free = !document.activeElement || document.activeElement === document.body || document.activeElement === this;
+      const id = this._refocus; queueMicrotask(() => { if (this._refocus !== id) return; this._refocus = null; if (b && free && !root.activeElement) b.focus({ preventScroll: true }); });   // after the base class gave the focus back to the button the user moved to
+    }
     queueMicrotask(() => this._rbArmUI());   // after the base class re-armed the button
     root.querySelectorAll("[data-r]").forEach((el) => el.addEventListener("click", () => { this._sel = el.dataset.r; this._selUser = true; this._lastHtml = null; this._schedule(); }));
     root.querySelectorAll("[data-tg]").forEach((el) => el.addEventListener("click", () => {

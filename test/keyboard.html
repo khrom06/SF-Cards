@@ -1,0 +1,129 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- Keyboard and screen reader (run by run.sh in headless Chrome): the focus survives a re-render, buttons say what they act on and whether they are on, an alert is
+     announced once, negative numbers read correctly in Arabic, unavailable tiles stay readable, `motion: off` stops the animations. Writes its verdict (JSON) into #result. -->
+<body>
+<script>
+class FakeIcon extends HTMLElement {} customElements.define("ha-icon", FakeIcon);
+window.requestAnimationFrame = (f) => setTimeout(f, 0);
+window.__errors = [];
+window.addEventListener("error", (e) => window.__errors.push(`${e.message} @${(e.filename || "").split("/").pop()}:${e.lineno}`));
+window.addEventListener("unhandledrejection", (e) => window.__errors.push(`unhandled rejection: ${e.reason && e.reason.message || e.reason}`));
+window.__SF_TEST = true;
+class FakeForm extends HTMLElement {} customElements.define("ha-form", FakeForm);
+</script>
+<script src="i18n-all.js"></script><script src="../dist/sf-cards.js"></script>
+<script src="fixtures.js"></script>
+<script>
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const sr = (el) => el.shadowRoot;
+const text = (el) => { const c = document.createElement("div"); c.innerHTML = sr(el).innerHTML; c.querySelectorAll("style").forEach((s) => s.remove()); return c.textContent.replace(/\s+/g, " ").trim(); };
+const mount = async (tag, cfg, hass) => { const el = document.createElement(tag); el.setConfig(cfg); document.body.appendChild(el); el.hass = hass; await wait(40); return el; };
+const spy = (states, lang = "en", more = {}) => { const calls = [], h = { ...HASS(states, lang), ...more, callService: (d, s, data) => { calls.push(`${d}.${s} ${JSON.stringify(data)}`); return Promise.resolve(); } }; return { h, calls }; };
+const eq = (label, got, want) => { if (JSON.stringify(got) !== JSON.stringify(want)) fail(`${label}: got ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`); };
+const T = [];
+const test = (name, fn) => T.push([name, fn]);
+const act = (el) => sr(el).activeElement;
+const press = (b, k = "Enter") => b.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
+const push = async (el, h, states) => { h.states = { ...h.states, ...states }; el.hass = { ...h, states: h.states }; await wait(40); };
+const NAME = (e) => e.getAttribute("aria-label") || e.textContent.trim();
+
+test("the focus stays on the same button when the card is drawn again", async () => {
+  const { h, calls } = spy({ "climate.a": S("heat", { temperature: 20, current_temperature: 19, min_temp: 5, max_temp: 30, target_temp_step: 0.5 }), "sensor.t": U(19, "°C") });
+  const el = await mount("sf-climate-card", { rooms: [{ name: "Living", climate: "climate.a", temp: "sensor.t" }] }, h);
+  const plus = [...sr(el).querySelectorAll(".btn")].filter((b) => b.textContent.trim() === "+")[0]; plus.focus();
+  for (let i = 0; i < 3; i++) { const b = act(el); if (b) press(b); await push(el, h, { "climate.a": S("heat", { temperature: 20.5 + i / 2, current_temperature: 19, min_temp: 5, max_temp: 30, target_temp_step: 0.5 }), "sensor.t": U(19 + i, "°C") }); }
+  eq("three presses, three calls", calls.length, 3); if (!act(el) || act(el).textContent.trim() !== "+") fail("the focus must still be on +"); el.remove();
+});
+test("the focus follows a power button whose service changes, and does not jump to another control when its button is gone", async () => {
+  const { h } = spy({ "climate.a": S("heat", { temperature: 20 }) }), el = await mount("sf-climate-card", { rooms: [{ name: "Living", climate: "climate.a" }] }, h);
+  sr(el).querySelector(".pw").focus(); await push(el, h, { "climate.a": S("off", { temperature: 20 }) }); if (!act(el) || !act(el).classList.contains("pw")) fail("the focus must stay on the power button"); el.remove();
+  const s2 = spy({ "climate.r": S("heat", { temperature: 20, preset_modes: ["eco", "comfort"], preset_mode: "eco" }) }), e2 = await mount("sf-radiators-card", { radiators: [{ name: "Hall", climate: "climate.r" }] }, s2.h);
+  sr(e2).querySelector(".presets .btn").focus(); await push(e2, s2.h, { "climate.r": S("unavailable") }); if (act(e2)) fail(`the preset is gone: nothing else may take the focus (got ${NAME(act(e2))})`); e2.remove();
+});
+test("a confirmation survives a redraw with the keyboard", async () => {
+  const { h, calls } = spy({ "lock.front": S("locked"), "sensor.t": U(1, "°C") }), el = await mount("sf-controls-card", { groups: [{ items: [{ kind: "toggle", entity: "lock.front", label: "Front" }, { kind: "sensor", entity: "sensor.t", label: "T" }] }] }, h);
+  const b = sr(el).querySelector("[data-call]"); b.focus(); press(b); await push(el, h, { "sensor.t": U(2, "°C") }); const again = act(el); if (!again) fail("focus lost while a confirmation is waiting"); else press(again); eq("sent on the second press", calls.length, 1); el.remove();
+});
+test("the wall tablet keeps the focus too", async () => {
+  const { h } = spy({ "input_select.m": S("Soir"), "switch.a": S("off"), "switch.b": S("off") }), el = await mount("sf-ns-card", { mode_entity: "input_select.m", tiles: [{ entity: "switch.a", name: "A" }, { entity: "switch.b", name: "B" }] }, h);
+  const b = sr(el).querySelector('[data-e="switch.b"]'); b.focus(); await push(el, h, { "switch.b": S("on") }); if (!act(el) || act(el).dataset.e !== "switch.b") fail("ns-card: focus lost"); else eq("ns-card: pressed", act(el).getAttribute("aria-pressed"), "true"); el.remove();
+});
+test("setpoints: the focus enters the editor and comes back", async () => {
+  const { h } = spy({ "input_number.x": S("20", { min: 5, max: 30, step: 0.5 }) }), el = await mount("sf-setpoints-card", { columns: [{ label: "Eco" }], rows: [{ name: "Hall", entities: ["input_number.x"] }] }, h);
+  const c = sr(el).querySelector("[data-ed-open]"); c.focus(); press(c); await wait(40); if (!act(el) || !act(el).hasAttribute("data-ed-range")) fail("the focus must be on the slider of the editor");
+  sr(el).querySelector('[data-ed="cancel"]').click(); await wait(40); if (!act(el) || !act(el).hasAttribute("data-ed-open")) fail("the focus must return to the value");
+  for (const x of sr(el).querySelectorAll(".btn")) if (!/Hall/.test(NAME(x)) || !/Eco/.test(NAME(x)) || /^[−+]/.test(NAME(x))) fail(`setpoints: button without a target: ${NAME(x)}`); el.remove();
+});
+test("switches say whether they are on", async () => {
+  const { h } = spy({ "light.a": S("on"), "light.b": S("off"), "light.c": S("unavailable"), "sensor.t": U(20, "°C"), "climate.a": S("heat", { temperature: 20, preset_modes: ["eco", "comfort"], preset_mode: "eco" }), "script.s": S("off") });
+  let el = await mount("sf-room-card", { name: "Hall", temperature: "sensor.t", lights: ["light.a", "light.b"] }, h); eq("lamps", [...sr(el).querySelectorAll(".lt")].map((x) => x.getAttribute("aria-pressed")), ["true", "false"]); el.remove();
+  el = await mount("sf-controls-card", { groups: [{ items: [{ kind: "toggle", entity: "light.a", label: "A" }, { kind: "toggle", entity: "light.c", label: "C" }, { kind: "action", service: "script.turn_on", data: { entity_id: "script.s" }, label: "S" }] }] }, h);
+  eq("console: on, unavailable, action", [...sr(el).querySelectorAll("[data-call]")].map((x) => x.getAttribute("aria-pressed")), ["true", null, null]); el.remove();
+  el = await mount("sf-radiators-card", { radiators: [{ name: "Hall", climate: "climate.a" }] }, h); eq("presets", [...sr(el).querySelectorAll(".presets .btn")].map((x) => x.getAttribute("aria-pressed")), ["true", "false"]); eq("power", sr(el).querySelector(".pw").getAttribute("aria-pressed"), "true"); el.remove();
+});
+test("every service button says what it acts on, in the language of the user, never with the English name of its icon", async () => {
+  for (const lang of ["fr", "ar"]) for (const tag of ["sf-climate-card", "sf-console-card", "sf-radiators-card", "sf-setpoints-card", "sf-upkeep-card", "sf-cycles-card", "sf-hangar-card", "sf-room-card", "sf-robots-card"]) {
+    const el = await mount(tag, FULL[tag], HASS(base, lang)), seen = {};
+    for (const e of sr(el).querySelectorAll("[role=button], button")) {
+      const n = NAME(e), ic = e.querySelector("ha-icon[icon]"), w = ic ? ic.getAttribute("icon").replace(/^[a-z]+:/, "").replace(/[-_]+/g, " ") : "";
+      if (w && !text(el).toLowerCase().includes(w) && n.toLowerCase().includes(w)) fail(`${tag} [${lang}]: icon name read aloud: ${n}`);
+      if (/^[−+]$/.test(n)) fail(`${tag} [${lang}]: a button called "${n}"`);
+      if (e.dataset.call) { const k = e.dataset.call + e.dataset.d; if (seen[n] && seen[n] !== k) fail(`${tag} [${lang}]: two different actions called "${n}"`); seen[n] = k; }
+    } el.remove();
+  }
+});
+test("an alert is announced once, not at every update", async () => {
+  const { h } = spy({ "binary_sensor.leak": S("on", { friendly_name: "Kitchen" }), "sensor.t": U(1, "°C") }), el = await mount("sf-alert-card", { leaks: ["binary_sensor.leak"] }, h);
+  let n = 0; const live = sr(el).querySelector("[aria-live=assertive]"); if (!live) return fail("no assertive live region"); await wait(60); if (!/Kitchen/.test(live.textContent)) fail(`the alert is not announced: ${live.textContent}`);
+  new MutationObserver((m) => { n += m.length; }).observe(live, { childList: true, characterData: true, subtree: true });
+  for (let i = 0; i < 5; i++) { el._lastHtml = null; await push(el, h, { "sensor.t": U(i + 2, "°C") }); }
+  if (sr(el).querySelector("[role=alert]")) fail("role=alert on markup that is rewritten: read again each time"); if (sr(el).querySelector("[aria-live=assertive]") !== live) fail("the live region must stay the same element"); if (n) fail(`announced again ${n} time(s)`);
+  if (/\d:\d\d:\d\d/.test(text(el))) fail("seconds in the header redraw the alert every second"); el.remove();
+});
+test("the banner is not rewritten because a second has passed", async () => {
+  const { h } = spy({ "weather.w": S("sunny", { temperature: 20 }) }), el = await mount("sf-bridge-card", { weather: "weather.w" }, h), a = el._lastHtml; if (/class="s">\d/.test(a)) fail("the seconds are part of the HTML that is compared");
+  if (!/^\d\d$/.test(sr(el).querySelector(".clock .s").textContent)) fail("the seconds must still be shown"); el.remove();
+});
+test("negative numbers in Arabic: the sign stays on the left of the digits", async () => {
+  const el = await mount("sf-sensors-card" in customElements ? "sf-sensors-card" : "sf-controls-card", { groups: [{ items: [{ kind: "sensor", entity: "sensor.t", label: "T", digits: 1 }] }] }, HASS({ "sensor.t": U(-5.4, "°C") }, "ar"));
+  const w = document.createTreeWalker(sr(el), NodeFilter.SHOW_TEXT); let tn, ok = false;
+  while ((tn = w.nextNode())) { const i = tn.nodeValue.indexOf("-5"); if (i < 0 || tn.parentNode.localName === "style") continue; const r = (k) => { const g = document.createRange(); g.setStart(tn, k); g.setEnd(tn, k + 1); return g.getBoundingClientRect().left; }; ok = true; if (r(i) >= r(i + 1)) fail("the minus sign is displayed after the number"); }
+  if (!ok) fail("test setup: no negative number"); el.remove();
+});
+test("unavailable tiles stay readable (3:1 at least)", async () => {
+  const L = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; }, rgb = (s) => s.match(/[\d.]+/g).slice(0, 3).map(Number);
+  for (const [theme, bg] of [["dark", [13, 36, 64]], ["light", [226, 237, 246]]]) for (const [tag, cfg, sel] of [["sf-controls-card", { groups: [{ items: [{ kind: "toggle", entity: "switch.x", label: "Lamp" }] }] }, ".it.dead .nm, .it.dead .sv"], ["sf-reactor-card", { grid: "sensor.g", hide_idle: false, devices: [{ name: "Oven", entity: "sensor.o" }] }, ".node.idle .n, .node.idle .w"]]) {
+    const el = await mount(tag, { ...cfg, theme }, HASS({ "switch.x": S("unavailable"), "sensor.g": U(500, "W"), "sensor.o": U(0, "W") }, "en")), found = sr(el).querySelectorAll(sel); if (!found.length) fail(`${tag}: test setup, nothing for ${sel}`);
+    for (const e of found) { let o = 1, p = e; while (p && p !== sr(el)) { o *= Number(getComputedStyle(p).opacity); p = p.parentNode; } const c = rgb(getComputedStyle(e).color).map((v, i) => v * o + bg[i] * (1 - o)), a = L(c), b = L(bg), k = (Math.max(a, b) + .05) / (Math.min(a, b) + .05); if (k < 3) fail(`${tag} ${theme} ${e.className}: contrast ${k.toFixed(2)}`); }
+    el.remove();
+  }
+});
+test("motion: off stops every animation, on the card or from the theme", async () => {
+  const st = { "sensor.g": U(2500, "W"), "sensor.s": U(900, "W") }, cfg = { grid: "sensor.g", solar: "sensor.s" }, run = (el) => [...sr(el).querySelectorAll("*")].filter((e) => getComputedStyle(e).animationName !== "none").length;
+  let el = await mount("sf-reactor-card", cfg, HASS(st, "en")); if (!run(el)) fail("test setup: nothing is animated"); el.remove();
+  el = await mount("sf-reactor-card", { ...cfg, motion: "off" }, HASS(st, "en")); if (run(el)) fail(`motion: off, ${run(el)} animation(s) left`); el.remove();
+  document.body.style.setProperty("--sf-motion", "off"); el = await mount("sf-reactor-card", cfg, HASS(st, "en")); if (run(el)) fail("--sf-motion: off is ignored"); el.remove();
+  el = await mount("sf-ns-card", { rooms: [{ entity: "sensor.g", name: "x" }] }, HASS(st, "en")); eq("ns-card", el.getAttribute("motion"), "off"); el.remove(); document.body.style.removeProperty("--sf-motion");
+  el = await mount("sf-reactor-card", { ...cfg, motion: false }, HASS(st, "en")); if (run(el)) fail("motion: false (YAML reads off as false) is ignored"); el.remove();
+});
+test("large text: the energy card spreads its rows instead of printing one label over another", async () => {
+  const st = { "sensor.g": U(500, "W"), "sensor.s": U(900, "W") }; const devices = ["Water heater", "Washing machine", "Dishwasher", "Heat pump"].map((name, i) => { st[`sensor.d${i}`] = U(300 + i, "W"); return { name, entity: `sensor.d${i}` }; });
+  const el = document.createElement("sf-reactor-card"); el.style.cssText = "display:block;width:390px"; const css = el.css && el.css.bind(el); el.css = () => css() + ".node .n { font-size:24px !important } .node .w { font-size:26px !important }"; el.setConfig({ grid: "sensor.g", solar: "sensor.s", devices }); document.body.appendChild(el); el.hass = HASS(st, "en"); await wait(150);
+  const b = [...sr(el).querySelectorAll(".node")].map((n) => n.getBoundingClientRect()); if (b.length < 6) fail("test setup"); for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) if (Math.min(b[i].right, b[j].right) - Math.max(b[i].left, b[j].left) > 2 && Math.min(b[i].bottom, b[j].bottom) - Math.max(b[i].top, b[j].top) > 2) fail(`labels ${i} and ${j} overlap`); el.remove();
+});
+test("the close button of a popup is big enough for a finger", async () => {
+  const el = await mount("sf-launcher-card", FULL["sf-launcher-card"], HASS(base, "en")); sr(el).querySelector(".tile").click(); await wait(80); const r = el._pop.host.shadowRoot.querySelector(".bar button").getBoundingClientRect(); if (r.width < 44 || r.height < 44) fail(`close button ${r.width} x ${r.height}`); el._close(false); el.remove();
+});
+
+(async () => { try {
+  const only = decodeURIComponent(location.hash.slice(1));
+  for (const [name, fn] of T) { if (only && !name.includes(only)) continue; const n = failures.length; try { await fn(); } catch (e) { fail(`crashed: ${e && e.stack || e}`); } for (let i = n; i < failures.length; i++) failures[i] = `[${name}] ${failures[i]}`; }
+  for (const e of window.__errors) fail(`JavaScript error: ${e}`);
+} catch (e) { fail(`the test crashed: ${e && e.stack || e}`); }
+finally {
+  const out = document.createElement("pre"); out.id = "result";
+  out.textContent = JSON.stringify({ ok: failures.length === 0, failures });
+  document.body.appendChild(out);
+} })();
+</script>

@@ -49,7 +49,7 @@ class SfEditorBase extends HTMLElement {
     let w = root.querySelector(".warnings");
     if (!w) { w = document.createElement("div"); w.className = "warnings"; const wr = root.querySelector("div"); if (wr) wr.prepend(w); }
     const dep = sfDeprecation(this.localName.replace(/-editor$/, ""));
-    const lines = (dep ? [dep] : []).concat(warns.slice(0, 6).map((x) => `${x.path}: ${x.msg}`));
+    const lines = (dep ? [dep] : []).concat(warns.slice(0, 6).map((x) => `${x.path}: ${sfFill(this._t(x.k), x.a)}`));
     w.hidden = !lines.length;
     w.textContent = lines.join(" · ");
   }
@@ -78,7 +78,8 @@ class SfEditorBase extends HTMLElement {
     const themeField = sfS("theme", [["dark", "Sombre"], ["light", "Clair"], ["auto", "Automatique (selon le thème de HA)"]]);
     // Look and accent (see SfBase._applyLook). The radiators card already has its own `accent` field.
     const lookField = sfS("look", [["neon", "Néon (lueur, coins, balayage)"], ["calm", "Calme (sans lueur)"]]);
-    const more = this.localName === "sf-radiators-card-editor" ? [themeField, lookField] : [themeField, sfG(lookField, sfT("accent"))];
+    const motionField = sfS("motion", [["on", "editor.motion_on"], ["off", "editor.motion_off"]]);
+    const more = this.localName === "sf-radiators-card-editor" ? [themeField, sfG(lookField, motionField)] : [themeField, sfG(lookField, motionField), sfT("accent")];
     // `phone: tile` (src/22a-phone-tile.js): one configuration, the full card on a wide screen and a tile that opens it on a phone
     const tag = sfCanon(this.localName.replace(/-editor$/, ""));
     const phoneFields = (d) => SF_PHONE_NO.has(tag) ? [] : [sfS("phone", [["card", "Carte complète partout"], ["tile", "Tuile qui ouvre la carte (écran de moins de 768 px)"]]), ...(d.phone === "tile" ? [sfG(sfT("phone_name"), sfI("phone_icon"))] : [])];
@@ -123,7 +124,9 @@ class SfEditorBase extends HTMLElement {
     // The original objects are kept for good: "__yaml" is only ever what the drop-down shows, it is never written into the configuration (choosing it again after another
     // choice gives the object back).
     const orig = {}; for (const k of ["tap_action", "hold_action"]) if (data[k] && typeof data[k] === "object" && !Array.isArray(data[k])) orig[k] = data[k];
-    const shown = () => { const o = { ...data }; for (const k of Object.keys(orig)) if (data[k] && typeof data[k] === "object") o[k] = "__yaml"; return Object.keys(orig).length ? o : data; };
+    // Leak and door sensors written as `{ entity, name }`: the picker shows the entities, and each object is given back with its name as long as its entity is in the list.
+    const named = (x) => !!x && typeof x === "object" && typeof x.entity === "string", withNames = ["leaks", "doors"].filter((k) => Array.isArray(data[k]) && data[k].some(named)), kept = {}; for (const k of withNames) kept[k] = data[k].filter(named);
+    const shown = () => { const o = { ...data }; for (const k of Object.keys(orig)) if (data[k] && typeof data[k] === "object") o[k] = "__yaml"; return Object.keys(orig).length || withNames.length ? (withNames.forEach((k) => { if (Array.isArray(o[k])) o[k] = o[k].map((x) => (named(x) ? x.entity : x)); }), o) : data; };
     f.data = shown();
     f.schema = this._trSchema(schemaFn(data));
     f.computeLabel = (s) => this._t(labels[s.name] ?? s.name);
@@ -134,6 +137,7 @@ class SfEditorBase extends HTMLElement {
       ev.stopPropagation();
       const v = { ...(ev.detail.value || {}) };
       for (const k of ["tap_action", "hold_action"]) if (v[k] === "__yaml") { if (orig[k]) v[k] = orig[k]; else delete v[k]; }
+      for (const k of withNames) if (Array.isArray(v[k])) v[k] = v[k].map((x) => kept[k].find((y) => y.entity === x) || x);
       for (const k of Object.keys(data)) if (!(k in v)) delete data[k];
       Object.assign(data, v);
       if (data._device) {   // "Fill from a device" field: we fill the empty fields, then forget the choice
@@ -196,7 +200,7 @@ class SfEditorBase extends HTMLElement {
       if (Array.isArray(val)) { if (val.some(blank)) parent[ls.key] = val.filter((x) => !blank(x)); }
       else if (typeof val === "object" && val.entity) parent[ls.key] = [val];
     } else if (!Array.isArray(val)) parent[ls.key] = sfOneItem(val) ? [val] : [];
-    else if (val.some((x) => !x || typeof x !== "object")) parent[ls.key] = val.filter((x) => x && typeof x === "object");   // a YAML typo (null, number) must not blank the editor
+    else if (val.some((x) => !x || typeof x !== "object")) parent[ls.key] = val.map((x) => (typeof x === "string" && SF_EID.test(x) ? { entity: x } : x)).filter((x) => x && typeof x === "object");   // an entity written as plain text is kept; a YAML typo (null, number) must not blank the editor
     const arr = Array.isArray(parent[ls.key]) ? parent[ls.key] : [parent[ls.key]], box = document.createElement("div");
     const changed = () => { parent[ls.key] = arr; onChange(); };
     const h = document.createElement("h3"); h.textContent = this._t(ls.title); box.appendChild(h);

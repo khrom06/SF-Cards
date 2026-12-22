@@ -55,7 +55,7 @@ class SfAssistantCard extends SfBase {
       .acts .btn.armed { color:${SF_C.red}; border-color:${SF_C.red}; }`;
   }
   render() {
-    const c = this._config, ph = this._phase(), P = SF_AS_PH[ph], col = SF_C[P[2]] || SF_C.cyan, stE = this.st(c.state);
+    const c = this._config, ph = this._phase(), P = SF_AS_PH[ph], col = P[2] === "grey" ? SF_C.greyText : SF_C[P[2]] || SF_C.cyan, stE = this.st(c.state);
     const rows = [["request", "Demande"], ["action", "Action"], ["result", "Résultat"], ["reply", "Réponse"]].filter(([k]) => typeof c[k] === "string" && c[k]).map(([k, lbl]) => {
       const s = this.st(c[k]), v = s && !["unavailable", "unknown", ""].includes(s.state) ? String(s.state).slice(0, 300) : "—";
       return `<div class="ln" data-e="${this.esc(c[k])}"><span class="k">${this.esc(this.t(lbl))}</span><span class="v">${this.esc(v)}${s && v !== "—" ? `<small>${this.esc(this._ago(s))}</small>` : ""}</span></div>`; }).join("");

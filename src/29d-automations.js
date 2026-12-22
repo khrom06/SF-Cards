@@ -131,7 +131,7 @@ class SfAutomationsCard extends SfBase {
       <svg viewBox="0 0 ${W} 34" preserveAspectRatio="none" aria-hidden="true"><line class="base" x1="0" x2="${W}" y1="30" y2="30"/>${strokes}</svg></div>` : "";
     const order = { bad: 0, warn: 1, off: 2 }, max = Number(c.max_items) >= 1 ? Math.min(50, Math.round(Number(c.max_items))) : 8;
     const issues = A.rows.filter((r) => r.sev !== "ok" && (r.sev !== "off" || c.show_disabled !== false)).sort((p, q) => order[p.sev] - order[q.sev] || (q.when || 0) - (p.when || 0));
-    const tag = { bad: ["auto.t_broken", SF_C.red], warn: ["auto.t_check", SF_C.amber], off: ["auto.t_off", SF_C.grey] };
+    const tag = { bad: ["auto.t_broken", SF_C.red], warn: ["auto.t_check", SF_C.amber], off: ["auto.t_off", SF_C.greyText] };
     const list = issues.slice(0, max).map((r) => `<div class="it click" data-e="${this.esc(r.id)}" style="color:${tag[r.sev][1]}"><span class="tg">${this.esc(this.t(tag[r.sev][0]))}</span>
       <div style="min-width:0"><div class="nm">${this.esc(r.name)}</div><div class="wy">${this.esc(r.why)}</div></div><span class="ag">${r.when ? this.esc(this._ago(r.when)) : ""}</span></div>`).join("");
     const body = `<div class="top">${dn}${kp}</div>${pl}${issues.length ? `<div class="ls">${list}</div>${issues.length > max ? `<div class="more">${this.esc(this.t("auto.more", { n: issues.length - max }))}</div>` : ""}` : `<div class="allok">✓ ${this.esc(this.t("auto.all_ok"))}</div>`}`;

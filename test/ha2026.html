@@ -430,7 +430,8 @@ const mountWith = async (tag, cfg, hass) => { const el = document.createElement(
       const rooms = [...sr(el).querySelectorAll(".room")]; if (rooms.length !== 3) fail("climate: three rooms rendered: " + rooms.length);
       const pm = (r) => [...r.querySelectorAll(".ctl .btn")];
       if (!pm(rooms[0]).length || pm(rooms[0]).some((b) => b.classList.contains("dis") || !b.hasAttribute("data-call"))) fail("climate: an existing target keeps live - / + buttons");
-      for (const k of [1, 2]) if (pm(rooms[k]).length !== 2 || pm(rooms[k]).some((b) => !b.classList.contains("dis") || b.hasAttribute("data-call") || b.getAttribute("aria-disabled") !== "true")) fail(`climate: room ${k + 1}: a missing target number greys the - / + buttons out and gives them no action`);
+      if (pm(rooms[2]).length !== 2 || pm(rooms[2]).some((b) => b.classList.contains("dis") || !b.hasAttribute("data-call"))) fail("climate: no `target`: the - / + buttons set the thermostat's own temperature");
+      for (const k of [1]) if (pm(rooms[k]).length !== 2 || pm(rooms[k]).some((b) => !b.classList.contains("dis") || b.hasAttribute("data-call") || b.getAttribute("aria-disabled") !== "true")) fail(`climate: room ${k + 1}: a missing target number greys the - / + buttons out and gives them no action`);
       el.remove();
     }
   }

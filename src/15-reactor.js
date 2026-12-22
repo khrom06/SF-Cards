@@ -34,14 +34,14 @@ class SfReactorCard extends SfBase {
       .ln.fx { stroke-dasharray: 2 14; animation: flow var(--d, 2s) linear infinite; }
       .ln.rev { animation-direction: reverse; }
       @keyframes flow { to { stroke-dashoffset: -32; } }
-      .node { position:absolute; transform:translate(-50%,-50%); text-align:center; width:88px; }
+      .node { position:absolute; transform:translate(-50%,-50%); text-align:center; width:var(--nw, 88px); }
       .node .ic { width:46px; height:46px; margin:0 auto 4px; border-radius:50%; display:grid; place-items:center;
         background: radial-gradient(circle at 35% 30%, rgb(var(--sf-fg-rgb) / .12), rgb(var(--sf-shade-rgb) / .4));
         border:1px solid currentColor; box-shadow: 0 0 12px -2px currentColor, inset 0 0 10px -4px currentColor; }
-      .node .n { font-size:12px; letter-spacing:.084em; text-transform:uppercase; color:${SF_C.dim}; line-height:1.2; white-space:normal; overflow-wrap:anywhere; }
+      .node .n { font-size:12px; letter-spacing:.084em; text-transform:uppercase; color:${SF_C.dim}; line-height:1.2; white-space:normal; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
       .node .w { font-family:Orbitron,sans-serif; font-size:13px; color:var(--sf-strong); }
-      .node.idle { opacity:.4; }
-      :host([theme="light"]) .node.idle { opacity:.65; }
+      .node.idle { opacity:.72; }
+      :host([theme="light"]) .node.idle { opacity:.8; }
       .core { position:absolute; left:50%; top:50%; width:min(30%, 190px); aspect-ratio:1; transform:translate(-50%,-50%);
         perspective: 600px; }
       .core .r { position:absolute; inset:0; border-radius:50%; border:2px solid var(--cc);
@@ -71,13 +71,14 @@ class SfReactorCard extends SfBase {
   render() {
     const c = this._config;
     const hasSolar = !!c.solar;
-    const solar = Math.max(0, this.watts(c.solar) ?? 0);
+    // An inverter that is unavailable at night produces 0 W; a sensor that does not exist in Home Assistant is unknown, not 0.
+    const lost = hasSolar && !this.st(c.solar), solar = lost ? null : Math.max(0, this.watts(c.solar) ?? 0);
     const grid = this.watts(c.grid);
     // Optional battery: `battery_power` (W, positive = discharging, `battery_invert: true` for the opposite), `battery_soc` (%).
     // Several batteries: `batteries: [{ soc, power, capacity_kwh }]` → a single node (weighted level, summed power).
     const bat = sfBatAgg(this, { batteries: c.batteries, soc: c.battery_soc, power: c.battery_power, invert: c.battery_invert });
     const hasBat = bat.n > 0, bsoc = bat.soc, bw = bat.power;
-    const home = grid === null ? null : solar + grid + (bw || 0);
+    const home = grid === null || lost ? null : solar + grid + (bw || 0);
     const exporting = grid !== null && grid < -20;
     // Where the battery's charge comes from (measured `battery_from_grid`, or estimated from the grid import / solar production).
     const bsrc = hasBat && bw !== null && bw <= -20 ? sfBatSource(-bw, hasSolar ? solar : null, grid, c.battery_from_grid ? this.watts(c.battery_from_grid) : null) : null;
@@ -107,19 +108,19 @@ class SfReactorCard extends SfBase {
     }
     // On the very first render the element does not have its width yet (its styles are not applied): we draw with 600 px then
     // redraw once, otherwise a phone would first see the "wide screen" layout.
-    const W = this.getBoundingClientRect().width || 600, NODE = 92;
+    const W = this.getBoundingClientRect().width || 600, NODE = this._row || 92;   // the height of a row: more when the text is enlarged (afterRender)
     if (!this.getBoundingClientRect().width && !this._retry) { this._retry = true; requestAnimationFrame(() => { this._lastHtml = null; this._schedule(); }); }
     const narrow = W < 520;
     let H, pts;
     if (narrow) {
       // Solar stays above the core (as on wide screens); the grid is beside it. Without solar, the core moves up.
-      const cols = devs.length <= 2 ? devs.length || 1 : 3, rows = Math.ceil(devs.length / cols), cy = hasSolar ? 165 : 100, top = cy + 105;
-      H = top + (devs.length ? rows * 92 + 10 : 0) + 10;
+      const cols = devs.length <= 2 ? devs.length || 1 : 3, rows = Math.ceil(devs.length / cols), cy = hasSolar ? 73 + NODE : 100, top = cy + 105 + (NODE - 92) / 2;
+      H = top + (devs.length ? rows * NODE + 10 : 0) + 10;
       const py = (px) => (px / H) * 100;
       pts = { solar: [50, py(45)], grid: [83, py(cy)], core: [50, py(cy)] };
       devs.forEach((d, i) => {
         const col = i % cols, row = Math.floor(i / cols);
-        pts[`d${i}`] = [cols === 1 ? 50 : cols === 2 ? 30 + col * 40 : 17 + col * 33, py(top + 40 + row * 92)];
+        pts[`d${i}`] = [cols === 1 ? 50 : cols === 2 ? 30 + col * 40 : 17 + col * 33, py(top + 40 + (NODE - 92) / 2 + row * NODE)];
       });
     } else {
       const PAD_PX = 44, maxCols = Math.max(1, Math.min(3, Math.floor((W * 0.4) / NODE)));
@@ -158,13 +159,13 @@ class SfReactorCard extends SfBase {
     if (hasSolar) nodes.push(this._node(pts.solar, this.t("common.solar"), "mdi:solar-power-variant", solar, SF_C.amber, c.solar));
     nodes.push(this._node(pts.grid, exporting ? this.t("reactor.export") : this.t("common.grid"), "mdi:transmission-tower", grid === null ? null : Math.abs(grid), exporting ? SF_C.green : "var(--sf-orange)", c.grid));
 
-    const fossil = this.num(c.fossil), price = this.num(c.price);
+    const fossil = this.num(c.fossil), price = this.priceOf(c.price);
     // Footer: only the indicators whose entities are configured.
     const foot = [
       (hasSolar || hasBat) && `<div><div class="lbl">${this.t(hasSolar ? "Autonomie solaire" : "Autonomie")}</div><div class="v" style="color:${this.esc(cc)}">${autonomy === null ? "—" : Math.round(autonomy) + " %"}</div></div>`,
       bsrc && `<div${bsrc.est ? ` title="${this.esc(this.t("battery.estimated_tip"))}"` : ""}><div class="lbl">${this.t("reactor.battery_charge_solar")}</div><div class="v" style="color:${this.esc(bsrc.s >= bsrc.g ? SF_C.green : "var(--sf-orange)")}">${bsrc.est ? "≈ " : ""}${Math.round((bsrc.s / (bsrc.s + bsrc.g)) * 100)} %</div></div>`,
       c.fossil && `<div class="click" data-e="${this.esc(c.fossil)}"><div class="lbl">${this.t("reactor.fossil_grid_share")}</div><div class="v">${fossil === null ? "—" : this.nf(fossil, 0) + " %"}</div></div>`,
-      c.price && `<div class="click" data-e="${this.esc(c.price)}"><div class="lbl">${this.t("reactor.live_cost")}</div><div class="v">${price === null || grid === null ? "—" : this.nf((Math.max(grid, 0) / 1000) * price, 2) + " €/h"}</div></div>`,
+      c.price && `<div class="click" data-e="${this.esc(c.price)}"><div class="lbl">${this.t("reactor.live_cost")}</div><div class="v">${price === null || grid === null ? "—" : `${this.nf((Math.max(grid, 0) / 1000) * price.v, 2)} ${this.esc(price.cur)}/h`}</div></div>`,
     ].filter(Boolean);
     return this.frame(this.t("reactor.energy"), `${exporting ? this.t("reactor.exporting_surplus") : hasSolar && solar > 50 ? this.t("reactor.solar_active") : this.t("reactor.grid")}${hidden ? ` · ${this.t("reactor.n_idle", { n: hidden })}` : ""}${extra ? ` · ${this.t("reactor.n_more", { n: extra })}` : ""}`, `
       <div class="stage" style="${this.esc(narrow ? `aspect-ratio:auto;height:${H}px` : `min-height:${H}px`)}">
@@ -179,6 +180,11 @@ class SfReactorCard extends SfBase {
     const idle = w === null || Math.abs(w) < 20;
     return `<div class="node click ${this.esc(idle ? "idle" : "")}" data-e="${this.esc(id)}" style="left:${this.esc(x)}%;top:${this.esc(y)}%;color:${this.esc(color)}">
       <div class="ic">${this.icon(icon, 22)}</div><div class="n">${this.esc(name)}</div><div class="w">${this.kw(w)}</div></div>`;
+  }
+  // Text enlarged in the browser or the app: the rows take the height the labels really need (measured once drawn), otherwise they are printed one over another.
+  afterRender() {
+    const need = Math.max(0, ...[...this.shadowRoot.querySelectorAll(".node")].map((n) => n.offsetHeight)), row = need > 92 ? Math.min(240, Math.ceil(need / 8) * 8 + 6) : 0;
+    if (row > (this._row || 92)) { this._row = row; this._lastHtml = null; this._schedule(); }
   }
   getCardSize() { return 7; }
   // Sections view: this card may take half a section or more, and fills the height of its cell.

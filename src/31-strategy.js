@@ -12,7 +12,7 @@
  *     exclude_areas: [garage]               exclude: [light.all_lights]      # areas / entities to leave out
  *     views: [home, rooms, climate, energy, security, system]                # which views, in which order; "lights" and "covers" can be added (not in the default list)
  *     weather: weather.home                 # default: the first weather entity
- *     theme: dark | light | auto            look: calm            accent: amber
+ *     theme: dark | light | auto            look: calm            accent: amber            motion: off
  *     energy: { grid: sensor.grid_power, solar: sensor.solar_power }        # live powers (W) for the energy flow card
  *     report: { grid: sensor.grid_kwh, solar: sensor.solar_kwh, export: sensor.export_kwh, cost: sensor.cost }   # default: the Energy dashboard settings
  *     home_cards: [ … ]                     extra_views: [ … ]              # your own cards on the home view / your own views after the generated ones
@@ -35,11 +35,12 @@ function sfHomeList(v) { return (Array.isArray(v) ? v : v ? [v] : []).filter((x)
 // Shared by the automatic dashboard and by the cards' stub configs (src/32-stubs.js).
 function sfHomeScan(c, hass) {
   const states = (hass && hass.states) || {}, ents = (hass && hass.entities) || {}, devs = (hass && hass.devices) || {};
-  const ex = new Set(sfHomeList(c.exclude)), exA = new Set(sfHomeList(c.exclude_areas)), per = Object.create(null), G = { weather: "", people: [], cameras: [], calendars: [], media: [], leaks: [], openings: [], locks: [], alarm: "" };
+  const ex = new Set(sfHomeList(c.exclude)), areaReg = Object.values((hass && hass.areas) || {}).filter((a) => a && typeof a === "object"), exA = new Set(sfHomeList(c.exclude_areas).flatMap((x) => { const l = x.trim().toLowerCase(); return [x, ...areaReg.filter((a) => String(a.name || "").trim().toLowerCase() === l).map((a) => a.area_id)]; })), per = Object.create(null), G = { weather: "", people: [], cameras: [], calendars: [], media: [], leaks: [], openings: [], locks: [], alarm: "" };
   const LC = { light: Object.create(null), cover: Object.create(null) };   // lights and covers by area ("" = no area), for the "lights" and "covers" views
   for (const id of Object.keys(states).sort()) {
     const reg = ents[id]; if (!SF_EID.test(id) || ex.has(id) || (reg && (reg.hidden || reg.entity_category))) continue;
     const s = states[id], d = id.split(".")[0], dc = s && s.attributes && s.attributes.device_class, dev = reg && reg.device_id ? devs[reg.device_id] : null, area = (reg && reg.area_id) || (dev && dev.area_id) || "";
+    if (area && exA.has(area)) continue;   // an excluded area is excluded everywhere: rooms, but also cameras, locks, leaks, media
     if (d === "weather") { if (!G.weather) G.weather = id; }
     else if (d === "person") G.people.push(id);
     else if (d === "camera") G.cameras.push(id);
@@ -50,8 +51,8 @@ function sfHomeScan(c, hass) {
     else if (d === "binary_sensor" && dc === "moisture") G.leaks.push(id);
     else if (d === "binary_sensor" && SF_ROOM_OPEN.includes(dc)) G.openings.push(id);
     const ad = s && s.attributes || {}, kind = d === "light" && !Array.isArray(ad.entity_id) ? "light" : d === "cover" && sfHomeCoverList(id, dc, sfCoverWords(hass, id)) ? "cover" : "";   // a light group (it lists entity_id) would double its members
-    if (kind && !exA.has(area)) (LC[kind][area] || (LC[kind][area] = [])).push({ id, dim: kind === "light" && Array.isArray(ad.supported_color_modes) && ad.supported_color_modes.some((m) => m !== "onoff" && m !== "unknown"), bulk: kind === "light" || SF_HOME_COVER_BULK.includes(dc), sf: Number.isFinite(ad.supported_features) ? ad.supported_features : null });
-    if (!area || exA.has(area)) continue;
+    if (kind) (LC[kind][area] || (LC[kind][area] = [])).push({ id, dim: kind === "light" && Array.isArray(ad.supported_color_modes) && ad.supported_color_modes.some((m) => m !== "onoff" && m !== "unknown"), bulk: kind === "light" || SF_HOME_COVER_BULK.includes(dc), sf: Number.isFinite(ad.supported_features) ? ad.supported_features : null });
+    if (!area) continue;
     const A = per[area] || (per[area] = { n: 0, climate: "", temp: "", hum: "", hums: [], ts: [] });
     if (["light", "cover", "climate", "media_player"].includes(d) || (d === "sensor" && dc === "temperature")) A.n++;
     if (d === "climate" && !A.climate) A.climate = id;
@@ -72,11 +73,12 @@ function sfHomeScan(c, hass) {
   const name = (id) => sfEntityName(hass, id, id.split(".")[1].replace(/_/g, " "));
   return { states, ents, ex, G, LC, reg, want, areas, name };
 }
+const sfNoFlow = (e) => e === false || (typeof e === "string" && ["off", "false", "no", "none"].includes(e.trim().toLowerCase()));   // `energy: false`, or "off" in quotes: no live flow
 // The energy counters of the Energy dashboard settings, in the sf-report-card shape (null when the Energy dashboard is not configured).
 async function sfHomeEnergyReport(hass, states, name) {
   if (!hass || !hass.callWS) return null;
   try {
-    const p = await hass.callWS({ type: "energy/get_prefs" }), src = (p && Array.isArray(p.energy_sources) ? p.energy_sources : []).filter((x) => x && typeof x === "object");
+    const p = await sfStubPrefs(hass), src = (p && Array.isArray(p.energy_sources) ? p.energy_sources : []).filter((x) => x && typeof x === "object");
     const L = (x) => (Array.isArray(x) ? x : []).filter((i) => i && typeof i === "object"), id = (x) => (typeof x === "string" && x ? x : ""), one = (a) => (a.length > 1 ? a : a[0]);
     // Home Assistant 2026.3 and later: one "grid" source per meter, its counters on the source itself. Before: a single "grid" source with the lists flow_from / flow_to.
     const from = [], to = [], sun = [];
@@ -87,11 +89,15 @@ async function sfHomeEnergyReport(hass, states, name) {
     for (const x of src) if (x.type === "solar" && id(x.stat_energy_from) && !sun.includes(x.stat_energy_from)) sun.push(x.stat_energy_from);
     const rep = {};
     if (from.length) rep.grid = one(from.map((m) => m.stat_energy_from));
-    if (sun.length) { rep.solar = one(sun); if (to.length) rep.export = one(to); }
+    if (sun.length) rep.solar = one(sun);
+    if (to.length && (sun.length || src.some((x) => x.type === "battery"))) rep.export = one(to);
     // with a price, Home Assistant keeps the cost in a counter named after the energy sensor. Every meter needs a cost (or every meter a price): a total that leaves one out would be wrong.
     const cost = from.map((m) => id(m.stat_cost) || (states[`${m.stat_energy_from}_cost`] ? `${m.stat_energy_from}_cost` : "")), price = from.map((m) => id(m.entity_energy_price) || (typeof m.number_energy_price === "number" ? m.number_energy_price : null));
     if (from.length && cost.every(Boolean)) rep.cost = one(cost); else if (from.length && price.every((x) => x !== null)) rep.price = one(price);
     const dv = (p && Array.isArray(p.device_consumption) ? p.device_consumption : []).filter((x) => x && SF_EID.test(String(x.stat_consumption || ""))).slice(0, 12);
+    // a home battery (`stat_energy_to`: what it was charged with, `stat_energy_from`: what it gave back), next to a meter or solar panels
+    const bat = src.filter((x) => x.type === "battery"), bi = bat.map((x) => id(x.stat_energy_to)).filter(Boolean), bo = bat.map((x) => id(x.stat_energy_from)).filter(Boolean);
+    if ((from.length || sun.length) && bi.length && bo.length) { rep.battery_in = one(bi); rep.battery_out = one(bo); }
     if (dv.length) rep.devices = dv.map((x) => ({ entity: x.stat_consumption, name: String(x.name || name(x.stat_consumption)) }));
     return rep;
   } catch (err) { return null; }   // Energy dashboard not configured
@@ -103,12 +109,13 @@ async function sfHomeBuild(c, hass) {
   const FAM = ["sf-heartbeat-card", "sf-trace-card", "sf-horizon-card", "sf-fan-card", "sf-todo-card", "sf-copilot-card"];
   if (c.family === true && typeof customElements !== "undefined") await Promise.race([Promise.all(FAM.map((t) => customElements.whenDefined(t).catch(() => {}))), later(1500)]);
   const tr = (k) => sfTr(sfLang(hass), k), { states, ents, ex, G, LC, reg, want, areas, name } = sfHomeScan(c, hass);
-  const common = {}; for (const k of ["theme", "look", "accent"]) if (typeof c[k] === "string" && c[k]) common[k] = c[k];
+  const common = {}; for (const k of ["theme", "look", "accent", "motion"]) if (typeof c[k] === "string" && c[k]) common[k] = c[k];
+  if (c.motion === false) common.motion = "off";   // YAML reads `off` as false
   const sf = (tag, cfg, grid) => ({ type: `custom:${tag}`, ...common, ...cfg, ...(grid ? { grid_options: grid } : {}) });
   // With `family: true`, the cards of the other SF repositories (SF Heartbeat, Trace, Horizon, Controls, Copilot) are added where they fit,
   // only when they are installed: their tag is looked up, nothing is imported or requested. Off by default, so an existing automatic
   // dashboard never changes on its own when one of them gets installed.
-  const fam = (tag, cfg) => (c.family === true && typeof customElements !== "undefined" && customElements.get(tag) ? { type: "custom:" + tag, ...(common.theme ? { theme: common.theme } : {}), ...cfg } : null);
+  const fam = (tag, cfg) => (c.family === true && typeof customElements !== "undefined" && customElements.get(tag) ? { type: "custom:" + tag, ...common, ...cfg } : null);
   const shown = (dom) => Object.keys(states).filter((id) => id.startsWith(dom + ".") && SF_EID.test(id) && !ex.has(id) && !(ents[id] && (ents[id].hidden || ents[id].entity_category))).sort();
   const head = (text, icon) => ({ type: "heading", heading: text, heading_style: "title", icon });
   const full = { columns: "full" }, roomEx = ex.size ? { exclude: [...ex].filter((x) => SF_EID.test(x)) } : {};
@@ -118,12 +125,12 @@ async function sfHomeBuild(c, hass) {
   // --- Home: banner, one tile per room (tap = the room in a popup), weather, media, agenda, leaks.
   {
     const s = [];
-    s.push(sec([sf("sf-bridge-card", { ...(weather ? { weather } : {}), people: G.people.slice(0, 8).map((p) => ({ name: name(p), entity: p })), ...(G.leaks.length ? { leaks: G.leaks.slice(0, 20) } : {}) }, full)], 4));
+    s.push(sec([sf("sf-bridge-card", { ...(weather ? { weather } : {}), people: G.people.slice(0, 8).map((p) => ({ name: name(p), entity: p })), ...(G.leaks.length ? { leaks: G.leaks.slice(0, 200) } : {}) }, full)], 4));
     if (areas.length) s.push(sec([head(tr("home.rooms"), "mdi:floor-plan"), ...areas.map((a) => sf("sf-room-card", { area: a.id, size: "compact", ...roomEx }, { columns: 6, rows: "auto" }))], 2));
     const daily = [weather ? sf("sf-weather-card", { weather }) : null, G.calendars.length ? sf("sf-agenda-card", { calendars: G.calendars.slice(0, 8) }) : null];
     if (daily.some(Boolean)) s.push(sec([head(tr("home.daily"), "mdi:calendar-today"), ...daily]));
     const todo = shown("todo")[0];
-    const more = [G.media.length ? sf("sf-media-card", { entities: G.media.slice(0, 8) }) : null, todo ? fam("sf-todo-card", { entity: todo }) : null, G.leaks.length ? sf("sf-alert-card", { leaks: G.leaks.slice(0, 20), hide_sim: true }) : null, ...(Array.isArray(c.home_cards) ? c.home_cards.filter((x) => x && typeof x === "object") : [])];
+    const more = [G.media.length ? sf("sf-media-card", { entities: G.media.slice(0, 8) }) : null, todo ? fam("sf-todo-card", { entity: todo }) : null, G.leaks.length ? sf("sf-alert-card", { leaks: G.leaks.slice(0, 200), hide_sim: true }) : null, ...(Array.isArray(c.home_cards) ? c.home_cards.filter((x) => x && typeof x === "object") : [])];
     if (more.some(Boolean)) s.push(sec(more));
     V.home = { title: tr("home.home"), path: "home", icon: "mdi:home-variant", sections: s };
   }
@@ -172,6 +179,8 @@ async function sfHomeBuild(c, hass) {
   {
     const s = [], e = c.energy && typeof c.energy === "object" ? c.energy : {}, flow = {};
     for (const k of ["grid", "solar", "battery_soc", "battery_power"]) if (typeof e[k] === "string" && SF_EID.test(e[k])) flow[k] = e[k];
+    // Nothing given: the power sensors the user chose in the Energy settings (Home Assistant 2025.12 and later), never a guess. `energy: false` = no live flow.
+    if (!Object.keys(flow).length && !sfNoFlow(c.energy)) { const p = await sfPrefPowers(hass, states, name); if (p.whole && (p.grid || p.solar)) for (const k of ["grid", "solar", "battery_power", "devices"]) if (p[k] && p[k].length) flow[k] = p[k]; }
     if (Object.keys(flow).length) s.push(sec([sf("sf-reactor-card", flow)]));
     let rep = c.report && typeof c.report === "object" ? { ...c.report } : null;
     if (!rep) rep = await sfHomeEnergyReport(hass, states, name);
@@ -204,6 +213,7 @@ async function sfHomeBuild(c, hass) {
   return { ...(typeof c.title === "string" && c.title ? { title: c.title } : {}), views: views.length ? views : [{ title: "SF", cards: [] }] };
 }
 class SfHomeStrategy extends HTMLElement {
+  static async getConfigElement() { return document.createElement("sf-home-editor"); }   // src/45-editor-register.js
   static async generate(config, hass) {
     try { return await sfHomeBuild(config && typeof config === "object" ? config : {}, hass); }
     catch (e) { return { views: [{ title: "SF", cards: [{ type: "markdown", content: `SF Cards, automatic dashboard: ${String((e && e.message) || e).replace(/[<>]/g, "")}` }] }] }; }

@@ -12,6 +12,8 @@
  * export: sensor.grid_export_energy       # …or give the solar PRODUCTION above and the grid export here (solar used = production − export)
  * cost: sensor.grid_cost                  # money counter (optional)…
  * price: 0.21                             # …or a price per kWh (number or entity), used when there is no cost counter
+ * monthly_fee: 12.50                     # the fixed part of the bill, per month (optional): added to the cost, day by day
+ * battery_in / battery_out: sensor.x      # kWh counters of a home battery (charged / given back), part of the balance
  * currency: "€"
  * # grid, solar, export and cost also take a list, added up: grid: [sensor.peak_energy, sensor.off_peak_energy]; price then takes one price per grid counter, in the same order
  * devices: [{ name: Car, entity: sensor.car_energy, icon: mdi:car-electric }]   # kWh counters
@@ -52,7 +54,7 @@ class SfReportCard extends SfBase {
   }
   async _load() {
     if (!this._config || !this._hass || !this._hass.callWS || !this.isConnected) return;
-    const ids = [...new Set([...["grid", "solar", "export", "cost"].flatMap((k) => this._ids(k)), ...this._devs().map((d) => d.entity)].filter(Boolean))]; if (!ids.length) return;
+    const ids = [...new Set([...["grid", "solar", "export", "battery_in", "battery_out", "cost"].flatMap((k) => this._ids(k)), ...this._devs().map((d) => d.entity)].filter(Boolean))]; if (!ids.length) return;
     const R = this._starts();
     await this._ld.run(`${ids.join(",")}|${R.per}|${R.t[0]}`, async () => {
       const r = await this._hass.callWS({ type: "recorder/statistics_during_period", start_time: new Date(R.t[0]).toISOString(), end_time: new Date(R.t[R.t.length - 1]).toISOString(),
@@ -61,9 +63,9 @@ class SfReportCard extends SfBase {
       const from = (id) => Math.min(Infinity, ...(r && Array.isArray(r[id]) ? r[id] : []).filter((x) => x && x.change !== null && isFinite(Number(x.change))).map((x) => (typeof x.start === "number" ? x.start : Date.parse(x.start))).filter(isFinite)), first = Math.min(...ids.map(from));
       const series = {}, mute = ids.filter((id) => { const f = from(id); return f === Infinity || (f >= R.t[R.n + 1] && first < R.t[R.n + 1]); });
       for (const id of ids) {
-        const a = new Array(2 * R.n).fill(0);
+        const a = new Array(2 * R.n).fill(0), k = this._ids("cost").includes(id) ? sfMoneyUnit(this.unit(id)).k : 1;   // a counter in cents
         for (const row of (r && Array.isArray(r[id]) ? r[id].slice(0, 800) : [])) {
-          const s = typeof row.start === "number" ? row.start : Date.parse(row.start), e = typeof row.end === "number" ? row.end : Date.parse(row.end), v = Number(row.change);
+          const s = typeof row.start === "number" ? row.start : Date.parse(row.start), e = typeof row.end === "number" ? row.end : Date.parse(row.end), v = Number(row.change) * k;
           if (!isFinite(s) || !isFinite(v) || row.change === null) continue;
           const mid = isFinite(e) && e > s ? (s + e) / 2 : s + 1;   // the middle of the statistic's period decides its bucket (HA and browser time zones may differ)
           for (let i = 0; i < 2 * R.n; i++) if (mid >= R.t[i] && mid < R.t[i + 1]) { a[i] += Math.max(0, v); break; }
@@ -75,24 +77,27 @@ class SfReportCard extends SfBase {
   }
   // The price per kWh of each grid counter: `price` is one price for all of them, or a list in the same order. null when one is missing (no cost rather than a wrong one).
   _prices() {
-    const one = (p) => (typeof p === "number" ? p : typeof p === "string" && /^\d+([.,]\d+)?$/.test(p) ? parseFloat(p.replace(",", ".")) : typeof p === "string" && SF_EID.test(p) ? this.num(p) : null);
+    const one = (p) => { const m = this.priceOf(p); return m ? m.v : null; };   // an entity in ct/kWh is brought back to the main currency
     // the price is looked up at the meter's own place in the list: an empty line or a duplicate does not shift the others
     const p = this._config.price, raw = [this._config.grid].flat(), ids = this._ids("grid"), a = (ids.length ? ids.map((id) => raw.indexOf(id)) : [0]).map((i) => one(Array.isArray(p) ? p[i] : p));
     return a.every((x) => x !== null && isFinite(x)) ? a : null;
   }
   _cur() {
-    const c = this._config, cid = this._ids("cost")[0], u = cid ? this.unit(cid).split("/")[0].trim() : "";
-    return String(c.currency || { EUR: "€", USD: "$", GBP: "£", CHF: "CHF", PLN: "zł" }[u.toUpperCase()] || (u && u.length <= 4 ? u : "€"));
+    const c = this._config, p = [c.price].flat()[0], from = this._ids("cost")[0] || (typeof p === "string" && SF_EID.test(p) ? p : "");
+    return String(c.currency || (from ? sfMoneyUnit(this.unit(from)).cur : "") || this.money0());
   }
-  _fmt(t, o) { try { return new Intl.DateTimeFormat(this.locLatn, o).format(new Date(t)); } catch (e) { return ""; } }
+  _fmt(t, o) { try { return this.dt(t, o); } catch (e) { return ""; } }
   // Everything the card and the exported image show, computed once from the statistics.
   _model() {
     const d = this._ld.data, v = d && !d.error ? d.value : null; if (!v || v.per !== this._period() || v.off !== (this._off || 0)) return null;
     const n = v.n, z = new Array(2 * n).fill(0), add = (k) => this._ids(k).reduce((t, id) => (v.series[id] ? t.map((x, i) => x + v.series[id][i]) : t), z);
-    const g = add("grid"), ex = add("export"), s = add("solar").map((x, i) => Math.max(0, x - ex[i])), mute = v.mute || [], lost = ["grid", "solar", "export", "cost"].flatMap((k) => this._ids(k)).filter((id) => mute.includes(id)), gap = lost.some((id) => this._ids("cost").includes(id) || (!this._ids("cost").length && this._ids("grid").includes(id))), c = this._ids("cost").length ? add("cost") : null;   // a counter without statistics: no cost rather than a partial one
-    const sum = (a, from) => a.slice(from, from + n).reduce((p, q) => p + q, 0), price = this._prices(), hasSolar = this._ids("solar").length > 0;
-    const tot = (from) => { const G = sum(g, from), S = sum(s, from), C = G + S; return { cons: C, solar: S, grid: G, auto: C > 0 ? (S / C) * 100 : null, cost: gap ? null : c ? sum(c, from) : price ? this._ids("grid").reduce((t, id, i) => t + (v.series[id] ? sum(v.series[id], from) : 0) * price[i], 0) : null }; };
-    const cur = tot(n), prev = tot(0), grid = g.slice(n), solar = s.slice(n), cons = grid.map((x, i) => x + solar[i]), t = v.t.slice(n, 2 * n);
+    // Balance of each bucket: home = grid + solar - export - charged + given back. What the grid did not bring is solar (straight, or through the battery).
+    const hasSolar = this._ids("solar").length > 0, bat = this._ids("battery_in").length + this._ids("battery_out").length > 0, bin = add("battery_in"), bout = add("battery_out");
+    const paid = add("grid"), ex = add("export"), sun = add("solar").map((x, i) => Math.max(0, x - ex[i])), fromSun = sun.map((x, i) => Math.min(x, bin[i])), tb = bin.reduce((p, q) => p + q, 0), part = tb > 0 ? fromSun.reduce((p, q) => p + q, 0) / tb : 0, sol = add("solar"), own = sun.map((x, i) => (bat ? x - fromSun[i] + bout[i] * part : x)), use = paid.map((x, i) => Math.max(0, x + (bat ? sol[i] - ex[i] - bin[i] + bout[i] : own[i]))), s = own.map((x, i) => (bat && !hasSolar ? 0 : Math.max(0, Math.min(x, use[i])))), g = use.map((x, i) => x - s[i]), mute = v.mute || [], lost = ["grid", "solar", "export", "battery_in", "battery_out", "cost"].flatMap((k) => this._ids(k)).filter((id) => mute.includes(id)), gap = lost.some((id) => this._ids("cost").includes(id) || (!this._ids("cost").length && this._ids("grid").includes(id))), c = this._ids("cost").length ? add("cost") : null;   // a counter without statistics: no cost rather than a partial one
+    const sum = (a, from, k = n) => a.slice(from, from + k).reduce((p, q) => p + q, 0), price = this._prices(), fee = Number(this._config.monthly_fee) > 0 ? Number(this._config.monthly_fee) * (v.per === "year" ? 1 : 12 / 365.25) : 0, b0 = Math.max(0, paid.findIndex((x, i) => x > 0 || sol[i] > 0 || bout[i] > 0)), days = (from, k) => Math.max(0, from + k - Math.max(from, b0));
+    const tot = (from, k = n) => { const G = sum(g, from, k), S = sum(s, from, k), C = G + S; return { cons: C, solar: S, grid: G, auto: C > 0 ? (S / C) * 100 : null, cost: gap ? null : c ? sum(c, from, k) + fee * days(from, k) : price ? this._ids("grid").reduce((t, id, i) => t + (v.series[id] ? sum(v.series[id], from, k) : 0) * price[i], 0) + fee * days(from, k) : null }; };
+    // The change against the previous period leaves out the bucket that is not over yet (today, or this month): half a day is not less than a whole one.
+    const cur = tot(n), prev = tot(0), open = !v.off, cmp = open ? { cur: tot(n, n - 1), prev: tot(0, n - 1) } : { cur, prev }, grid = g.slice(n), solar = s.slice(n), cons = grid.map((x, i) => x + solar[i]), t = v.t.slice(n, 2 * n);
     const lab = (x) => this._fmt(x, v.per === "week" ? { weekday: "short" } : v.per === "month" ? { day: "numeric" } : { month: "short" });
     const long = (x) => this._fmt(x, v.per === "year" ? { month: "long" } : { weekday: "long", day: "numeric", month: "short" });
     const all = this._devs().map((x) => { const st = this.st(x.entity); return { name: String(x.name || this.entityName(x.entity)), icon: x.icon ? String(x.icon) : "", v: sum(v.series[x.entity] || z, n) }; })
@@ -103,20 +108,20 @@ class SfReportCard extends SfBase {
     if (devs[0] && cur.cons > 0) hl.push(this.t("report.hl_top", { n: devs[0].name, p: this.nf(Math.min(100, (devs[0].v / cur.cons) * 100), 0) }));
     let range = "";
     try { const f = new Intl.DateTimeFormat(this.locLatn, v.per === "year" ? { month: "short", year: "numeric" } : { day: "numeric", month: "short" }); range = f.formatRange ? f.formatRange(new Date(t[0]), new Date(v.t[2 * n] - 1)) : `${f.format(new Date(t[0]))} – ${f.format(new Date(v.t[2 * n] - 1))}`; } catch (e) { range = ""; }
-    return { per: v.per, n, labels: t.map(lab), grid, solar, cons, iMax, cur, prev, devs, rest: rest > 0.05 && devs.length ? rest : 0, hl, lost, hasSolar, money: this._cur(), range };
+    return { per: v.per, n, labels: t.map(lab), grid, solar, cons, iMax, cur, prev, cmp, devs, rest: rest > 0.05 && devs.length ? rest : 0, hl, lost, hasSolar, money: this._cur(), range };
   }
   // KPI tiles: [label, value, delta text, tone] — tone "good" / "bad" / "" (less energy or cost is good, more solar is good).
   _kpis(M) {
     // energy totals: kWh, or MWh from 10 000 kWh (a year of a whole house) so the value fits its tile
     const kwh = (v) => (v >= 9999.5 ? `${this.nf(v / 1000, 1)} MWh` : `${this.nf(v, 0)} kWh`);
     const pct = (a, b) => (b > 0.05 ? ((a - b) / b) * 100 : null), sg = (x, d = 0) => `${Math.abs(x) < 0.5 * Math.pow(10, -d) ? "" : x > 0 ? "+" : "−"}${this.nf(Math.abs(x), d)}`, k = [];
-    const dC = pct(M.cur.cons, M.prev.cons); k.push([this.t("report.consumption"), kwh(M.cur.cons), dC === null ? "" : `${sg(dC)} %`, dC === null || Math.abs(dC) < 0.5 ? "" : dC < 0 ? "good" : "bad"]);
+    const A = M.cmp.cur, B = M.cmp.prev, dC = pct(A.cons, B.cons); k.push([this.t("report.consumption"), kwh(M.cur.cons), dC === null ? "" : `${sg(dC)} %`, dC === null || Math.abs(dC) < 0.5 ? "" : dC < 0 ? "good" : "bad"]);
     if (M.hasSolar) {
-      const dS = pct(M.cur.solar, M.prev.solar); k.push([this.t("report.solar_used"), kwh(M.cur.solar), dS === null ? "" : `${sg(dS)} %`, dS === null || Math.abs(dS) < 0.5 ? "" : dS > 0 ? "good" : "bad"]);
-      const dA = M.cur.auto !== null && M.prev.auto !== null ? M.cur.auto - M.prev.auto : null;
+      const dS = pct(A.solar, B.solar); k.push([this.t("report.solar_used"), kwh(M.cur.solar), dS === null ? "" : `${sg(dS)} %`, dS === null || Math.abs(dS) < 0.5 ? "" : dS > 0 ? "good" : "bad"]);
+      const dA = A.auto !== null && B.auto !== null ? A.auto - B.auto : null;
       k.push([this.t("report.autonomy"), M.cur.auto === null ? "—" : `${this.nf(M.cur.auto, 0)} %`, dA === null ? "" : this.t("report.points", { n: sg(dA) }), dA === null || Math.abs(dA) < 0.5 ? "" : dA > 0 ? "good" : "bad"]);
     }
-    if (M.cur.cost !== null) { const dM = M.prev.cost !== null && M.prev.cons > 0.05 ? M.cur.cost - M.prev.cost : null; k.push([this.t("report.grid_cost"), `${this.nf(M.cur.cost, 2)} ${M.money}`, dM === null ? "" : `${sg(dM, 2)} ${M.money}`, dM === null || Math.abs(dM) < 0.005 ? "" : dM < 0 ? "good" : "bad"]); }
+    if (M.cur.cost !== null) { const dM = B.cost !== null && B.cons > 0.05 ? A.cost - B.cost : null; k.push([this.t(Number(this._config.monthly_fee) > 0 ? "report.cost_fee" : "report.grid_cost"), `${this.nf(M.cur.cost, 2)} ${M.money}`, dM === null ? "" : `${sg(dM, 2)} ${M.money}`, dM === null || Math.abs(dM) < 0.005 ? "" : dM < 0 ? "good" : "bad"]); }
     return k;
   }
   _title() { return String(this._config.title || this.t(`report.title_${this._period()}`)); }

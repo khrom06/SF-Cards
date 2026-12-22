@@ -16,4 +16,15 @@ for (const [tag, spec] of Object.entries(SF_SPECS)) {
 }
 
 console.info("%c SF-CARDS %c v1.37.0 ", "color:#03080f;background:#00e5ff;font-weight:700", "color:#00e5ff;background:#03080f");
-
+// The automatic dashboard has its own editor (Home Assistant opens it from "Edit dashboard"). What it does not show (home_cards, extra_views, report) is kept as written.
+const SF_HOME_VIEWS = [["home", "home.home"], ["rooms", "home.rooms"], ["lights", "home.lights"], ["covers", "home.shutters"], ["climate", "home.climate"], ["energy", "home.energy"], ["security", "home.security"], ["system", "home.system"]];
+const SF_HOME_SPEC = {
+  labels: { areas: "home.ed_areas", exclude_areas: "home.ed_exclude_areas", exclude: "room_ed.exclude", views: "home.ed_views", family: "home.ed_family", weather: "Météo", grid: "Puissance du réseau (positive quand la maison en consomme)", solar: "Production solaire" },
+  norm: (c) => { for (const k of ["areas", "exclude_areas", "exclude", "views"]) if (k in c) c[k] = sfHomeList(c[k]); },
+  fields: () => [{ name: "areas", selector: { area: { multiple: true, reorder: true } } }, { name: "exclude_areas", selector: { area: { multiple: true } } }, sfEs("exclude"),
+    { name: "views", selector: { select: { multiple: true, reorder: true, mode: "dropdown", options: SF_HOME_VIEWS.map(([value, label]) => ({ value, label })) } } }, sfE("weather", "weather"), sfB("family")],
+  objects: [{ key: "energy", title: "home.ed_energy", schema: () => [sfE("grid", "sensor"), sfE("solar", "sensor")] }],
+};
+if (!customElements.get("sf-home-editor")) customElements.define("sf-home-editor", class extends SfEditorBase {
+  get spec() { return this._config && sfNoFlow(this._config.energy) ? { ...SF_HOME_SPEC, objects: [] } : SF_HOME_SPEC; }   // `energy: false` (no live flow) stays as written
+});

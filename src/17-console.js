@@ -43,8 +43,8 @@ class SfConsoleCard extends SfBase {
       @keyframes xmasA { 0%,100% { opacity:1; } 50% { opacity:.2; } }
       @keyframes xmasB { 0%,100% { opacity:.2; } 50% { opacity:1; } }
       @keyframes xmasGlow { 0%,100% { box-shadow:0 0 14px -2px var(--sf-red); } 25% { box-shadow:0 0 14px -2px var(--sf-amber); } 50% { box-shadow:0 0 14px -2px var(--sf-green); } 75% { box-shadow:0 0 14px -2px var(--sf-cyan); } }
-      .it.dead { opacity:.35; }
-      :host([theme="light"]) .it.dead { opacity:.6; }
+      .it.dead { opacity:.72; border-style:dashed; }   /* no data is an information: it stays readable */
+      :host([theme="light"]) .it.dead { opacity:.8; }
       .wide { grid-column: 1 / -1; min-height:0; }
       .row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
       .row .grow { flex:1; min-width:64px; }
@@ -61,7 +61,7 @@ class SfConsoleCard extends SfBase {
         // "christmas": the same toggle, with fairy lights blinking around the tile while it is on (visual only, nothing extra is sent to the device).
         const xmas = x.kind === "christmas" && on && !dead;
         return `<div class="it ${this.esc((on ? "on" : "") + (xmas ? " xmas" : ""))} ${this.esc(dead ? "dead" : "")}" style="${this.esc(x.color ? `--ac:${x.color}` : "")}" ${this.tapAttr(x, this.toggleCall(x.entity))} ${this.holdAttr(x)}>
-          ${ic(x.kind === "christmas" ? "mdi:string-lights" : "mdi:toggle-switch")}<span class="nm">${this.esc(x.label)}</span><span class="sv">${dead ? this.t("common.no_data") : on ? this.t("console.on") : this.t("console.off")}</span></div>`;
+          ${ic(x.kind === "christmas" ? "mdi:string-lights" : "mdi:toggle-switch")}<span class="nm">${this.esc(x.label)}</span><span class="sv">${dead ? this.t("common.no_data") : /^(lock|cover|valve)\./.test(x.entity) ? this.esc(this.stateText(x.entity, { locked: "common.locked", unlocked: "common.unlocked", open: "common.open_2", closed: "common.closed_2" })) : on ? this.t("console.on") : this.t("console.off")}</span></div>`;
       }
       case "action":
         return `<div class="it ${this.esc(dead ? "dead" : "")}" style="${this.esc(x.color ? `--ac:${x.color}` : "")}" ${this.call(x.service, x.data, this._ask(x.service, x.data, x.confirm))}>
@@ -77,9 +77,9 @@ class SfConsoleCard extends SfBase {
         const cf = this._riskyCover(x.entity) ? this.t("editor.confirm") : "";   // a garage door / gate / door: open and close ask for a second press
         return `<div class="it wide"><div class="row"><span class="click" data-e="${this.esc(x.entity)}">${ic("mdi:window-shutter")}</span>
           <div class="grow"><div class="nm">${this.esc(x.label)}</div><div class="sv">${txt}${pos !== null ? ` · ${this.nf(pos)} %` : ""}</div></div>
-          <span class="btn" ${this.call("cover.open_cover", { entity_id: x.entity }, cf)}>${this.icon("mdi:arrow-up", 16)}</span>
-          <span class="btn" ${this.call("cover.stop_cover", { entity_id: x.entity })}>${this.icon("mdi:stop", 16)}</span>
-          <span class="btn" ${this.call("cover.close_cover", { entity_id: x.entity }, cf)}>${this.icon("mdi:arrow-down", 16)}</span></div></div>`;
+          <span class="btn" title="${this.esc(this.t("room.cover_open"))}" ${this.call("cover.open_cover", { entity_id: x.entity }, cf)}>${this.icon("mdi:arrow-up", 16)}</span>
+          <span class="btn" title="${this.esc(this.t("room.cover_stop"))}" ${this.call("cover.stop_cover", { entity_id: x.entity })}>${this.icon("mdi:stop", 16)}</span>
+          <span class="btn" title="${this.esc(this.t("room.cover_close"))}" ${this.call("cover.close_cover", { entity_id: x.entity }, cf)}>${this.icon("mdi:arrow-down", 16)}</span></div></div>`;
       }
       case "vacuum": {
         const st = s ? s.state : "unavailable";
@@ -87,10 +87,10 @@ class SfConsoleCard extends SfBase {
         const bat = this.num(x.battery);
         return `<div class="it wide ${this.esc(st === "cleaning" ? "on" : "")}" style="--ac:${SF_C.green}"><div class="row">
           <span class="click" data-e="${this.esc(x.entity)}">${ic("mdi:robot-vacuum")}</span>
-          <div class="grow"><div class="nm">${this.esc(x.label || "Aspirateur")}</div><div class="sv" style="${this.esc(st === "error" ? `color:${SF_C.red}` : "")}">${txt}${bat !== null ? ` · ${Math.round(bat)} %` : ""}</div></div>
-          ${st === "cleaning" ? `<span class="btn" ${this.call("vacuum.pause", { entity_id: x.entity })}>${this.icon("mdi:pause", 16)}</span>`
-            : `<span class="btn" ${this.call("vacuum.start", { entity_id: x.entity })}>${this.icon("mdi:play", 16)}</span>`}
-          <span class="btn" ${this.call("vacuum.return_to_base", { entity_id: x.entity })}>${this.icon("mdi:home-import-outline", 16)}</span></div>
+          <div class="grow"><div class="nm">${this.esc(x.label || this.entityName(x.entity))}</div><div class="sv" style="${this.esc(st === "error" ? `color:${SF_C.red}` : "")}">${txt}${bat !== null ? ` · ${Math.round(bat)} %` : ""}</div></div>
+          ${st === "cleaning" ? `<span class="btn" title="${this.esc(this.t("robots.pause"))}" ${this.call("vacuum.pause", { entity_id: x.entity })}>${this.icon("mdi:pause", 16)}</span>`
+            : `<span class="btn" title="${this.esc(this.t("robots.start"))}" ${this.call("vacuum.start", { entity_id: x.entity })}>${this.icon("mdi:play", 16)}</span>`}
+          <span class="btn" title="${this.esc(this.t("robots.return"))}" ${this.call("vacuum.return_to_base", { entity_id: x.entity })}>${this.icon("mdi:home-import-outline", 16)}</span></div>
           ${(x.shortcuts || []).length ? `<div class="row" style="margin-top:6px">${x.shortcuts.filter((b) => this.st(b.entity) && this.st(b.entity).state !== "unavailable").map((b) =>
             `<span class="btn" ${this.call("button.press", { entity_id: b.entity })}>${this.icon(b.icon || "mdi:map-marker-path", 14)}${this.esc(b.label)}</span>`).join("")}</div>` : ""}</div>`;
       }
@@ -106,15 +106,15 @@ class SfConsoleCard extends SfBase {
       }
       case "stepper": {
         // input_number: increment/decrement; number: set_value bounded to the declared step.
-        const v = this.num(x.entity), a = (s && s.attributes) || {}, step = a.step || 1;
-        const dom = (x.entity || "").split(".")[0];
+        const n0 = this.num(x.entity), a = (s && s.attributes) || {}, step = Number(a.step) || 1;
+        const dom = (x.entity || "").split(".")[0], v = n0 === null ? null : this.pending(x.entity, n0);
         const go = (dir) => dom === "input_number"
           ? this.call(`input_number.${dir > 0 ? "increment" : "decrement"}`, { entity_id: x.entity })
-          : this.call("number.set_value", { entity_id: x.entity, value: Math.max(a.min ?? -Infinity, Math.min(a.max ?? Infinity, (v ?? 0) + dir * step)) });
+          : this.nudge("number.set_value", x.entity, "value", v ?? 0, dir * step, a.min, a.max);
         return `<div class="it wide ${this.esc(dead ? "dead" : "")}"><div class="row"><span class="click" data-e="${this.esc(x.entity)}">${ic("mdi:tune-vertical")}</span>
           <div class="grow"><div class="nm">${this.esc(x.label)}</div></div>
           <span class="btn" ${v === null ? "" : go(-1)}>−</span>
-          <span class="big click" data-e="${this.esc(x.entity)}" style="min-width:52px;text-align:center;font-size:15px">${v === null ? "—" : this.nf(v, x.digits ?? (step < 1 ? 1 : 0))}<span class="sv"> ${this.esc(x.unit ?? this.unit(x.entity))}</span></span>
+          <span class="big click" data-e="${this.esc(x.entity)}" style="min-width:52px;text-align:center;font-size:15px">${v === null ? "—" : this.nf(v, x.digits ?? (step < 1 ? Math.min(3, (String(step).split(".")[1] || "0").length) : 0))}<span class="sv"> ${this.esc(x.unit ?? this.unit(x.entity))}</span></span>
           <span class="btn" ${v === null ? "" : go(1)}>+</span></div></div>`;
       }
       case "select": {

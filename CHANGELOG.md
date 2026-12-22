@@ -6,18 +6,45 @@ All notable changes to SF Cards. Versions follow [semantic versioning](https://s
 ### What you need to do
 Update, then reload the browser. Two things change on your dashboards:
 - **A lock tile can now unlock the door** (press twice). It did nothing before. If a wall tablet is within reach of visitors, use a lock with a code, or remove the tile.
-- **Garage doors, gates and locks always ask "Confirm?"**, wherever the button is.
+- **Garage doors, gates and locks ask "Confirm?"** on every card. One exception: if your gate is driven by a plain switch, a smart plug or a script, the card cannot know it. Use a button of the kind *action* with its own question, for example `confirm: "Open the gate?"`.
 
 If you have several electricity meters, check the prices of the energy report.
 
+### Added
+- **No animation**: a new choice in the visual editor of every card (**Animations** → *Off*), for a wall tablet that heats up, or if movement bothers you.
+- **The automatic dashboard has a visual editor**: rooms, pages, style and colours, without YAML. It also shows the live energy flow by itself when your Energy dashboard has power sensors (Home Assistant 2025.12 and later) and a single meter, solar system and battery. You do not want it? Write `energy: false`.
+- **Energy report**: a home battery is part of the balance (`battery_in`, `battery_out`), and you can add your monthly subscription to the cost (`monthly_fee`).
+- **Suggested cards** (Home Assistant 2026.6 and later): pick a thermostat, a robot, a camera or a temperature in the card picker, and the SF card made for it is proposed.
+- The editor tells mistakes in your language, and has fields for options that only existed in YAML: text of the banner, order of the wall tablet's blocks, name and mode of the charger.
+
 ### Fixed
+#### Safety
 - **Locks and alarm panels did nothing when pressed.** Pressing a locked lock now unlocks it, and the other way round, after a second press. An alarm panel, or a lock with a code, opens the Home Assistant window where you type your code.
-- **A garage door, a gate or a lock could move with one press**, on the wall tablet and from your own buttons (room card, button panel, assistant, `tap_action`). They now ask "Confirm?" like the other cards: press again within 4 seconds. Same thing for a group or a scene that contains one, and for a button that targets a whole area. Also when the button applies a scene written in your configuration (`scene.apply`).
-- Wall tablet: the question no longer disappears when another tile changes meanwhile.
-- **Energy report empty or wrong on recent Home Assistant.** The Energy dashboard settings changed format in 2026.3, and a home can have several meters: both formats are read and every meter is added up. Each meter has its own price: write the prices in the same order as the meters, `price: [0.14, 0.17]` (the automatic dashboard does it for you). A meter without statistics is named, and no partial cost is shown.
-- Energy report: a counter that starts in the middle of the week is named too, and no partial cost is shown. A meter known only by its statistics (`opower:…`) gets its report in the automatic dashboard.
-- **If you clear a title or a list in the editor, it now stays empty.** The automatic content used to come back at the next change.
-- **The visual editor no longer loses, or crashes on, a list written as a single entry** (`cars: { name: … }`).
+- **A garage door, a gate or a lock could move with one press** on the wall tablet and from buttons you made yourself. They now ask "Confirm?": press again within 4 seconds. This also covers groups, scenes, and buttons that act on a whole room.
+- The question no longer disappears when something else changes meanwhile.
+- A device that stops answering is no longer read as 0 or as "everything is fine".
+
+#### Energy and climate
+- **Energy report empty or wrong on recent Home Assistant.** The Energy settings changed format in 2026.3: both formats are read, and every meter is added up. Each meter has its own price: write the prices in the same order as the meters, `price: [0.14, 0.17]` (the automatic dashboard does it for you). A meter without data is named, and no partial cost is shown.
+- Energy report: today, which is not over, is left out of the comparison with the period before.
+- **Houses in °F**: the air card gave wrong advice, the climate dial was in °C. Both follow your unit now (60 to 86 °F on the dial).
+- **Climate**: a room without `target` shows and sets the thermostat's own temperature. An unavailable thermostat says so.
+- 120 V homes are no longer in alert. Off-peak hours that cross midnight, or follow each other, are right. W, kW, Wh, kWh and prices in cents are converted, and your own currency is shown.
+- A solar sensor that does not exist shows "—", not 0 W.
+- Button panel: a lock or a door shows "locked", "open"… instead of on / off.
+- Alert card and banner: a leak or door sensor written with a `name` shows that name.
+- Home battery card: with nothing set, it says what is missing. It used to be invisible.
+- **Curves**: a short peak stays visible, and a period without data is a hole.
+
+#### Easier to read and to use
+- **Two quick presses on + move by two steps** (temperature, volume, brightness), instead of one.
+- **What you clear in the editor stays empty**, and lists are never lost, whatever way they were written in YAML.
+- **Keyboard**: the focus stays on the button you pressed when the card is updated. It used to jump out of the card.
+- **Screen readers**: a button says which room or device it acts on and whether it is on. An alert is read once.
+- Dates and times follow the 12 h / 24 h and number format of your user profile.
+- Automatic dashboard: an excluded area is excluded everywhere, every leak sensor is listed, and the dashboard opens even when the Energy settings do not answer.
+- What does not answer is easier to read, enlarged text no longer overlaps on the energy card, and the close button of a popup is bigger.
+- Agenda: the calendar that does not answer is named. Upkeep: a date without a time is no longer one day off in some countries. Phone view: two rooms without a name no longer open the same page. Arabic: minus signs, durations and units. Wall tablet: shorter labels where the button was too narrow (German, Polish, Russian).
 
 ## [1.37.0] - 2026-12-21
 **Easier for newcomers: cards that fill themselves in from your real sensors, plain-language editors, bigger text and bigger buttons.**

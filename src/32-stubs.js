@@ -40,12 +40,12 @@ function sfStubRate(states, id) {
 const sfPrefsCache = new WeakMap();
 function sfStubPrefs(hass) {
   const k = hass.callWS, now = Date.now(), c = sfPrefsCache.get(k);
-  if (c && now - c.at < 60000) return c.p;
+  if (c && now - c.at < (c.failed ? 5000 : 60000)) return c.p;
   const p = Promise.race([Promise.resolve().then(() => hass.callWS({ type: "energy/get_prefs" })), new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 3000))]).catch(() => null);
-  sfPrefsCache.set(k, { at: now, p });
+  const e = { at: now, p }; sfPrefsCache.set(k, e); p.then((x) => { if (!x) e.failed = true; });   // a failure (Home Assistant is starting) is asked again 5 seconds later
   return p;
 }
-async function sfStubPowers(hass, states, name) {
+async function sfPrefPowers(hass, states, name) {
   const r = { grid: "", solar: "", battery_power: "", home: "", devices: [], fromPrefs: false };
   if (hass && typeof hass.callWS === "function") {
     try {
@@ -56,11 +56,16 @@ async function sfStubPowers(hass, states, name) {
       const g = src.find((x) => x.type === "grid"), sol = src.find((x) => x.type === "solar"), bat = src.find((x) => x.type === "battery");
       r.grid = rate(g) || "";   // positive = power taken from the grid, as the card expects
       r.solar = rate(sol); r.battery_power = rate(bat);
+      r.whole = ["grid", "solar", "battery"].every((t) => { const l = src.filter((x) => x.type === t); return l.length < 2 && l.every(rate); });   // the card has one place for each: with a source missing, the home would be wrong
       const dv = (Array.isArray(p && p.device_consumption) ? p.device_consumption : []).filter((x) => x && typeof x === "object" && sfStubRate(states, x.stat_rate));
       r.devices = dv.slice(0, SF_STUB_MAX).map((x) => ({ entity: x.stat_rate, name: String(x.name || name(x.stat_rate)) }));
       r.fromPrefs = !!(r.grid || r.solar || r.battery_power || r.devices.length);
     } catch (e) { /* no Energy settings, or no answer: the sensors of hass.states below */ }
   }
+  return r;
+}
+async function sfStubPowers(hass, states, name) {
+  const r = await sfPrefPowers(hass, states, name);
   const list = sfPowerSensors(hass, states, name), taken = new Set([r.grid, r.solar, r.battery_power, ...r.devices.map((d) => d.entity)]);
   const find = (re, not) => { const f = list.filter((x) => !taken.has(x.id) && re.test(x.txt) && !(not && not.some((n) => n.test(x.txt)))); return f.length === 1 ? f[0].id : ""; };   // several candidates: none, the user picks
   if (!r.battery_power) r.battery_power = find(SF_POWER_BAT);
@@ -71,7 +76,7 @@ async function sfStubPowers(hass, states, name) {
   taken.add(r.grid);
   r.home = find(SF_POWER_HOME, [SF_POWER_BAT, SF_POWER_SOLAR, SF_POWER_GRID]);
   taken.add(r.home);
-  for (const k of ["grid", "solar", "battery_power", "home"]) if (!r[k]) delete r[k];
+  delete r.whole; for (const k of ["grid", "solar", "battery_power", "home"]) if (!r[k]) delete r[k];
   // the charge level of the home battery: a battery-class % sensor of the same device as the battery power, or one that says it is the state of charge
   if (r.battery_power) {
     const ents = (hass && hass.entities && typeof hass.entities === "object") ? hass.entities : {}, dev = ents[r.battery_power] && ents[r.battery_power].device_id;

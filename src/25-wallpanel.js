@@ -27,6 +27,7 @@ const SF_NS_CSS = `
   .ns { direction:ltr; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration:.001ms !important; animation-iteration-count:1 !important; transition-duration:.001ms !important; } }
   /* the wall panel is a dark kiosk screen: it keeps its own palette whatever the theme option says */
+  :host([motion="off"]) *, :host([motion="off"]) *::before, :host([motion="off"]) *::after { animation:none !important; transition:none !important; }
   [role="button"]:focus-visible { outline:2px solid var(--sf-cyan); outline-offset:2px; }
   /* Everything is sized in "u" = 1 vmin (4.8 px on the NSPanel Pro 480 x 480): the layout stays proportional. */
   /* available height: that of --sf-ns-height if defined; otherwise the whole screen in kiosk mode, or the screen minus the HA bar (56 px) */
@@ -243,6 +244,10 @@ class SfNsCard extends SfBase {
     return h < 6 || h >= 22 ? "Nuit" : h < 9 ? "Matin" : h < 18 ? "Jour" : "Soir";
   }
 
+  setConfig(config) {   // another weather entity (the visual editor changes the living card): its forecast, not the old one's
+    const w = this._config && this._config.weather; super.setConfig(config);
+    if (w !== this._config.weather) { if (this._fcUnsub) { try { this._fcUnsub(); } catch (e) { /* already closed */ } this._fcUnsub = null; } this._fc = null; this._fcFail = 0; this._subFc(); }
+  }
   async _subFc() {
     if (this._fcUnsub || this._fcBusy || !this.isConnected || !this._hass || !this._hass.connection || !this._config || !this._config.weather) return;
     // Failure (weather entity without hourly forecast, unavailable…): HA calls `hass` several times per second, so we only retry once a minute.
@@ -275,15 +280,17 @@ class SfNsCard extends SfBase {
   dayCalc() {
     const D = (this._config.energy || {}).day, s = this._day; if (!D || typeof D !== "object" || !s || !s.r || typeof s.r !== "object") return null;
     const n = this.now(), mid = new Date(n); mid.setHours(0, 0, 0, 0);
-    const m0 = mid.getTime(), el = n.getTime() - m0, hrs = {};
+    const yd = new Date(mid); yd.setDate(yd.getDate() - 1);   // yesterday at midnight: not always 24 h ago
+    const m0 = mid.getTime(), y0 = yd.getTime(), el = n.getTime() - m0, hrs = {};
     const put = (id, k) => (Array.isArray(s.r[id]) ? s.r[id] : []).forEach((q) => { if (!q || typeof q !== "object") return; const t = typeof q.start === "number" ? q.start : Date.parse(q.start); (hrs[t] = hrs[t] || { i: 0, e: 0, s: 0 })[k] += Number(q.change) || 0; });
     put(D.import, "i"); if (D.export) put(D.export, "e"); if (D.solar) put(D.solar, "s");
     const hcH = (Array.isArray(D.hc_hours) ? D.hc_hours : []).filter((w) => Array.isArray(w) && isFinite(Number(w[0])) && isFinite(Number(w[1]))), hasP = typeof D.hp === "number" && typeof D.hc === "number";
-    const price = (h) => { let f = 0; hcH.forEach(([a, b]) => { f += Math.max(0, Math.min(h + 1, Number(b)) - Math.max(h, Number(a))); }); f = Math.min(1, f); return D.hc * f + D.hp * (1 - f); };
+    // [22, 6] goes over midnight: 22-24 and 0-6
+    const price = (h) => { let f = 0; hcH.flatMap(([a, b]) => (Number(a) > Number(b) ? [[a, 24], [0, b]] : [[a, b]])).forEach(([a, b]) => { f += Math.max(0, Math.min(h + 1, Number(b)) - Math.max(h, Number(a))); }); f = Math.min(1, f); return D.hc * f + D.hp * (1 - f); };
     let c = 0, i = 0, cost = 0, y = 0;
     Object.keys(hrs).forEach((k) => { const t = +k, q = hrs[k], cons = Math.max(0, q.i + q.s - q.e);
       if (t >= m0) { c += cons; i += q.i; if (hasP) cost += q.i * price(new Date(t).getHours()); }
-      else if (t >= m0 - 86400000 && t < m0 - 86400000 + el) y += cons; });   // yesterday, up to the same hour as now
+      else if (t >= y0 && t < y0 + el) y += cons; });   // yesterday, up to the same hour as now
     if (c <= 0 && i <= 0) return null;
     return { c, i, cost: hasP ? cost : null, share: c > 0 ? Math.max(0, Math.min(1, (c - i) / c)) : null, y, delta: y > 0.5 ? (c - y) / y : null };
   }
@@ -296,12 +303,8 @@ class SfNsCard extends SfBase {
     return this.panel(`<div class="dayB"><div class="dv"><span class="lbl">${this.esc(this.t("wallpanel.today"))}</span><span class="big">${f(d.c)}<small> kWh</small></span></div><div class="dc">${chips}</div></div>`, "", `data-info="${this.esc(this._config.energy.day.import)}"`);
   }
   // ---------------------------------------------------------------- actions
-  _schedule() {
-    if (this._raf || !this._config || !this._hass) return;
-    this._raf = requestAnimationFrame(() => { this._raf = null; this._render(); });
-  }
-  _tick() { const d = this.now(), p = (n) => String(n).padStart(2, "0"), el = this.shadowRoot && this.shadowRoot.querySelector(".hm");
-    if (el) el.textContent = `${p(d.getHours())}:${p(d.getMinutes())}`;
+  _tick() { const d = this.now(), el = this.shadowRoot && this.shadowRoot.querySelector(".hm");
+    if (el) el.textContent = this.clock(d);
     if (this._mode !== this.mode() || this._linkKey !== this._link().key) this._schedule(); }
   // A wall panel is looked at from across the room: when it stops receiving data it can say so, instead of showing old values as if they
   // were live. Both checks are opt-in, so an existing panel never changes. `offline_banner: true` — "lost": Home Assistant has reported the
@@ -390,19 +393,19 @@ class SfNsCard extends SfBase {
       if (car.lock && this.st(car.lock) && this.st(car.lock).state === "unlocked") out.push({ i: "mdi:car-door-lock-open", t: this.t("wallpanel.n_unlocked", { n: car.name }), e: car.lock, warn: true });
       const s = this.num(car.soc); if (s !== null && s < (car.low || 0)) out.push({ i: "mdi:battery-alert", t: this.t("wallpanel.n_battery_p", { n: car.name, p: Math.round(s) }), e: car.soc, warn: true });
     }
-    for (const r of c.rooms) { const v = this.num(r.entity); if (r.min && v !== null && v < r.min) out.push({ i: "mdi:thermometer-alert", t: this.t("wallpanel.n_cold_v", { n: r.name, v: this.f1(v) }), e: r.entity, warn: true }); }
+    for (const r of c.rooms) { const v = this.num(r.entity); if (sfBridgeNum(r.min) !== null && v !== null && v < sfBridgeNum(r.min)) out.push({ i: "mdi:thermometer-alert", t: this.t("wallpanel.n_cold_v", { n: r.name, v: this.f1(v) }), e: r.entity, warn: true }); }
     for (const f of c.fridge) { const v = this.num(f.entity); if (f.max !== undefined && v !== null && v > f.max) out.push({ i: "mdi:fridge-alert", t: this.t("wallpanel.n_too_warm_v", { n: f.name, v: this.f1(v) }), e: f.entity }); }
     return out;
   }
   hero(mode) {
-    const d = this.now(), p = (n) => String(n).padStart(2, "0"), c = this._config;
+    const d = this.now(), c = this._config;
     const w = this.st(c.weather), wx = w ? this.wxOf(w) : null;
     const t = this.num(c.outdoor) ?? (w ? this.numAttr(w.attributes.temperature) : null);
     const frac = (d.getHours() * 60 + d.getMinutes()) / 1440;
     const seg = [[0, 6, "Nuit"], [6, 9, "Matin"], [9, 18, "Jour"], [18, 22, "Soir"], [22, 24, "Nuit"]];
     const rail = seg.map(([x, y, m]) => `<i style="flex:${y - x}" class="${m === mode ? "on" : ""}"></i>`).join("");
     const wxh = (t !== null && !isNaN(t)) || wx ? `<div class="wx" data-info="${this.esc(c.weather || c.outdoor)}">${wx ? this.ic(wx[0]) : ""}<div><div class="t">${t === null || isNaN(t) ? "—" : this.f1(t)}°</div></div></div>` : "";
-    return `<div class="hero"><div class="hrow"><div><div class="hm">${p(d.getHours())}:${p(d.getMinutes())}</div><div class="date">${this.esc(this.dateTxt(d))}</div></div>${wxh}</div>
+    return `<div class="hero"><div class="hrow"><div><div class="hm">${this.esc(this.clock(d))}</div><div class="date">${this.esc(this.dateTxt(d))}</div></div>${wxh}</div>
       <div class="railWrap"><div class="modeTxt"><b>${this.esc(this.t(SF_NS_MODES[mode].greet))}</b> · ${this.esc(this.t(SF_NS_MODES[mode].label))}</div><div class="rail">${rail}</div><b style="position:absolute;top:50%;left:${(frac * 100).toFixed(2)}%;width:calc(var(--u)*2.4);height:calc(var(--u)*2.4);margin:calc(var(--u)*-1.2) 0 0 calc(var(--u)*-1.2);border-radius:50%;background:var(--sf-white);box-shadow:0 0 calc(var(--u)*2) var(--sf-white),0 0 calc(var(--u)*4) var(--a)"></b></div></div>`;
   }
   panel(inner, cls, attrs) { return `<div class="panel ${cls || ""}" ${attrs || ""}>${inner}</div>`; }
@@ -580,6 +583,7 @@ class SfNsCard extends SfBase {
     const c = this._config, miss = SF_REQ["sf-ns-card"](c);
     this.dir = this.lang === "ar" ? "rtl" : "ltr";
     const th = this._theme(); if (this.getAttribute("theme") !== th) this.setAttribute("theme", th);
+    this._applyLook();
     if (miss.length) {   // nothing useful to display: same "Card to be completed" message as the other cards
       const h0 = `<style>${SF_CSS}</style>` + this.frame(this.esc(this.t("common.card_to_complete")), "", `<div style="color:${SF_C.amber};line-height:1.6">${miss.map((m) => `• ${this.esc(this.t(m))}`).join("<br>")}</div>`);
       if (h0 !== this._key) { this._key = h0; this.shadowRoot.innerHTML = h0; }
@@ -628,9 +632,11 @@ class SfNsCard extends SfBase {
     const key = html.replace(/<div class="hm">[^<]*<\/div>/, "").replace(/left:[\d.]+%/, "");
     if (key === this._key) { this._tick(); return; }
     this._key = key;
+    const mark = sfFocusMark(this.shadowRoot);
     this.shadowRoot.innerHTML = html; sfSvgVars(this.shadowRoot);
     this._bind();
     this._a11yNs(this.shadowRoot);
+    sfFocusBack(this.shadowRoot, mark);
   }
   // Clickable elements: real buttons for the keyboard and screen readers (role, focus, name, Enter / Space).
   _a11yNs(root) {
@@ -641,6 +647,7 @@ class SfNsCard extends SfBase {
         const lab = (el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 90) || (el.dataset.e || el.dataset.info || "").slice(0, 90);
         if (lab) el.setAttribute("aria-label", lab);
       }
+      const id = el.dataset.act === "toggle" ? el.dataset.e || "" : ""; if (/^(light|switch|fan|input_boolean|automation|humidifier|siren|climate|group)\./.test(id) && this.ok(id)) el.setAttribute("aria-pressed", this.isOn(id) ? "true" : "false");
       el.addEventListener("keydown", (ev) => { if (ev.target !== el) return; if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); ev.stopPropagation(); if (!ev.repeat) el.click(); } });
     });
   }

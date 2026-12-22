@@ -14,6 +14,7 @@
  *     areas: the spaces one sensor covers (open-plan rooms), shown under the name.
  *     openings: window / door contacts; an open one is checked against the verdict ("airing", "enough, close it", "close it").
  * outdoor_temperature: sensor.out_temp        outdoor_humidity: sensor.out_hum        outdoor_pm25: sensor.out_pm25
+ * Temperatures may be in °C or °F (each entity's own unit); the comparisons are made in °C, the card shows the unit of the house. In a house in °F, write comfort_min / comfort_max in °F.
  * wind: sensor.wind_speed                     rain_chance: sensor.rain_chance         weather: weather.home   # weather: fallbacks + hourly forecast
  * comfort_min: 19   comfort_max: 24   humidity_max: 60   co2_max: 1000   pm25_max: 25   pm25_in_max: 15   wind_max: 40   # km/h
  * Winter warnings (both only inform, nothing is switched):
@@ -101,21 +102,30 @@ class SfAirCard extends SfBase {
     if (this._multi()) return c.rooms.filter((r) => r && typeof r === "object");
     return [{ name: c.room || "", temperature: c.indoor_temperature, humidity: c.indoor_humidity, co2: c.co2, pm25: c.indoor_pm25, openings: c.openings, heating: c.heating }];
   }
-  _readRoom(r) { const n = (id) => (typeof id === "string" && id ? this.num(id) : null); return { Ti: n(r.temperature), RHi: n(r.humidity), co2: n(r.co2), pmi: n(r.pm25) }; }
+  // Everything is computed in °C; _t / _dt write a temperature / a difference in the unit of the house (or of the first sensor, when Home Assistant does not say).
+  get _isF() {
+    const u = this._hass && this._hass.config && this._hass.config.unit_system; if (u && u.temperature) return this.homeF;
+    const r = this._rooms()[0] || {}; return /F/.test(this.unit(typeof r.temperature === "string" ? r.temperature : this._config.outdoor_temperature));
+  }
+  _t(c, d) { return this.nf(this._isF ? c * 1.8 + 32 : c, d); }
+  _dt(c, d) { return `${this.nf(this._isF ? c * 1.8 : c, d)} ${this._isF ? "°F" : "°C"}`; }
+  // A comfort limit from the configuration, in °C: in a house in °F, a value of 40 or more can only be °F.
+  _lim(v) { return this._isF && v >= 40 ? (v - 32) / 1.8 : v; }
+  _readRoom(r) { const n = (id) => (typeof id === "string" && id ? this.num(id) : null); return { Ti: typeof r.temperature === "string" && r.temperature ? this.tempC(r.temperature) : null, RHi: n(r.humidity), co2: n(r.co2), pmi: n(r.pm25) }; }
   _read() {
     const c = this._config, wx = this._wx(), ws = this.st(c.weather), n = (id) => (id ? this.num(id) : null);
-    const To = n(c.outdoor_temperature) ?? (isFinite(Number(wx.temperature)) ? Number(wx.temperature) : null);
-    const RHo = n(c.outdoor_humidity) ?? (isFinite(Number(wx.humidity)) ? Number(wx.humidity) : null);
-    const wind = c.wind ? this._windKmh(n(c.wind), this.unit(c.wind)) : this._windKmh(isFinite(Number(wx.wind_speed)) ? Number(wx.wind_speed) : null, wx.wind_speed_unit);
+    const To = (c.outdoor_temperature ? this.tempC(c.outdoor_temperature) : null) ?? this.toC(this.numAttr(wx.temperature), wx.temperature_unit || (this.homeF ? "°F" : ""));
+    const RHo = n(c.outdoor_humidity) ?? this.numAttr(wx.humidity);
+    const wind = c.wind ? this._windKmh(n(c.wind), this.unit(c.wind)) : this._windKmh(this.numAttr(wx.wind_speed), wx.wind_speed_unit);
     const fc0 = Array.isArray(this._fc) && this._fc[0] ? this._fc[0] : null;
-    const rain = n(c.rain_chance) ?? (fc0 && isFinite(Number(fc0.precipitation_probability)) ? Number(fc0.precipitation_probability) : null);
+    const rain = n(c.rain_chance) ?? (fc0 ? this.numAttr(fc0.precipitation_probability) : null);
     return { To, RHo, pm: n(c.outdoor_pm25 || c.pm25), wind, rain, cond: ws ? String(ws.state) : "" };
   }
   // Verdict: closed (something outside forbids it), open (clear gain), short (gain, but it would chill the house), none (no need), free (nothing at stake).
   // Reasons are [tone, key, vars, shared]: shared = about the outside, the same for every room.
   _decide(m, room) {
-    const c = this._config, r = room || {}, num = (k, d) => (r[k] !== undefined && r[k] !== "" && isFinite(Number(r[k])) ? Number(r[k]) : isFinite(Number(c[k])) ? Number(c[k]) : d);
-    const cMin = num("comfort_min", 19), cMax = num("comfort_max", 24), hMax = num("humidity_max", 60), co2Max = num("co2_max", 1000), pmMax = num("pm25_max", 25), pmInMax = num("pm25_in_max", 15), wMax = num("wind_max", 40);
+    const c = this._config, r = room || {}, num = (k, d) => sfAirNum(r[k], sfAirNum(c[k], d));   // an option left empty is not 0
+    const cMin = this._lim(num("comfort_min", 19)), cMax = this._lim(num("comfort_max", 24)), hMax = num("humidity_max", 60), co2Max = num("co2_max", 1000), pmMax = num("pm25_max", 25), pmInMax = num("pm25_in_max", 15), wMax = num("wind_max", 40);
     const AHi = sfAbsHum(m.Ti, m.RHi), AHo = sfAbsHum(m.To, m.RHo), why = [];
     let block = false, gain = 0, chill = false, heat = false;
     if (SF_AIR_WET.includes(m.cond) || (m.rain !== null && m.rain >= 70)) { block = true; why.push(["bad", "air.why_rain", { v: m.rain !== null ? `${this.nf(m.rain, 0)} %` : "" }, 1]); }
@@ -133,10 +143,10 @@ class SfAirCard extends SfBase {
       else if (d <= -1.5) { why.push(["warn", "air.why_wet", { v: `${this.nf(-d, 1)} g/m³` }]); if (m.RHi !== null && m.RHi > hMax - 10) gain -= 1; }
     }
     if (m.Ti !== null && m.To !== null) {
-      if (m.Ti > cMax && m.To < m.Ti - 1) { gain += 2; why.push(["ok", "air.why_cool", { v: `${this.nf(m.Ti - m.To, 1)} °C` }]); }
-      else if (m.Ti < cMin && m.To > m.Ti + 1) { gain += 1; why.push(["ok", "air.why_warm", { v: `${this.nf(m.To - m.Ti, 1)} °C` }]); }
-      if (m.To < m.Ti - 6 && m.Ti <= cMax) { chill = true; why.push(["warn", "air.why_chill", { v: `${this.nf(m.Ti - m.To, 0)} °C` }]); }
-      if (m.To > m.Ti + 1 && m.Ti >= cMax - 1) { heat = true; why.push(["warn", "air.why_heat", { v: `${this.nf(m.To - m.Ti, 1)} °C` }]); }
+      if (m.Ti > cMax && m.To < m.Ti - 1) { gain += 2; why.push(["ok", "air.why_cool", { v: this._dt(m.Ti - m.To, 1) }]); }
+      else if (m.Ti < cMin && m.To > m.Ti + 1) { gain += 1; why.push(["ok", "air.why_warm", { v: this._dt(m.To - m.Ti, 1) }]); }
+      if (m.To < m.Ti - 6 && m.Ti <= cMax) { chill = true; why.push(["warn", "air.why_chill", { v: this._dt(m.Ti - m.To, 0) }]); }
+      if (m.To > m.Ti + 1 && m.Ti >= cMax - 1) { heat = true; why.push(["warn", "air.why_heat", { v: this._dt(m.To - m.Ti, 1) }]); }
     }
     const mold = this._moldFor(r);
     if (mold !== null) why.unshift(["warn", "air.why_mold", { v: `${this.nf(mold.h, 0)} h${mold.lower ? "+" : ""}` }]);
@@ -146,7 +156,7 @@ class SfAirCard extends SfBase {
   // Best hour of the next 12 from the forecast: dry, calm, and the coolest (cooling) or mildest (otherwise).
   _best(cool) {
     const c = this._config, wMax = isFinite(Number(c.wind_max)) ? Number(c.wind_max) : 40, wx = this._wx(), now = Date.now();
-    const hrs = (Array.isArray(this._fc) ? this._fc : []).map((f) => ({ t: Date.parse(f && f.datetime), temp: Number(f && f.temperature), p: Number(f && f.precipitation_probability), cond: String((f && f.condition) || ""), w: this._windKmh(Number(f && f.wind_speed), wx.wind_speed_unit) }))
+    const hrs = (Array.isArray(this._fc) ? this._fc : []).map((f) => ({ t: Date.parse(f && f.datetime), temp: this.toC(this.numAttr(f && f.temperature), wx.temperature_unit || (this.homeF ? "°F" : "")) ?? NaN, p: this.numAttr(f && f.precipitation_probability) ?? NaN, cond: String((f && f.condition) || ""), w: this._windKmh(this.numAttr(f && f.wind_speed), wx.wind_speed_unit) }))
       .filter((f) => isFinite(f.t) && isFinite(f.temp) && f.t > now - 3600000).slice(0, 12);
     if (!hrs.length) return null;
     const ok = (f) => !SF_AIR_WET.includes(f.cond) && !(isFinite(f.p) && f.p >= 50) && !(f.w !== null && isFinite(f.w) && f.w > wMax);
@@ -154,7 +164,7 @@ class SfAirCard extends SfBase {
     for (const f of hrs) if (ok(f) && (!best || (cool ? f.temp < best.temp : f.temp > best.temp))) best = f;
     return { hrs, best, ok };
   }
-  _hm(t) { try { return new Intl.DateTimeFormat(this.locLatn, { hour: "2-digit", minute: "2-digit" }).format(new Date(t)); } catch (e) { return new Date(t).toISOString().slice(11, 16); } }
+  _hm(t) { try { return this.dt(t, { hour: "2-digit", minute: "2-digit" }); } catch (e) { return new Date(t).toISOString().slice(11, 16); } }
   css() {
     return `
       .top { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:10px; }
@@ -276,14 +286,14 @@ class SfAirCard extends SfBase {
     const b = this._best(cool);
     if (!b) return "";
     const lo = Math.min(...b.hrs.map((f) => f.temp)), hi = Math.max(...b.hrs.map((f) => f.temp)), span = Math.max(1, hi - lo);
-    const bars = b.hrs.map((f) => `<div class="h ${f === b.best ? "best" : !b.ok(f) ? "no" : ""}" title="${this.esc(`${this._hm(f.t)} · ${this.nf(f.temp, 0)} °C`)}" style="height:${(20 + ((f.temp - lo) / span) * 80).toFixed(0)}%"></div>`).join("");
+    const bars = b.hrs.map((f) => `<div class="h ${f === b.best ? "best" : !b.ok(f) ? "no" : ""}" title="${this.esc(`${this._hm(f.t)} · ${this._t(f.temp, 0)} ${this._isF ? "°F" : "°C"}`)}" style="height:${(20 + ((f.temp - lo) / span) * 80).toFixed(0)}%"></div>`).join("");
     const xs = b.hrs.map((f, k) => `<span>${k % 3 === 0 ? this.esc(this._hm(f.t).slice(0, 2)) : ""}</span>`).join("");
-    return `<div class="fc"><div class="rw"><span>${this.esc(this.t("air.next_hours"))}</span>${b.best ? `<b>${this.esc(this.t("air.best", { t: this._hm(b.best.t), v: `${this.nf(b.best.temp, 0)} °C` }))}</b>` : `<b style="color:${SF_C.red}">${this.esc(this.t("air.no_slot"))}</b>`}</div>
+    return `<div class="fc"><div class="rw"><span>${this.esc(this.t("air.next_hours"))}</span>${b.best ? `<b>${this.esc(this.t("air.best", { t: this._hm(b.best.t), v: `${this._t(b.best.temp, 0)} ${this._isF ? "°F" : "°C"}` }))}</b>` : `<b style="color:${SF_C.red}">${this.esc(this.t("air.no_slot"))}</b>`}</div>
       <div class="hs" style="--n:${b.hrs.length}">${bars}</div><div class="xs" style="--n:${b.hrs.length}">${xs}</div></div>`;
   }
   _side(label, t, rh, ah, extra, right, ent) {
     return `<div class="side ${right ? "r" : ""}"><div class="lbl">${this.esc(label)}</div>
-      <div class="t click" data-e="${this.esc(ent || "")}">${t === null ? "—" : this.nf(t, 1)}<i>°C</i></div>
+      <div class="t click" data-e="${this.esc(ent || "")}">${t === null ? "—" : this._t(t, 1)}<i>${this._isF ? "°F" : "°C"}</i></div>
       <div class="m">${rh === null ? "" : `<b>${this.nf(rh, 0)} %</b>`}${ah === null ? "" : ` · ${this.nf(ah, 1)} g/m³`}</div>${extra ? `<div class="m">${extra}</div>` : ""}</div>`;
   }
   render() {
@@ -322,7 +332,7 @@ class SfAirCard extends SfBase {
       const { m, d } = x, os = this._status(x.r, d), own = (os ? [os.why] : []).concat(d.why.filter((w) => !w[3])), why = own.slice(0, 2).map(([, key, vars]) => this.t(key, vars)).join(" · ");
       const areas = sfAirList(x.r.areas).join(" · ");
       const extra = [m.co2 !== null ? `CO₂ ${this.nf(m.co2, 0)}` : "", m.pmi !== null ? `PM2.5 ${this.nf(m.pmi, 0)}` : ""].filter(Boolean).join(" · ");
-      const val = `<div class="vl">${m.Ti === null ? "—" : `<b>${this.nf(m.Ti, 1)}</b> °C`}<small>${[m.RHi !== null ? `${this.nf(m.RHi, 0)} %` : "", d.AHi !== null ? `${this.nf(d.AHi, 1)} g/m³` : ""].filter(Boolean).join(" · ")}</small>${extra ? `<small>${extra}</small>` : ""}</div>`;
+      const val = `<div class="vl">${m.Ti === null ? "—" : `<b>${this._t(m.Ti, 1)}</b> ${this._isF ? "°F" : "°C"}`}<small>${[m.RHi !== null ? `${this.nf(m.RHi, 0)} %` : "", d.AHi !== null ? `${this.nf(d.AHi, 1)} g/m³` : ""].filter(Boolean).join(" · ")}</small>${extra ? `<small>${extra}</small>` : ""}</div>`;
       const bar = d.AHi !== null ? `<div class="mb" title="${this.esc(this.t("air.moisture"))}"><div class="bi" style="width:${((d.AHi / mx) * 100).toFixed(1)}%"></div>${AHo !== null ? `<div class="bo" style="left:${((AHo / mx) * 100).toFixed(1)}%"></div>` : ""}</div>` : `<div></div>`;
       return `<div class="rm ${i === 0 && act.length ? "lead" : ""} ${os ? `st-${os.k}` : ""}" style="color:${os ? os.tone : this._tone(d.v)}"><div class="nm click" data-e="${this.esc(x.r.temperature || x.r.humidity || "")}"><b>${this.esc(nm(x))}</b>${areas ? `<i class="ar">${this.esc(areas)}</i>` : ""}<span>${this.esc(why || this.t(this._sub(d)))}</span></div>
         ${val}${bar}<span class="pl">${os ? `<i class="ow"></i>` : ""}${this.esc(this.t(os ? `air.r_${os.k}` : `air.r_${d.v}`))}</span></div>`;

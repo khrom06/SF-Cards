@@ -40,7 +40,7 @@ class SfAgendaCard extends SfBase {
         const m = x && typeof x.date === "string" ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(x.date) : null;   // all-day: a local date, not UTC midnight
         return m ? { t: new Date(+m[1], +m[2] - 1, +m[3]).getTime(), all: true } : null;
       };
-      let failed = 0;
+      const failed = [];
       await Promise.all(cals.map(async (cal, i) => {
         try {
           const r = await this._hass.callApi("GET", `calendars/${cal.entity}?${q}`);
@@ -48,11 +48,14 @@ class SfAgendaCard extends SfBase {
             const s = when(ev && ev.start), e = when(ev && ev.end);
             if (s && isFinite(s.t)) out.push({ s: s.t, e: e && isFinite(e.t) ? e.t : s.t, all: s.all, title: String((ev && ev.summary) || "").slice(0, 120), i });
           }
-        } catch (err) { failed++; }
+        } catch (err) { failed.push(i); }
       }));
-      if (failed === cals.length) throw new Error("calendars unavailable");
-      return out.sort((a, b) => a.s - b.s || a.i - b.i);
-    }, { fallback: () => [] });
+      out.sort((a, b) => a.s - b.s || a.i - b.i);
+      if (failed.length === cals.length) throw new Error("calendars unavailable");   // asked again a minute later
+      return { ev: out, failed };
+    }, { fallback: () => ({ ev: [], failed: cals.map((x, i) => i) }) });
+    // some of them did not answer: show the others, and ask again in a minute rather than at the next refresh
+    const v = this._ld.data && !this._ld.data.error && this._ld.data.value; if (v && v.failed.length) this._ld.at = Math.min(this._ld.at, Date.now() - this._ld.ttl + 60000);
   }
   _hms(str) { const m = /^(\d+):(\d{1,2}):(\d{1,2})/.exec(String(str || "")); return m ? (+m[1] * 3600 + +m[2] * 60 + +m[3]) * 1000 : NaN; }
   _cd(ms) { const s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return `${h ? `${h}:${String(m).padStart(2, "0")}` : m}:${String(s % 60).padStart(2, "0")}`; }
@@ -71,7 +74,7 @@ class SfAgendaCard extends SfBase {
       if (bar && dur > 0) bar.style.width = `${Math.max(0, Math.min(100, (left / dur) * 100)).toFixed(1)}%`;
     });
   }
-  _fmt(t, o) { try { return new Intl.DateTimeFormat(this.locLatn, o).format(new Date(t)); } catch (e) { return ""; } }
+  _fmt(t, o) { try { return this.dt(t, o); } catch (e) { return ""; } }
   _rel(t) {
     const n = Math.round((this._day0(t) - this._day0()) / 86400000);
     return n <= 0 ? this.t("common.today") : n === 1 ? this.t("agenda.tomorrow") : n < 7 ? this._fmt(t, { weekday: "long" }) : this._fmt(t, { weekday: "short", day: "numeric", month: "short" });
@@ -101,7 +104,7 @@ class SfAgendaCard extends SfBase {
   }
   render() {
     const c = this._config, cals = this._cals(), now = Date.now(), color = (i) => cals[i] && cals[i].color ? cals[i].color : SF_AG_COLORS[i % SF_AG_COLORS.length];
-    const data = this._ld.data, all = (data && Array.isArray(data.value) ? data.value : []).filter((e) => e.e > now || (e.all && e.e > this._day0()));
+    const data = this._ld.data, all = (data && data.value && Array.isArray(data.value.ev) ? data.value.ev : []).filter((e) => e.e > now || (e.all && e.e > this._day0()));
     const timers = this._timers().map((id) => {
       const s = this.st(id); if (!s || !["active", "paused"].includes(s.state)) return "";
       const name = this.entityName(id, id.split(".")[1].replace(/_/g, " ")), dur = this._hms(s.attributes.duration), fin = Date.parse(s.attributes.finishes_at || "");
@@ -122,11 +125,13 @@ class SfAgendaCard extends SfBase {
       const d = this._day0(Math.max(e.s, now));
       if (d !== last) { last = d; rows += `<div class="day ${d === this._day0() ? "today" : ""}">${this.esc(this._rel(d))}${d - this._day0() >= 2 * 86400000 && d - this._day0() < 7 * 86400000 ? ` · ${this.esc(this._fmt(d, { day: "numeric", month: "short" }))}` : ""}</div>`; }
       const on = !e.all && e.s <= now, hm = { hour: "2-digit", minute: "2-digit" };
-      const tm = e.all ? this.t("agenda.all_day") : on ? this.t("agenda.until", { t: this._fmt(e.e, hm) }) : `${this._fmt(e.s, hm)}${e.e > e.s && this._day0(e.e) === this._day0(e.s) ? ` – ${this._fmt(e.e, hm)}` : ""}`;
+      const tm = e.all ? this.t("agenda.all_day") : on ? this.t("agenda.until", { t: this._fmt(e.e, this._day0(e.e) === this._day0() ? hm : e.e - now < 6 * 86400000 ? { weekday: "short", ...hm } : { day: "numeric", month: "short", ...hm }) }) : `${this._fmt(e.s, hm)}${e.e > e.s && this._day0(e.e) === this._day0(e.s) ? ` – ${this._fmt(e.e, hm)}` : ""}`;
       rows += `<div class="ev ${on ? "now" : ""}" style="color:${this.esc(color(e.i))}"><i></i><span class="tm">${this.esc(tm)}</span><span class="ti">${this.esc(e.title || (cals[e.i] && cals[e.i].name) || "—")}</span></div>`;
     }
-    const empty = !timers && !chips && !rows ? `<div class="none">${this.esc(!cals.length || data ? this.t("agenda.nothing", { n: this._days() }) : "…")}</div>` : "";
-    return this.frame(this.esc(c.title || this.t("agenda.title")), cals.length ? this.esc(this.t("agenda.next_days", { n: this._days() })) : "", `${timers}${chips ? `<div class="chips">${chips}</div>` : ""}<div class="grow">${rows}${empty}</div>`);
+    const mute = (data && data.value && Array.isArray(data.value.failed) ? data.value.failed : []).map((i) => cals[i]).filter(Boolean);
+    const lost = mute.length ? `<div class="none" role="note" style="color:${SF_C.amber};margin-bottom:8px">${this.esc(this.t("agenda.lost", { n: mute.map((x) => x.name || this.entityName(x.entity)).join(", ") }))}</div>` : "";
+    const empty = lost && mute.length === cals.length ? "" : !timers && !chips && !rows ? `<div class="none">${this.esc(!cals.length || data ? this.t("agenda.nothing", { n: this._days() }) : "…")}</div>` : "";
+    return this.frame(this.esc(c.title || this.t("agenda.title")), cals.length ? this.esc(this.t("agenda.next_days", { n: this._days() })) : "", `${timers}${chips ? `<div class="chips">${chips}</div>` : ""}<div class="grow">${lost}${rows}${empty}</div>`);
   }
   afterRender() { this._tickTimers(); this._armTimers(); }
   getCardSize() { return 5; }

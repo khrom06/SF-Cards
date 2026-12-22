@@ -116,6 +116,141 @@ test("editor: a list written as one object, or as one robot id, is shown and kep
   eq("robots: id", (await edit("sf-robots-card", { type: "custom:sf-robots-card", robots: "vacuum.a" }, title)).robots, [{ entity: "vacuum.a" }]);
 });
 
+/* ================================================================ wrong measurements, wrong commands (second batch) */
+const { sfHomeScan, sfHomeBuild, sfPhoneTile, sfPhoneOn, SF_SPECS, sfValidate } = window.__SF;
+const F = { config: { unit_system: { temperature: "°F" }, currency: "USD" } };
+const has = (label, t, re) => { if (!re.test(t)) fail(`${label}: ${re} expected in "${t.slice(0, 260)}"`); };
+const hasNot = (label, t, re) => { if (re.test(t)) fail(`${label}: ${re} not expected in "${t.slice(0, 260)}"`); };
+const HISTORY = (by, stats) => async (m) => { if (m.type === "history/history_during_period") return Object.fromEntries(m.entity_ids.map((id) => [id, (by[id] || []).map(([t, s]) => ({ s: String(s), lu: t / 1000 }))])); if (m.type === "recorder/statistics_during_period" && stats) return stats(m); throw new Error("no"); };
+const HR = 3600000, btn = (el, re) => [...sr(el).querySelectorAll("[data-call]")].find((b) => re.test(b.dataset.call + " " + (b.dataset.d || "") + " " + b.textContent));
+
+test("air: the same house gives the same verdict in °C and in °F", async () => {
+  const cfg = { indoor_temperature: "sensor.ti", indoor_humidity: "sensor.hi", outdoor_temperature: "sensor.to", outdoor_humidity: "sensor.ho" }, hum = { "sensor.hi": U(50, "%"), "sensor.ho": U(80, "%") };
+  const c = await mount("sf-air-card", cfg, HASS({ ...hum, "sensor.ti": U(21, "°C"), "sensor.to": U(5, "°C") }, "en")), f = await mount("sf-air-card", cfg, { ...HASS({ ...hum, "sensor.ti": U(69.8, "°F"), "sensor.to": U(41, "°F") }, "en"), ...F });
+  const v = (el) => sr(el).querySelector(".vd b").textContent; eq("verdict", v(f), v(c));
+  has("°F display", text(f), /69\.8 ?°F/); has("°F moisture", text(f), /9\.\d g\/m³/); has("°F difference", text(f), /29 °F/); c.remove(); f.remove();
+  const w = await mount("sf-air-card", { indoor_temperature: "sensor.ti", indoor_humidity: "sensor.hi", weather: "weather.w" }, { ...HASS({ ...hum, "sensor.ti": U(69.8, "°F"), "weather.w": S("sunny", { temperature: 41, temperature_unit: "°F", humidity: 80 }) }, "en"), ...F });
+  eq("verdict with a weather entity in °F", v(w), v(w) && "Not needed"); w.remove();
+});
+test("air: a threshold left empty in a room is the default one, not 0", async () => {
+  const el = await mount("sf-air-card", { outdoor_temperature: "sensor.to", rooms: [{ name: "S", temperature: "sensor.ti", comfort_max: null, comfort_min: null }] }, HASS({ "sensor.ti": U(20, "°C"), "sensor.to": U(12, "°C") }, "en"));
+  hasNot("empty threshold", text(el), /Open wide/i); el.remove();
+});
+test("room: a thermostat without a measurement shows no temperature, never 0.0", async () => {
+  const el = await mount("sf-room-card", { name: "R", climate: "climate.a" }, HASS({ "climate.a": S("heat", { current_temperature: null, temperature: 19, hvac_action: "idle" }) }, "en")); hasNot("no measurement", text(el), /0\.0/); el.remove();
+});
+test("room: a short peak stays in the min / max of the curve", async () => {
+  const now = Date.now(), pts = Array.from({ length: 1000 }, (_, i) => [now - 24 * HR + i * 86000, i === 501 ? 29 : 20]);
+  const el = await mount("sf-room-card", { name: "R", size: "large", temperature: "sensor.t" }, { ...HASS({ "sensor.t": U(20, "°C") }, "en"), callWS: HISTORY({ "sensor.t": pts }) }); await wait(80); has("peak", text(el), /max 29\.0/); el.remove();
+});
+test("cycles: a plug that stops answering ends or suspends the cycle, it does not count energy", async () => {
+  const now = Date.now(), run = async (rows, st) => { const el = await mount("sf-cycles-card", { appliances: [{ name: "W", power: "sensor.p" }] }, { ...HASS({ "sensor.p": st }, "en"), callWS: HISTORY({ "sensor.p": rows }) }); await wait(80); const t = text(el); el.remove(); return t; };
+  const a = await run([[now - 73 * HR, 2000], [now - 72 * HR, "unavailable"]], U("unavailable", "W")); has("1 h at 2 kW then silence for 3 days", a, /2\.00 ?kWh/); hasNot("not running", a, /Running/);
+  const b = await run([[now - 10 * HR, 2000], [now - 9.5 * HR, "unavailable"], [now - 9.5 * HR + 120000, 2000], [now - 9 * HR, 0]], U(0, "W")); has("a 2 min gap does not split the cycle", b, /1 cycles?/);
+});
+test("two quick presses on + move by two steps", async () => {
+  for (const [tag, cfg, st, re, want] of [
+    ["sf-radiators-card", { radiators: [{ name: "R", climate: "climate.a" }], step: 0.5 }, { "climate.a": S("heat", { temperature: 19, min_temp: 5, max_temp: 30 }) }, /set_temperature.*19\.5/, 'climate.set_temperature {"entity_id":"climate.a","temperature":20}'],
+    ["sf-hangar-card", { cars: [], charger: { controls: true, current: "number.c" } }, { "number.c": S(10, { min: 6, max: 32, step: 1 }) }, /set_value.*11/, 'number.set_value {"entity_id":"number.c","value":12}'],
+    ["sf-console-card", { groups: [{ title: "g", items: [{ kind: "stepper", entity: "number.n", label: "N" }] }] }, { "number.n": S(0.2, { min: 0, max: 1, step: 0.05 }) }, /set_value.*0\.25/, 'number.set_value {"entity_id":"number.n","value":0.3}'],
+  ]) { const { h, calls } = spy(st), el = await mount(tag, cfg, h), b = btn(el, re); if (!b) { fail(`${tag}: no + button`); el.remove(); continue; } b.click(); (btn(el, re) || b).click(); eq(`${tag}: second press`, calls[1], want); await wait(20);
+    if (tag === "sf-radiators-card") has("the asked value is shown at once", text(el), /20\.0/); el.remove(); }
+});
+test("a failed press forgets the asked value", async () => {
+  const h = { ...HASS({ "climate.a": S("heat", { temperature: 19, min_temp: 5, max_temp: 30 }) }, "en"), callService: () => Promise.reject(new Error("no")) }, el = await mount("sf-radiators-card", { radiators: [{ name: "R", climate: "climate.a" }], step: 0.5 }, h);
+  btn(el, /set_temperature.*19\.5/).click(); await wait(60); has("back to the real value", text(el), /19\.0/); el.remove();
+});
+test("climate: unavailable is not idle, and the setpoint falls back to the thermostat's", async () => {
+  const a = spy({ "climate.a": S("unavailable") }), e1 = await mount("sf-climate-card", { rooms: [{ name: "R", climate: "climate.a" }] }, a.h); hasNot("unavailable", text(e1), /Idle/); if (btn(e1, /climate\.turn_/)) fail("no on / off button on an unavailable thermostat"); e1.remove();
+  const b = spy({ "climate.a": S("heat", { temperature: 20, target_temp_step: 0.5, min_temp: 7, max_temp: 30, current_temperature: 19 }) }), e2 = await mount("sf-climate-card", { rooms: [{ name: "R", climate: "climate.a" }] }, b.h); has("setpoint", text(e2), /20\.0°/);
+  const p = btn(e2, /set_temperature.*20\.5/); if (!p) fail("no + button on the thermostat's own setpoint"); else { p.click(); eq("call", b.calls, ['climate.set_temperature {"entity_id":"climate.a","temperature":20.5}']); } e2.remove();
+  const c = spy({ "climate.a": S("heat", {}), "number.x": S(20, { step: 0.5, min: 5, max: 30 }) }), e3 = await mount("sf-climate-card", { rooms: [{ name: "R", climate: "climate.a", target: "number.x" }] }, c.h); if (btn(e3, /input_number/)) fail("a number entity must not receive an input_number service"); if (!btn(e3, /number\.set_value.*20\.5/)) fail("number.set_value expected"); e3.remove();
+  const e4 = await mount("sf-climate-card", { rooms: [{ name: "R", climate: "climate.a" }] }, HASS({ "climate.a": S("heat_cool", { temperature: null, target_temp_low: 19, target_temp_high: 24 }) }, "en")); has("two setpoints", text(e4), /19\.0.{1,3}24\.0/); e4.remove();
+});
+test("climate: the dial follows °F when the house does", async () => {
+  const arc = async (t) => { const el = await mount("sf-climate-card", { rooms: [{ name: "R", climate: "climate.a" }] }, { ...HASS({ "climate.a": S("heat", { current_temperature: t, temperature: 70 }) }, "en"), ...F }), d = sr(el).querySelectorAll(".dial path")[1].getAttribute("d"); el.remove(); return d; };
+  if (await arc(66) === await arc(80)) fail("66 °F and 80 °F draw the same arc");
+});
+test("trend: null means, peaks, breaks", async () => {
+  const now = Date.now(), one = async (cfg, st, ws) => { const el = await mount("sf-trend-card", cfg, { ...HASS(st, "en"), callWS: ws }); await wait(120); return el; };
+  const a = await one({ hours: 168, series: [{ entity: "sensor.e" }] }, { "sensor.e": U(1234, "kWh") }, HISTORY({ "sensor.e": [[now - 100 * HR, 1200], [now - HR, 1234]] }, (m) => Object.fromEntries(m.statistic_ids.map((id) => [id, [{ start: now - 50 * HR, mean: null }, { start: now - 49 * HR, mean: null }]])))); has("a meter without a mean uses its history", text(a), /min 1200\.0 · max 1234\.0/); a.remove();
+  const b = await one({ hours: 24, series: [{ entity: "sensor.w" }] }, { "sensor.w": U(100, "W") }, HISTORY({ "sensor.w": [[now - 24 * HR, 100], [now - 12 * HR, 3000], [now - 12 * HR + 20000, 100]] })); has("a 20 s peak", text(b), /max 3000\.0/); b.remove();
+  const c = await one({ hours: 24, series: [{ entity: "sensor.t" }] }, { "sensor.t": U("unavailable", "°C") }, HISTORY({ "sensor.t": [[now - 24 * HR, 25], [now - 20 * HR, "unavailable"], [now - 16 * HR, 21], [now - 10 * HR, "unavailable"]] }));
+  const d = sr(c).querySelector(".ln2").getAttribute("d"); eq("two separate pieces", (d.match(/M/g) || []).length, 2); const x = Math.max(...[...d.matchAll(/[ML]([\d.]+)/g)].map((m) => +m[1])); if (x > 360) fail(`the curve goes on after the sensor stopped answering (x = ${x}, 350 expected)`); c.remove();
+  const e = await one({ hours: 168, series: [{ entity: "sensor.t" }] }, { "sensor.t": U(20, "°C") }, HISTORY({}, (m) => ({ "sensor.t": [{ start: now - 50 * HR, mean: 20, min: 12, max: 31 }, { start: now - 49 * HR, mean: 21, min: 20, max: 22 }] }))); has("true extremes over a week", text(e), /min 12\.0 · max 31\.0/); e.remove();
+});
+test("bridge: 120 V mains, joined off-peak periods, units, a silent person", async () => {
+  const st = { "sensor.v": U(121, "V"), "sensor.s": U(5400, "Wh"), "sensor.p": U(31, "ct/kWh"), "person.b": S("unavailable") };
+  const us = await mount("sf-bridge-card", { power_in: "sensor.v", solar_left: "sensor.s", people: [{ name: "Bob", entity: "person.b" }] }, { ...HASS(st, "en"), config: { country: "US", currency: "USD" } }); let t = text(us); hasNot("121 V in the US", t, /Power cut/); has("Wh", t, /5\.4 kWh/); hasNot("person", t, /Bob · away/); us.remove();
+  const o = await mount("sf-bridge-card", { power_in: "sensor.v", power_below: 100, price: "sensor.p" }, HASS(st, "en")); t = text(o); hasNot("power_below", t, /Power cut/); has("price in ct", t, /0\.310 €/); o.remove();
+  const eu = await mount("sf-bridge-card", { power_in: "sensor.v" }, HASS(st, "en")); has("121 V in a 230 V country", text(eu), /Power cut/); eu.remove();
+  const w = await mount("sf-bridge-card", { hc_windows: [{ start: "22:00", end: "00:00" }, { start: "00:00", end: "06:00" }] }, HASS({}, "en")); eq("next change", w._isHC(new Date(2026, 0, 5, 23, 0)), { hc: true, left: 420 }); w.remove();
+});
+test("units and currency: battery, summary, reactor, host, report, cycles", async () => {
+  const b = await mount("sf-battery-card", { soc: "sensor.s", temperature: "sensor.t", charged_today: "sensor.w" }, HASS({ "sensor.s": U(50, "%"), "sensor.t": U(77, "°F"), "sensor.w": U(6200, "Wh") }, "en")); has("battery °F", text(b), /77 °F/); has("battery Wh", text(b), /6\.2 kWh/); b.remove();
+  const l = await mount("sf-ledger-card", { total_cost: "sensor.c", devices: [{ name: "PC", total: "sensor.e", cost: "sensor.c" }] }, HASS({ "sensor.c": U(3.2, "USD"), "sensor.e": U(1500, "Wh") }, "en")); has("ledger Wh", text(l), /1\.5 kWh/); has("ledger $", text(l), /3\.20 \$/); hasNot("ledger €", text(l), /€/); l.remove();
+  const r = await mount("sf-reactor-card", { grid: "sensor.g", price: "sensor.p" }, HASS({ "sensor.g": U(1000, "W"), "sensor.p": U(25, "ct/kWh") }, "en")); has("reactor ct", text(r), /0\.25 €\/h/); r.remove();
+  const h = await mount("sf-host-card", { cpu: "sensor.c", cpu_temp: "sensor.t", ram: "sensor.c", ram_used: "sensor.m", net_rx: "sensor.r", net_tx: "sensor.r", power: "sensor.p", energy_total: "sensor.e", uptime: "sensor.u" },
+    HASS({ "sensor.c": U(20, "%"), "sensor.t": U(122, "°F"), "sensor.m": U(8192, "MiB"), "sensor.r": U(5, "MiB/s"), "sensor.p": U(0.12, "kW"), "sensor.e": U(12400, "Wh"), "sensor.u": U(36000, "s") }, "en")), t = text(h);
+  has("host °F", t, /122 °F/); has("host memory", t, /8\.0 GB/); has("host rate", t, /5\.0 MB\/s/); has("host power", t, /120 W/); has("host energy", t, /12\.40 kWh/); has("host uptime", t, /up 10 h/); if (/red/.test(btn(h, /x/) || "") || sr(h).querySelector(".chip").getAttribute("style").includes("red")) fail("122 °F is 50 °C, not an alert"); h.remove();
+  const boot = await mount("sf-host-card", { cpu: "sensor.c", uptime: "sensor.b" }, HASS({ "sensor.c": U(20, "%"), "sensor.b": S(new Date(Date.now() - 50.5 * HR).toISOString(), { device_class: "timestamp" }) }, "en")); has("uptime from a boot time", text(boot), /2 d 2 h/); boot.remove();
+  const p = await mount("sf-report-card", { grid: "sensor.g", price: "sensor.p" }, { ...HASS({ "sensor.g": U(1, "kWh"), "sensor.p": U(25, "ct/kWh") }, "en"), callWS: STATS({ "sensor.g": 10 }) }); await wait(80); has("report ct", text(p), /17\.50 €/); p.remove();
+  const m = await mount("sf-machines-card", { tiles: [{ label: "a", kind: "duration", entity: "sensor.a" }, { label: "b", kind: "duration", entity: "sensor.b" }, { label: "c", kind: "duration", entity: "sensor.c" }] }, HASS({ "sensor.a": U(7199, "s"), "sensor.b": U(90, "min"), "sensor.c": U(36, "h") }, "en")); has("durations", text(m), /2h00.*1h30.*36h00/); m.remove();
+});
+test("report: today, not over yet, is not compared with a full day", async () => {
+  const d0 = new Date(); d0.setHours(0, 0, 0, 0); const ws = async (m) => { const o = []; for (let i = 13; i >= 0; i--) { const a = new Date(d0); a.setDate(a.getDate() - i); const b = new Date(a); b.setDate(b.getDate() + 1); o.push({ start: a.getTime(), end: b.getTime(), change: i ? 10 : 3 }); } return { "sensor.g": o }; };
+  const el = await mount("sf-report-card", { grid: "sensor.g" }, { ...HASS({ "sensor.g": U(1, "kWh") }, "en"), callWS: ws }); await wait(80); has("total", text(el), /63 kWh/); hasNot("no fall", text(el), /−\d+ %/); el.remove();
+});
+test("agenda: a calendar that does not answer is said, never 'nothing planned'", async () => {
+  const api = (bad) => async (m, p) => { if (bad.some((b) => p.includes(b))) throw new Error("502"); return []; }, st = { "calendar.a": S("off"), "calendar.b": S("off") };
+  const a = await mount("sf-agenda-card", { calendars: ["calendar.a", "calendar.b"] }, { ...HASS(st, "en"), callApi: api(["calendar.a", "calendar.b"]) }); await wait(80); hasNot("all failed", text(a), /Nothing planned/); has("said", text(a), /not respond/i); a.remove();
+  const b = await mount("sf-agenda-card", { calendars: ["calendar.a", "calendar.b"] }, { ...HASS(st, "en"), callApi: api(["calendar.b"]) }); await wait(80); has("one of two", text(b), /not respond/i); b.remove();
+  const s = Date.now() - 30 * HR, c = await mount("sf-agenda-card", { calendars: ["calendar.a"] }, { ...HASS(st, "en"), callApi: async () => [{ summary: "Fair", start: { dateTime: new Date(s).toISOString() }, end: { dateTime: new Date(s + 80 * HR).toISOString() } }] }); await wait(80); has("the day of the end", text(c), /until (Mon|Tue|Wed|Thu|Fri|Sat|Sun)/); c.remove();
+});
+test("upkeep: a date without a time is a local date", async () => {
+  const d = new Date(); d.setDate(d.getDate() + 3); const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const el = await mount("sf-upkeep-card", { items: [{ entity: "sensor.d", name: "D" }] }, HASS({ "sensor.d": S(iso, { device_class: "date" }) }, "en")), r = el._eval({ entity: "sensor.d" }), want = (new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - Date.now()) / 86400000; if (Math.abs(r.days - want) > 0.01) fail(`days ${r.days}, ${want} expected`); el.remove();
+});
+test("setpoints: a row without entities does not break the card", async () => { const el = await mount("sf-setpoints-card", { columns: [{ label: "A" }], rows: [{ name: "R" }, { name: "Q", entities: ["input_number.a"] }] }, HASS({ "input_number.a": S(20) }, "en")); has("other rows", text(el), /20\.0°/); el.remove(); });
+test("small untruths: alert, vehicles, preset select, media, journal, console", async () => {
+  const a = await mount("sf-alert-card", { leaks: [], doors: ["binary_sensor.d"], power: "sensor.u" }, HASS({ "binary_sensor.d": S("unavailable"), "sensor.u": S("unavailable") }, "en")); has("two silent sensors", text(a), /2 sensor/); if (/NORMAL/.test(sr(a).querySelector(".state").textContent)) fail("NORMAL cannot be claimed"); a.remove();
+  const v = await mount("sf-hangar-card", { cars: [], charger: { charging: "sensor.c", power: "sensor.p" } }, HASS({ "sensor.c": S("unavailable"), "sensor.p": U(7200, "W") }, "en")); hasNot("7.2 kW measured", text(v), /No vehicle plugged in/); v.remove();
+  const p = await mount("sf-radiators-card", { radiators: [{ name: "R", climate: "climate.a", preset: "input_select.p" }] }, HASS({ "climate.a": S("heat", {}), "input_select.p": S("eco", { options: ["eco", "comfort"] }) }, "en")); if (!btn(p, /^input_select\.select_option/)) fail("an input_select needs its own service"); p.remove();
+  const f = { pause: 1, on: 128, play: 16384 }, m = async (st, feat) => { const el = await mount("sf-media-card", { entities: ["media_player.a"] }, HASS({ "media_player.a": S(st, { supported_features: feat }) }, "en")), c = [...sr(el).querySelectorAll("[data-call]")].map((x) => x.dataset.call); el.remove(); return c; };
+  eq("off, can turn on", await m("off", f.play | f.pause | f.on), ["media_player.turn_on"]); eq("play only", await m("paused", f.play), ["media_player.media_play"]);
+  const j = await mount("sf-timeline-card", { entities: ["cover.a"] }, { ...HASS({ "cover.a": S("open") }, "fr"), callWS: async () => [{ entity_id: "cover.a", state: "open", when: Date.now() / 1000 - 60 }] }); await wait(80); hasNot("raw state in French", text(j), /· open/); j.remove();
+  const c = await mount("sf-console-card", { groups: [{ title: "g", items: [{ kind: "vacuum", entity: "vacuum.v" }, { kind: "toggle", entity: "climate.a", label: "Clim" }] }] }, HASS({ "vacuum.v": S("docked", { friendly_name: "Robbie" }), "climate.a": S("auto") }, "en")); has("vacuum name", text(c), /Robbie/); hasNot("climate auto is on", text(c), /Clim off/); c.remove();
+});
+test("time and number format of the user's profile", async () => {
+  const at = { "weather.w": S("sunny", { temperature: 10.5, temperature_unit: "°C" }) }, L = (o) => ({ ...HASS(at, "en"), locale: { language: "en", ...o } });
+  const a = await mount("sf-weather-card", { weather: "weather.w" }, L({ time_format: "24", number_format: "decimal_comma" })); hasNot("24 h", text(a), /[AP]M/); has("decimal comma", text(a), /10,5/); a.remove();
+  const b = await mount("sf-bridge-card", {}, L({ time_format: "12" })); has("12 h clock", text(b), /[AP]M/); b.remove();
+});
+test("wall tablet: 0 as a minimum, off-peak over midnight, change of weather entity", async () => {
+  const a = await mount("sf-ns-card", { rooms: [{ entity: "sensor.t", name: "Shed", min: 0 }] }, HASS({ "sensor.t": U(-4, "°C") }, "en")); eq("frost alert", a.alerts().length, 1); a.remove();
+  const mid = new Date(); mid.setHours(0, 0, 0, 0); const d = await mount("sf-ns-card", { energy: { day: { import: "sensor.i", hp: 1, hc: 0.1, hc_hours: [[22, 6]] } } }, { ...HASS({ "sensor.i": U(1, "kWh") }, "en"), callWS: async () => ({ "sensor.i": [{ start: mid.getTime(), change: 5 }] }) }); await wait(60); const k = d.dayCalc(); eq("cost of 5 kWh at 00:00", k && Math.round(k.cost * 100) / 100, 0.5); d.remove();
+  const subs = [], un = [], h = { ...HASS({ "weather.a": S("sunny"), "weather.b": S("sunny") }, "en"), connection: { subscribeMessage: async (cb, m) => { subs.push(m.entity_id); return () => un.push(m.entity_id); } } }, w = await mount("sf-ns-card", { weather: "weather.a" }, h); await wait(30); w.setConfig({ weather: "weather.b" }); w.hass = { ...h }; await wait(60); eq("subscribed", subs, ["weather.a", "weather.b"]); eq("closed", un, ["weather.a"]); w.remove();
+});
+test("cards inside a launcher tile keep their own options", async () => {
+  const c = { type: "tile", entity: "light.a", color: "light-blue" }, el = document.createElement("sf-launcher-card"); el.setConfig({ tiles: [{ name: "A", card: c }, { name: "B", card: { type: "custom:x", span: "6h", items: [{ span: 24 }] } }] }); eq("tile", JSON.parse(JSON.stringify(el._config.tiles[0].card)), c); eq("custom", JSON.parse(JSON.stringify(el._config.tiles[1].card)), { type: "custom:x", span: "6h", items: [{ span: 24 }] });
+});
+test("phone: tile, two rooms without a name have two links, and a card never shown keeps no listener", async () => {
+  const n = [], mm = window.matchMedia; window.matchMedia = () => ({ matches: true, addEventListener: () => n.push(1), removeEventListener: () => n.pop() });
+  try { const hash = (area) => { const el = document.createElement("sf-room-card"); el.setConfig({ area, phone: "tile" }); el._hass = { ...HASS({}, "en"), areas: { a: { area_id: "a", name: "Kitchen" }, b: { area_id: "b", name: "Hall" } } }; const t = sfPhoneTile(el).tiles[0]; sfPhoneOn(el); return t; }, a = hash("a"), b = hash("b"); if (a.hash === b.hash) fail("same link for two rooms"); eq("name", a.name, "Kitchen"); eq("listeners", n.length, 0); } finally { window.matchMedia = mm; }
+});
+test("automatic dashboard: an excluded area is excluded everywhere, by id or by name", async () => {
+  const st = { "camera.g": S("idle"), "lock.g": S("locked"), "binary_sensor.g": S("off", { device_class: "moisture" }), "media_player.g": S("off"), "lock.home": S("locked") }, ent = (id, area_id) => ({ entity_id: id, area_id }), h = { ...HASS(st, "en"), entities: Object.fromEntries(Object.keys(st).map((id) => [id, ent(id, id.endsWith(".g") ? "garage" : "hall")])), devices: {}, areas: { garage: { area_id: "garage", name: "My garage" }, hall: { area_id: "hall", name: "Hall" } } };
+  for (const x of ["garage", "My Garage"]) { const G = sfHomeScan({ exclude_areas: [x] }, h).G; eq(`exclude_areas: ${x}`, [G.cameras, G.locks, G.leaks, G.media], [[], ["lock.home"], [], []]); }
+});
+test("automatic dashboard: all the leak sensors, and no endless wait for the energy settings", async () => {
+  const st = Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`binary_sensor.leak_${i}`, S("off", { device_class: "moisture" })])), h = { ...HASS(st, "en"), entities: {}, devices: {}, areas: {}, callWS: () => new Promise(() => {}) };
+  const r = await Promise.race([sfHomeBuild({}, h), wait(12000).then(() => null)]); if (!r) { fail("the dashboard waits for ever"); return; } eq("leaks watched", (JSON.stringify(r).match(/binary_sensor\.leak_49/g) || []).length > 0, true);
+});
+test("editor: the batteries of the energy card are listed, and `summary: text` is accepted", async () => {
+  eq("lists", SF_SPECS["sf-reactor-card"].lists.map((l) => l.key).sort(), ["batteries", "devices"]);
+  const w = sfValidate("sf-launcher-card", { tiles: [{ name: "A", summary: "text" }] }); if (w.length) fail("warning: " + JSON.stringify(w)); const f = sfValidate("sf-climate-card", { min: 55, max: 85, rooms: [] }); if (f.length) fail("°F range: " + JSON.stringify(f));
+});
+
 /* ---------------------------------------------------------------- found by the review of the first fixes */
 const RISKY = [["cover.open_cover", { entity_id: "cover.garage_x, cover.shutter" }], ["lock.unlock", { entity_id: "all" }], ["lock.unlock", { device_id: "abc" }], ["cover.open_cover", { area_id: "garage" }], ["cover.toggle", {}], ["homeassistant.toggle", { area_id: "garage" }], ["valve.open_valve", { label_id: "water" }], ["lock.unlock", { entity_id: "lock.front" }], ["scene.apply", { entities: { "lock.front": "unlocked" } }], ["Lock.Unlock", { area_id: "x" }], ["cover.open_cover", { entity_id: "Cover.Garage_X" }]];
 const SAFE = [["cover.stop_cover", { entity_id: "cover.garage_x" }], ["cover.stop_cover", { area_id: "garage" }], ["light.turn_off", { area_id: "garage" }], ["scene.apply", { entities: { "switch.lamp": "on" } }], ["cover.close_cover", { entity_id: "cover.shutter" }], ["cover.close_cover", { entity_id: "cover.shutter, cover.shutter" }]];
@@ -153,6 +288,151 @@ test("editor: an object written where a list is expected neither crashes nor dis
   eq("groups: {items}", (await edit("sf-controls-card", { type: "custom:sf-controls-card", groups: { items: [{ kind: "toggle", entity: "switch.lamp" }] } }, title)).groups, [{ items: [{ kind: "toggle", entity: "switch.lamp" }] }]);
   const r = (await edit("sf-climate-card", { type: "custom:sf-climate-card", rooms: { salon: { climate: "climate.a" } } }, title)).rooms; if (!JSON.stringify(r || "").includes("climate.a")) fail("rooms: {…} lost: " + JSON.stringify(r));
   const c = (await edit("sf-vehicles-card", { type: "custom:sf-vehicles-card", cars: { charger: { power: "sensor.p" } } }, title)).cars; if (!JSON.stringify(c || "").includes("sensor.p")) fail("cars: {…} lost: " + JSON.stringify(c));
+});
+
+/* ---------------------------------------------------------------- lot 4: what was missing or silent */
+const EDT = async (tag, cfg, h) => { const e = document.createElement(`${tag}-editor`); e.hass = h || HASS({ ...base }, "en"); e.setConfig(cfg); document.body.appendChild(e); await wait(20); return e; };
+test("editor: an entity written as plain text in a mixed list is not lost", async () => {
+  const r = await edit("sf-trend-card", { type: "custom:sf-trend-card", series: ["sensor.a", { entity: "sensor.b", name: "B" }, null] }, title);
+  eq("mixed list", r.series, [{ entity: "sensor.a" }, { entity: "sensor.b", name: "B" }]);
+});
+test("camera: several motion sensors are valid, in the console and in the editor", async () => {
+  const cfg = { type: "custom:sf-camera-card", cameras: [{ entity: "camera.a", motion: ["binary_sensor.a", "binary_sensor.b"] }] };
+  const e = await EDT("sf-camera-card", cfg, HASS({ "camera.a": S("idle"), "binary_sensor.a": S("off"), "binary_sensor.b": S("off") }, "en")), w = e.shadowRoot.querySelector(".warnings");
+  if (!w.hidden) fail("a list of motion sensors is documented: " + w.textContent);
+  const f = [...e.shadowRoot.querySelectorAll("ha-form")].flatMap((x) => x.schema || []).find((x) => x.name === "motion" && x.selector && x.selector.entity); if (!f || !f.selector.entity.multiple) fail("the field shows the whole list"); e.remove();
+});
+test("battery card: with nothing set, it says what is missing instead of disappearing", async () => {
+  const el = await mount("sf-battery-card", {}, HASS({}, "en")); await wait(30);
+  if (getComputedStyle(el).display === "none" || !/Card to complete/i.test(text(el))) fail("an empty card is invisible: " + text(el)); el.remove();
+});
+test("energy flow: a solar sensor that does not exist is not 0 W; one that sleeps at night still is", async () => {
+  let el = await mount("sf-energy-flow-card", { solar: "sensor.nope", grid: "sensor.g" }, HASS({ "sensor.g": U(500, "W") }, "en")); await wait(30);
+  if (!/Solar—/.test(text(el)) || !/—HOME/i.test(text(el))) fail("unknown solar shown as a number: " + text(el)); el.remove();
+  el = await mount("sf-energy-flow-card", { solar: "sensor.s", grid: "sensor.g" }, HASS({ "sensor.g": U(500, "W"), "sensor.s": S("unavailable") }, "en")); await wait(30);
+  if (!/500 W/.test(text(el)) || !/Solar0 W/.test(text(el))) fail("inverter asleep: 0 W and the home still counted: " + text(el)); el.remove();
+});
+test("editor banner: the mistakes are told in the user's language", async () => {
+  const e = await EDT("sf-vehicles-card", { type: "custom:sf-vehicles-card", cars: [{ soc: "sensor.gone" }], distance_unit: "leagues", charger: { current_step: 400 } }, HASS({ "sensor.x": S("1") }, "fr")), t = e.shadowRoot.querySelector(".warnings").textContent;
+  if (/does not exist|is outside|is not one of/.test(t) || !/n'existe pas/.test(t) || !/hors limites/.test(t)) fail("banner in French expected: " + t); e.remove();
+});
+test("editor: documented options have a field (banner footer, wall tablet layout, charger name and mode)", async () => {
+  const names = async (tag) => { const e = await EDT(tag, { type: "custom:" + tag }), out = []; const walk = (l) => (l || []).forEach((f) => { out.push(f.name); walk(f.schema); }); e.shadowRoot.querySelectorAll("ha-form").forEach((f) => walk(f.schema)); e.remove(); return out; };
+  if (!(await names("sf-home-banner-card")).includes("footer")) fail("footer"); if (!(await names("sf-ns-card")).includes("layout")) fail("layout");
+  const v = await names("sf-vehicles-card"); if (!v.includes("name") || v.filter((x) => x === "mode").length < 2) fail("charger name / mode: " + v);
+});
+const DASH = async (cfg, prefs, states) => customElements.get("ll-strategy-dashboard-sf-home").generate(cfg, { ...HASS(states, "en"), areas: {}, entities: {}, devices: {}, callWS: async (m) => { if (m.type === "energy/get_prefs") return prefs; throw new Error("no"); } });
+const cardsOf = (V, type) => { const out = []; const walk = (x) => { if (!x || typeof x !== "object") return; if (x.type === type) out.push(x); Object.values(x).forEach(walk); }; walk(V); return out; };
+test("automatic dashboard: the live flow comes from the power sensors of the Energy settings (2025.12), unless refused", async () => {
+  const p = { energy_sources: [{ type: "grid", stat_energy_from: "sensor.hc", stat_rate: "sensor.gw" }, { type: "solar", stat_energy_from: "sensor.sun", stat_rate: "sensor.sw" }], device_consumption: [] }, st = { ...EN, "sensor.gw": S(100, { unit_of_measurement: "W", device_class: "power" }), "sensor.sw": S(200, { unit_of_measurement: "W", device_class: "power" }) };
+  const f = cardsOf(await DASH({}, p, st), "custom:sf-reactor-card"); eq("live flow", f.map((x) => [x.grid, x.solar]), [["sensor.gw", "sensor.sw"]]);
+  eq("energy: false", cardsOf(await DASH({ energy: false }, p, st), "custom:sf-reactor-card").length, 0);
+  eq("given by hand", cardsOf(await DASH({ energy: { grid: "sensor.mine" } }, p, st), "custom:sf-reactor-card").map((x) => [x.grid, x.solar]), [["sensor.mine", undefined]]);
+  const q = { energy_sources: [{ type: "grid", stat_energy_from: "sensor.hc" }], device_consumption: [] }; eq("no power sensor in the settings: nothing guessed", cardsOf(await DASH({}, q, st), "custom:sf-reactor-card").length, 0);
+});
+test("automatic dashboard: the family cards get the same look, accent and motion", async () => {
+  if (!customElements.get("sf-heartbeat-card")) customElements.define("sf-heartbeat-card", class extends HTMLElement {});
+  const c = cardsOf(await DASH({ family: true, look: "calm", accent: "amber", motion: "off", theme: "light" }, null, {}), "custom:sf-heartbeat-card")[0];
+  eq("family", c && [c.theme, c.look, c.accent, c.motion], ["light", "calm", "amber", "off"]);
+});
+test("automatic dashboard: its options have a visual editor, and an edit keeps the options it does not show", async () => {
+  const C = customElements.get("ll-strategy-dashboard-sf-home"); if (!C.getConfigElement) return fail("no editor");
+  const e = await C.getConfigElement(); let out = null; e.addEventListener("config-changed", (ev) => { out = ev.detail.config; }); e.hass = HASS({}, "en"); e.setConfig({ type: "custom:sf-home", extra_views: [{ title: "Garden" }], look: "calm" }); document.body.appendChild(e); await wait(20);
+  const f = e.shadowRoot.querySelector("ha-form"); if (!f) return fail("empty editor"); f.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...f.data, theme: "light", areas: ["kitchen"] } } })); await wait(10);
+  eq("strategy edit", out, { type: "custom:sf-home", extra_views: [{ title: "Garden" }], look: "calm", theme: "light", areas: ["kitchen"] }); e.remove();
+});
+test("energy report: a home battery is part of the balance, and the fixed fee part of the cost", async () => {
+  const st = { "sensor.g": U(1, "kWh"), "sensor.s": U(1, "kWh"), "sensor.x": U(1, "kWh"), "sensor.i": U(1, "kWh"), "sensor.o": U(1, "kWh") }, day = { "sensor.g": 2, "sensor.s": 10, "sensor.x": 3, "sensor.i": 4, "sensor.o": 3 };
+  const el = await mount("sf-report-card", { grid: "sensor.g", solar: "sensor.s", export: "sensor.x", battery_in: "sensor.i", battery_out: "sensor.o", price: 0.5, monthly_fee: 30.4375, currency: "€" }, { ...HASS(st, "en"), callWS: STATS(day) }); await wait(100);
+  const t = text(el); if (!/56 kWh/.test(t)) fail("7 x (2 + 10 - 3 - 4 + 3) = 56 kWh expected: " + t.slice(0, 300)); if (!/14\.00 €/.test(t)) fail("7 x (2 x 0.5 + 1) = 14.00 € expected: " + t.slice(0, 300)); if (!/subscription/i.test(t)) fail("the cost must say that the subscription is in it"); el.remove();
+  const g = await GEN([{ type: "grid", stat_energy_from: "sensor.hc" }, { type: "battery", stat_energy_from: "sensor.bo", stat_energy_to: "sensor.bi" }], EN); eq("from the Energy settings", g && [g.battery_in, g.battery_out], ["sensor.bi", "sensor.bo"]);
+});
+test("card picker (2026.6): the cards are suggested for the entities they are made for, and only those", async () => {
+  const h = HASS({ "climate.a": S("heat"), "vacuum.a": S("docked"), "media_player.a": S("off"), "sensor.t": S(20, { unit_of_measurement: "°C", device_class: "temperature" }), "light.a": S("on"), "sensor.txt": S("hello") }, "en");
+  const got = (id) => window.customCards.filter((c) => c.getEntitySuggestion).map((c) => c.getEntitySuggestion(h, id)).filter(Boolean).flat();
+  for (const [id, type] of [["climate.a", "custom:sf-climate-card"], ["vacuum.a", "custom:sf-robots-card"], ["media_player.a", "custom:sf-media-card"], ["sensor.t", "custom:sf-trend-card"]]) {
+    const g = got(id); if (!g.some((x) => x.config.type === type)) { fail(`${id}: ${type} expected, got ` + JSON.stringify(g)); continue; }
+    for (const s of g) { const { type: ty, ...c } = s.config, el = await mount(ty.replace("custom:", ""), c, h); await wait(20); if (/Card to complete/i.test(text(el))) fail(`${ty} suggested for ${id} is incomplete`); el.remove(); }
+  }
+  eq("nothing for a text sensor", got("sensor.txt").length, 0); eq("nothing for an unknown entity", got("sensor.zzz").length, 0);
+});
+test("energy report: a cost counter in cents is shown in the main currency", async () => {
+  const el = await mount("sf-report-card", { grid: "sensor.hc", cost: "sensor.c" }, { ...HASS({ ...EN, "sensor.c": U(1, "ct") }, "en"), callWS: STATS({ "sensor.hc": 2, "sensor.c": 250 }) }); await wait(100);
+  if (!/17\.50 €/.test(text(el))) fail("7 x 250 ct = 17.50 €: " + text(el).slice(0, 200)); el.remove();
+});
+test("motion: false (YAML reads off as false) reaches the automatic dashboard's cards and the phone tile", async () => {
+  const c = cardsOf(await DASH({ motion: false }, null, {}), "custom:sf-bridge-card")[0]; eq("strategy", c && c.motion, "off");
+});
+test("alert: once it is over, its text is no longer in the live region", async () => {
+  const cfg = { leaks: [{ entity: "binary_sensor.l", name: "Kitchen" }] }, el = await mount("sf-alert-card", cfg, HASS({ "binary_sensor.l": S("on") }, "en")); await wait(400);
+  if (!/WATER LEAK/i.test(el._liveEl && el._liveEl.textContent)) fail("test setup: the alert was not announced"); el.hass = HASS({ "binary_sensor.l": S("off") }, "en"); await wait(400);
+  if (el._liveEl.textContent) fail("still there: " + el._liveEl.textContent); el.remove();
+});
+test("banner: an off-peak period whose end cannot be read is ignored", async () => {
+  const el = await mount("sf-bridge-card", { hc_windows: [{ start: "12:00", end: "abc" }, { start: "22:00", end: "6h" }] }, HASS({}, "en")); if (el._isHC(new Date(2026, 5, 1, 23, 0)).hc) fail("23:00 taken for off-peak"); el.remove();
+});
+test("banner: a 12-hour clock stays on one line on a narrow card", async () => {
+  const el = document.createElement("sf-bridge-card"); el.style.cssText = "display:block;width:360px"; el.setConfig({}); el.hass = { ...HASS({}, "en"), locale: { language: "en", time_format: "12" } }; document.body.appendChild(el); await wait(80);
+  const c = sr(el).querySelector(".clock"); if (!/[AP]M/i.test(c.textContent)) fail("test setup: " + c.textContent); if (c.getBoundingClientRect().height > 60) fail("two lines: " + c.getBoundingClientRect().height); el.remove();
+});
+test("climate dial in °F: a single bound is completed in °F", async () => {
+  for (const [cfg, want] of [[{ min: 55 }, [55, 86]], [{ max: 80 }, [60, 80]], [{}, [60, 86]]]) { const el = await mount("sf-climate-card", { rooms: [{ climate: "climate.a" }], ...cfg }, { ...HASS({ "climate.a": S("heat", { temperature: 68 }) }, "en"), config: { unit_system: { temperature: "°F" } } }); eq(JSON.stringify(cfg), el._range(), want); el.remove(); }
+});
+test("trend over a week: a long hole in the statistics is a hole", async () => {
+  const H = 3600000, el = await mount("sf-trend-card", { hours: 168, series: [{ entity: "sensor.t" }] }, { ...HASS({ "sensor.t": U(20, "°C") }, "en"), callWS: async (m) => { if (m.type !== "recorder/statistics_during_period") throw new Error("no"); const t0 = Math.ceil(Date.parse(m.start_time) / H) * H, a = []; for (let i = 0; i < 160; i++) if (i < 40 || i > 100) a.push({ start: t0 + i * H, end: t0 + (i + 1) * H, mean: 20 + (i % 3), min: 19, max: 23 }); return { "sensor.t": a }; } }); await wait(120);
+  const p = el._data && el._data.pts["sensor.t"]; if (!p || !p.length) return fail("test setup: no data"); if (!p.some((x) => x[1] === null)) fail("60 hours without data drawn as a line"); if (p.filter((x) => x[1] === null).length > 1) fail("holes where there is data"); el.remove();
+});
+test("upkeep: the question about a reset date survives an update of the card", async () => {
+  const st = { "input_datetime.d": S("2020-01-01", { has_date: true, has_time: false }) }, { h, calls } = spy(st), el = await mount("sf-upkeep-card", { items: [{ name: "Descale", entity: "input_datetime.d", every_days: 30, reset: "input_datetime.d" }] }, h), b = () => sr(el).querySelector("[data-confirm]");
+  if (!b()) return fail("test setup: no reset button"); const now = Date.now, start = now(), off = 59000 - (start % 60000); Date.now = () => now() + off; el._lastHtml = null; el._schedule(); await wait(60);   // the minute changes between the two presses
+  b().click(); await wait(1300); el._lastHtml = null; el.hass = h; el._schedule(); await wait(60); b().click(); await wait(30); Date.now = now; eq("one reset sent", calls.length, 1); el.remove();
+});
+test("robots: the focus is not taken from another button of the same card when the robot answers", async () => {
+  const mk = (s) => spy({ "vacuum.a": S(s, { supported_features: 8192 | 4 | 16 | 8 }), "vacuum.b": S("docked", { supported_features: 8192 | 4 | 16 | 8 }) }).h, el = await mount("sf-robots-card", { robots: [{ entity: "vacuum.a" }, { entity: "vacuum.b" }] }, mk("cleaning")), b = sr(el).querySelector("[data-rb]");
+  b.focus(); b.click(); await wait(60); const other = [...sr(el).querySelectorAll("button,[role=button],[tabindex='0']")].filter((n) => !n.dataset.rb).pop(); if (!other) return fail("test setup"); other.focus(); const k = sr(el).activeElement && sr(el).activeElement.outerHTML.slice(0, 60);
+  el.hass = mk("paused"); await wait(300); const f = sr(el).activeElement; if (!f || f.dataset.rb || f.outerHTML.slice(0, 60) !== k) fail("the focus moved to " + (f && f.outerHTML.slice(0, 90)) + " from " + k); el.remove();
+});
+test("automatic dashboard: no live flow rather than a wrong one when a source is missing or doubled", async () => {
+  const P = (v) => S(v, { device_class: "power", unit_of_measurement: "W" }), st = { "sensor.p1": P("100"), "sensor.p2": P("700"), "sensor.s1": P("1000"), "sensor.s2": P("3000") };
+  for (const [why, src, want] of [["one of each", [{ type: "grid", stat_rate: "sensor.p1" }, { type: "solar", stat_rate: "sensor.s1" }], 1], ["two meters", [{ type: "grid", stat_rate: "sensor.p1" }, { type: "grid", stat_rate: "sensor.p2" }], 0], ["two solar", [{ type: "grid", stat_rate: "sensor.p1" }, { type: "solar", stat_rate: "sensor.s1" }, { type: "solar", stat_rate: "sensor.s2" }], 0], ["solar without power", [{ type: "grid", stat_rate: "sensor.p1" }, { type: "solar", stat_energy_from: "sensor.x" }], 0]])
+    eq(why, cardsOf(await DASH({}, { energy_sources: src, device_consumption: [] }, st), "custom:sf-reactor-card").length, want);
+  eq("energy: \"off\"", cardsOf(await DASH({ energy: "off" }, { energy_sources: [{ type: "grid", stat_rate: "sensor.p1" }], device_consumption: [] }, st), "custom:sf-reactor-card").length, 0);
+  const g = await GEN([{ type: "grid", stat_energy_from: "sensor.hc", stat_energy_to: "sensor.s" }, { type: "battery", stat_energy_from: "sensor.bo", stat_energy_to: "sensor.bi" }], EN); eq("battery without solar: what is sold is known", g && g.export, "sensor.s");
+});
+test("report: a battery charged from the grid does not make solar", async () => {
+  const el = await mount("sf-report-card", { grid: "sensor.g", solar: "sensor.s", battery_in: "sensor.i", battery_out: "sensor.o" }, { ...HASS({ "sensor.g": U(1, "kWh"), "sensor.s": U(0, "kWh"), "sensor.i": U(1, "kWh"), "sensor.o": U(1, "kWh") }, "en"), callWS: async (m) => { const r = {}, a = Date.parse(m.start_time); for (const id of m.statistic_ids || []) { r[id] = []; for (let d = new Date(a), i = 0; d < Date.now() && i < 40; i++) { const nx = new Date(d); nx.setDate(nx.getDate() + 1); r[id].push({ start: +d, end: +nx, change: { "sensor.g": i % 2 ? 10 : 20, "sensor.s": 0, "sensor.i": i % 2 ? 0 : 10, "sensor.o": i % 2 ? 9 : 0 }[id] }); d = nx; } } return r; } }); await wait(150);
+  if (!/Self-sufficiency\s*0\s?%/i.test(text(el)) && !/\b0\s?%\s*Self-sufficiency/i.test(text(el))) fail("self-sufficiency should be 0 %: " + text(el).slice(0, 300)); el.remove();
+});
+test("report: the monthly fee starts with the first month that has data", async () => {
+  const el = await mount("sf-report-card", { grid: "sensor.hc", price: 0.2, monthly_fee: 20, period: "year", currency: "€" }, { ...HASS(EN, "en"), callWS: async (m) => { const now = new Date(), r = {}; for (const id of m.statistic_ids || []) r[id] = [2, 1, 0].map((k) => { const s = new Date(now.getFullYear(), now.getMonth() - k, 1), e = new Date(now.getFullYear(), now.getMonth() - k + 1, 1); return { start: +s, end: +e, change: 100 }; }); return r; } }); await wait(150);
+  if (!/120\.00 €|120 €/.test(text(el))) fail("3 months x (100 x 0.2 + 20) = 120 €: " + text(el).slice(0, 300)); el.remove();
+});
+test("button panel: a lock and a door say what they are, not on / off", async () => {
+  const el = await mount("sf-controls-card", { groups: [{ items: [{ kind: "toggle", entity: "lock.a", label: "A" }, { kind: "toggle", entity: "cover.b", label: "B" }, { kind: "toggle", entity: "lock.c", label: "C" }, { kind: "toggle", entity: "light.d", label: "D" }] }] }, HASS({ "lock.a": S("locked"), "cover.b": S("open"), "lock.c": S("<b>odd</b>"), "light.d": S("on") }, "en"));
+  eq("states", [...sr(el).querySelectorAll(".sv")].map((n) => n.textContent.toLowerCase()), ["locked", "open", "<b>odd</b>", "on"]); el.remove();
+});
+test("report: the monthly fee also counts for the days when the house buys nothing from the grid", async () => {
+  const el = await mount("sf-report-card", { grid: "sensor.g", solar: "sensor.s", battery_in: "sensor.i", battery_out: "sensor.o", price: 0.2, monthly_fee: 30.4375, currency: "€" }, { ...HASS({ "sensor.g": U(1, "kWh"), "sensor.s": U(1, "kWh"), "sensor.i": U(1, "kWh"), "sensor.o": U(1, "kWh") }, "en"), callWS: async (m) => { const r = {}; for (const id of m.statistic_ids || []) { r[id] = []; for (let d = new Date(Date.parse(m.start_time)), i = 0; d < Date.now() && i < 40; i++) { const nx = new Date(d); nx.setDate(nx.getDate() + 1); r[id].push({ start: +d, end: +nx, change: { "sensor.g": i < 11 ? 0 : 2, "sensor.s": 10, "sensor.i": 3, "sensor.o": 3 }[id] }); d = nx; } } return r; } }); await wait(150);
+  if (!/8\.20 €/.test(text(el))) fail("7 days x 1 € + 6 kWh x 0.2 = 8.20 €: " + text(el).slice(0, 260)); el.remove();
+});
+test("Energy settings: a failed reading is asked again a few seconds later, not a minute later", async () => {
+  const { sfStubPrefs } = window.__SF; if (!sfStubPrefs) return fail("not exposed");
+  let n = 0; const h = { callWS: async () => { n++; if (n === 1) throw new Error("starting"); return { energy_sources: [] }; } }, now = Date.now; const a = await sfStubPrefs(h); Date.now = () => now() + 6000; const b = await sfStubPrefs(h); Date.now = () => now() + 12000; await sfStubPrefs(h); Date.now = now; eq("calls", [a, !!b, n], [null, true, 2]);
+});
+test("alert and banner: a sensor written with a name keeps it, on the card and in the editor; an unreadable entry does not blank the card", async () => {
+  const lk = [{ entity: "binary_sensor.l", name: "Kitchen sink" }], h = HASS({ "binary_sensor.l": S("on", { device_class: "moisture" }) }, "en");
+  let el = await mount("sf-alert-card", { leaks: lk }, h); await wait(100); if (!/Kitchen sink/i.test(text(el))) fail("name lost: " + text(el).slice(0, 120)); el.remove();
+  el = await mount("sf-alert-card", { leaks: [{ name: "x" }, "binary_sensor.l"] }, h); await wait(100); if (!/leak/i.test(text(el))) fail("blank card"); el.remove();
+  for (const tag of ["sf-alert-card", "sf-bridge-card"]) { const ed = document.createElement(tag + "-editor"); document.body.appendChild(ed); ed.hass = h; ed.setConfig({ type: "custom:" + tag, leaks: lk }); await wait(80); const f = [...(ed.shadowRoot || ed).querySelectorAll("ha-form")].find((x) => x.data && x.data.leaks);
+    eq(tag + " picker", f && f.data.leaks, ["binary_sensor.l"]); if (/object Object/.test((ed.shadowRoot || ed).textContent)) fail(tag + ": [object Object] in the editor"); let out = null; ed.addEventListener("config-changed", (e) => { out = e.detail.config; });
+    if (f) f.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...f.data, leaks: ["binary_sensor.l", "binary_sensor.m"] } } })); await wait(400); eq(tag + " saved", out && out.leaks, [lk[0], "binary_sensor.m"]); ed.remove(); }
+});
+test("climate in °F: a minimum above 86 (a spa) is followed", async () => {
+  const el = document.createElement("sf-climate-card"); el.setConfig({ min: 90, rooms: [{ name: "Spa", climate: "climate.s" }] }); el.hass = { ...HASS({ "climate.s": S("heat", { current_temperature: 100, temperature: 102 }) }, "en"), config: { unit_system: { temperature: "°F" } } }; document.body.appendChild(el); await wait(60); eq("range", el._range(), [90, 100]); el.remove();
+});
+test("robots: after Pause, the keyboard focus comes back on the main button once the robot has answered", async () => {
+  const mk = (s) => spy({ "vacuum.a": S(s, { supported_features: 8192 | 4 | 16 | 8 }) }).h, el = await mount("sf-robots-card", { robots: [{ entity: "vacuum.a" }] }, mk("cleaning")), b = sr(el).querySelector("[data-rb]"); if (!b) return fail("test setup");
+  b.focus(); b.click(); await wait(30); el.hass = { ...mk("cleaning") }; await wait(40); el.hass = mk("paused"); await wait(60); const a = sr(el).activeElement; if (!a || !a.dataset.rb) fail("focus lost: " + (a && a.outerHTML)); el.remove();
 });
 
 (async () => { try {

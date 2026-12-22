@@ -54,6 +54,51 @@ function sfNoPower(hass) {
 }
 const sfReqTexts = (hass, miss) => (miss.includes("common.hint_power") && sfNoPower(hass) ? miss.map((m) => (m === "common.hint_power" ? "common.hint_nopower" : m)) : miss);
 
+/* ---- units: a card shows and compares what was measured, whatever unit the integration publishes */
+const SF_UNIT_KWH = { wh: 0.001, kwh: 1, mwh: 1000, gwh: 1e6, mj: 1 / 3.6, gj: 1000 / 3.6 };
+const SF_UNIT_HOURS = { ms: 1 / 3.6e6, s: 1 / 3600, sec: 1 / 3600, second: 1 / 3600, seconds: 1 / 3600, min: 1 / 60, minute: 1 / 60, minutes: 1 / 60, h: 1, hr: 1, hour: 1, hours: 1, d: 24, day: 24, days: 24, w: 168, week: 168, weeks: 168 };
+const SF_UNIT_GB = { b: 1 / 1073741824, kb: 1 / 1048576, kib: 1 / 1048576, mb: 1 / 1024, mib: 1 / 1024, gb: 1, gib: 1, tb: 1024, tib: 1024 };
+const sfOwn = (o, k) => (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
+// Currencies: the sign to show for an ISO code, and the units that are a hundredth of a currency ("ct/kWh", "p/kWh", "öre/kWh").
+const SF_CURRENCY = { EUR: "€", USD: "$", GBP: "£", JPY: "¥", CNY: "¥", CHF: "CHF", PLN: "zł", RUB: "₽", UAH: "₴", INR: "₹", KRW: "₩", CZK: "Kč", SEK: "kr", NOK: "kr", DKK: "kr", BRL: "R$", AUD: "$", CAD: "$", NZD: "$", TRY: "₺", ILS: "₪" };
+const SF_CENTS = { ct: "", cts: "", c: "", cent: "", cents: "", "¢": "", "c€": "€", p: "£", pence: "£", öre: "kr", øre: "kr", ore: "kr", gr: "zł", grosz: "zł" };
+// A unit of money ("€", "EUR", "ct/kWh", "USD/MWh") as { k: factor to the main currency per kWh, cur: its sign, "" when the unit does not say }.
+function sfMoneyUnit(unit) {
+  const [num, per] = String(unit || "").split("/").map((x) => x.trim()), low = (num || "").toLowerCase(), cents = sfOwn(SF_CENTS, low), kwh = per ? sfOwn(SF_UNIT_KWH, per.toLowerCase()) : 1;
+  return { k: (cents === undefined ? 1 : 0.01) / (kwh || 1), cur: cents !== undefined ? cents : sfOwn(SF_CURRENCY, (num || "").toUpperCase()) || (num && num.length <= 4 && !sfOwn(SF_UNIT_KWH, low) ? num : "") };
+}
+// Below this voltage the mains are considered cut. 200 V where the grid is at 220-240 V; 90 V in the countries at 100-127 V.
+const SF_LOW_MAINS = ["US", "CA", "MX", "JP", "TW", "CO", "VE", "EC", "CU", "DO", "HT", "JM", "PR", "GT", "HN", "NI", "CR", "PA", "SV", "BZ", "BS"];
+const sfMainsLow = (hass) => (SF_LOW_MAINS.includes(String((hass && hass.config && hass.config.country) || "").toUpperCase()) ? 90 : 200);
+// A calendar date without a time ("2026-12-20") is a day of this house: Date.parse() would read it as midnight in London.
+function sfParseDate(v) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v).trim()); return m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : Date.parse(v); }
+// One recorded value: a number, or null when the entity had none (unavailable, unknown, a text): a hole, never the previous value.
+function sfHistPoint(x) {
+  const t = typeof x.lu === "number" ? x.lu * 1000 : typeof x.lc === "number" ? x.lc * 1000 : Date.parse(x.last_updated || x.last_changed || ""), v = parseFloat(x.s ?? x.state);
+  return [t, isFinite(v) ? v : null];
+}
+
+// Units of a duration in the language of the user: second, minute, hour, day.
+const SF_DUR_UNITS = { fr: "s min h j", de: "s min h T", nl: "s min u d", it: "s min h g", ru: "с мин ч д", zh: "秒 分 时 天", ar: "ث د س ي" };
+const sfDurUnits = (lang) => (sfOwn(SF_DUR_UNITS, lang) || "s min h d").split(" ");
+// Keyboard focus across a re-render (the HTML is rewritten as a whole). An element is recognised by its tag and what it opens or does, without its numbers (the next
+// setpoint) nor the on / off of its service, and by its rank among those that do the same ("−" then "+"). When it is gone, a button with the same look at the same place
+// takes over if the card still has as many controls; otherwise nothing is focused: Enter must never act on another control than the one that was reached.
+const SF_FOCUS_SEL = 'button, a[href], input, select, textarea, [tabindex="0"]';
+const sfFocusKey = (el) => { const d = el.dataset; return [el.localName, d.e, d.info, d.act, d.i, d.nav, d.r, d.ed, d.edOpen, d.edScope, d.time, el.id, (d.call || "").replace(/\.(turn_on|turn_off|toggle|lock|unlock)$/, ".toggle"), (d.d || "").replace(/:-?\d+(\.\d+)?/g, ":0")].join("|"); };
+const sfFocusLook = (el) => `${el.localName}.${el.classList[0] || ""}.${el.classList.contains("pw")}`;
+function sfFocusMark(root) {
+  const a = root && root.activeElement; if (!a || !a.matches(SF_FOCUS_SEL)) return null;
+  const all = [...root.querySelectorAll(SF_FOCUS_SEL)], key = sfFocusKey(a), same = all.filter((e) => sfFocusKey(e) === key);
+  return { key, rank: same.indexOf(a), twins: same.length, place: all.indexOf(a), total: all.length, look: sfFocusLook(a) };
+}
+function sfFocusBack(root, m) {
+  if (!m) return;
+  const all = [...root.querySelectorAll(SF_FOCUS_SEL)], same = all.filter((e) => sfFocusKey(e) === m.key), at = all[m.place];
+  const el = same.length === m.twins ? same[m.rank] : !same.length && all.length === m.total && sfFocusLook(at) === m.look ? at : null;
+  if (el) el.focus({ preventScroll: true });
+}
+
 class SfBase extends HTMLElement {
   setConfig(config) {
     if (!config) throw new Error(`${this.localName} : config required`);
@@ -85,7 +130,7 @@ class SfBase extends HTMLElement {
       // HA calls `hass` on every state change of the whole house: the DOM is only
       // rewritten if the render really changed, otherwise the animations
       // (3D rotations, flows) would restart from zero several times per second.
-      const rq = SF_REQ[sfCanon(this.localName)], miss = rq && this.localName !== "sf-battery-card" ? sfReqTexts(this._hass, rq(this._config)) : [];
+      const rq = SF_REQ[sfCanon(this.localName)], miss = rq ? sfReqTexts(this._hass, rq(this._config)) : [];
       const body = miss.length ? this.frame(this.esc(this.t("common.card_to_complete")), "", `<div style="color:${SF_C.amber};line-height:1.6">${miss.map((m) => `• ${this.esc(this.t(m))}`).join("<br>")}</div>${miss.includes("common.hint_nopower") ? `<div style="margin-top:8px"><a href="${this.esc(SF_DOCS_SENSORS)}" target="_blank" rel="noopener noreferrer" style="color:${SF_C.cyan}">${this.esc(this.t("common.sensors_doc"))}</a></div>` : ""}`) : this.render();
       const html = `<style>${SF_CSS}${this.css ? this.css() : ""}</style>${body}${miss.length ? "" : this._missNote()}`;
       this.dir = this.lang === "ar" ? "rtl" : "ltr";
@@ -93,7 +138,8 @@ class SfBase extends HTMLElement {
       this._applyLook();
       if (html === this._lastHtml) return;
       this._lastHtml = html;
-      this.shadowRoot.innerHTML = html;
+      const mark = sfFocusMark(this.shadowRoot);
+      this.shadowRoot.innerHTML = html; if (this._liveEl) this.shadowRoot.appendChild(this._liveEl);   // the same live region: what was said is not said again
       this.shadowRoot.querySelectorAll("[data-e]").forEach((el) =>
         el.addEventListener("click", (ev) => { ev.stopPropagation(); this._moreInfo(el.dataset.e); }));
       this.shadowRoot.querySelectorAll("[data-call]").forEach((el) =>
@@ -104,9 +150,10 @@ class SfBase extends HTMLElement {
       if (this.afterRender) this.afterRender();
       this._a11y(this.shadowRoot); sfSvgVars(this.shadowRoot);
       if (this._armed && Date.now() < this._armed.until) {   // the HTML was rewritten: re-arm the same button
-        const el = [...this.shadowRoot.querySelectorAll("[data-confirm]")].find((e) => `${e.dataset.call}|${e.dataset.d || ""}` === this._armed.key);
-        if (el && !el.classList.contains("armed")) this._arm(el, this._armed.until - Date.now());
+        const el = [...this.shadowRoot.querySelectorAll("[data-confirm]")].find((e) => this._armKey(e) === this._armed.key);
+        if (el && !el.classList.contains("armed")) this._arm(el, this._armed.until - Date.now(), true);
       }
+      sfFocusBack(this.shadowRoot, mark);
     });
   }
   // A discreet line under the card when an entity it is configured with does not exist in Home Assistant (renamed, removed, disabled): always when every one of its entities
@@ -123,27 +170,35 @@ class SfBase extends HTMLElement {
     const e = l.slice(0, 3).map((x) => String(x).slice(0, 60)).join(", ") + (l.length > 3 ? "…" : "");
     return `<div class="sf-miss" role="note">${this.esc(this.t(l.length === 1 ? "common.miss_one" : "common.miss_many", { n: l.length, e }))}<br>${this.esc(this.t("common.miss_action"))}</div>`;
   }
+  // On or off, for a button that is a switch or one choice among several; null for the others (an action, a door, something unavailable).
+  _pressed(el) {
+    if (el.matches(".seg .btn, .presets .btn, .btn.pw")) return el.classList.contains("on");
+    if (!/\.toggle$/.test(el.dataset.call || "")) return null;
+    let id = ""; try { id = JSON.parse(el.dataset.d || "{}").entity_id; } catch (e) { return null; }
+    return typeof id === "string" && /^(light|switch|fan|input_boolean|automation|humidifier|siren|climate|group)\./.test(id) && this.ok(id) ? this.isOn(id) : null;
+  }
   // Every clickable element becomes a real button for the keyboard and screen readers: role, focus, accessible name, Enter / Space.
   _a11y(root) {
     root.querySelectorAll("[data-call], [data-e], [data-nav], .tile").forEach((el) => {
-      if (el.matches("button, a, input")) return;
+      if (el.matches("a, input")) return;
+      const native = el.matches("button");   // already a keyboard button: only its name is completed
       const de = el.getAttribute("data-e");
       if (!el.hasAttribute("data-call") && !el.hasAttribute("data-i") && !el.hasAttribute("data-nav") && (!de || de === "undefined" || de === "null")) return;   // nothing to open: not a button
-      el.setAttribute("role", "button"); el.setAttribute("tabindex", "0");
+      if (!native) { el.setAttribute("role", "button"); el.setAttribute("tabindex", "0"); }
       if (!el.getAttribute("aria-label")) {
         // Block text separated by spaces (otherwise "Alarmdisarmed", "62%LEVEL" in a screen reader).
         const parts = [], w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let tn;
         while ((tn = w.nextNode())) { const v = tn.nodeValue.trim(); if (v) parts.push(v); }
         let lab = (el.getAttribute("title") || parts.join(" ")).replace(/\s+/g, " ").trim().slice(0, 90);
-        if (!lab) {   // icon-only button: the icon name ("arrow up", "stop") or, failing that, the label of its row
-          const ic = el.querySelector("ha-icon[icon]"), row = el.closest(".it, .rad, .room, .borne");
-          const nm = row && row.querySelector(".nm, .name, .lbl");
-          lab = [nm && nm.textContent.trim(), ic && ic.getAttribute("icon").replace(/^[a-z]+:/, "").replace(/[-_]+/g, " ")].filter(Boolean).join(" ").slice(0, 90);
-        }
+        // A button inside a row says which row: "Increase: Living room", not "+". An icon alone takes the name of its row (the icon's own name is English: last resort).
+        const row = el.closest("[data-nm], .it, .rad, .room, .borne, .cv"), nm0 = row && (row.dataset.nm || ((row.querySelector(".nm, .name, .lbl, .rh > span") || {}).textContent)), nm = String(nm0 || "").trim();
+        if (/^[−–-]$/.test(lab)) lab = this.t("a11y.less"); else if (lab === "+") lab = this.t("a11y.more");
+        if (nm && !lab.includes(nm)) lab = [lab, nm].filter(Boolean).join(": ").slice(0, 90);   // an attribute, never HTML
+        if (!lab) { const ic = el.querySelector("ha-icon[icon]"); lab = ic ? ic.getAttribute("icon").replace(/^[a-z]+:/, "").replace(/[-_]+/g, " ") : ""; }
         if (lab) el.setAttribute("aria-label", lab);
       }
-      if (el.matches(".seg .btn")) el.setAttribute("aria-pressed", el.classList.contains("on") ? "true" : "false");
-      if (!el._kb) { el._kb = true; el.addEventListener("keydown", (ev) => {
+      const on = this._pressed(el); if (on !== null) el.setAttribute("aria-pressed", on ? "true" : "false");
+      if (!native && !el._kb) { el._kb = true; el.addEventListener("keydown", (ev) => {
         // A held key (repeat) must never get through a confirmation; a nested button does not trigger its parent.
         if (ev.target !== el) return;
         if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); ev.stopPropagation(); if (!ev.repeat) el.click(); }
@@ -157,13 +212,15 @@ class SfBase extends HTMLElement {
    */
   // "Armed" button (first press of a heavy action): the state survives card refreshes (a moving power value
   // redraws the HTML every few seconds) during the 4 s of the confirmation.
-  _arm(el, ms) {
+  // What the question is about. The time of a "done today" button changes every minute: it does not make another question.
+  _armKey(el) { return `${el.dataset.call}|${(el.dataset.d || "").replace(/(timestamp\W{1,12})\d+/, "$1")}`; }
+  _arm(el, ms, again) {
     el.classList.add("armed");
     el.dataset.label = el.innerHTML; el.dataset.aria = el.getAttribute("aria-label") || "";
     // The name stays in the label (a screen reader must not lose what is being confirmed) and the question is announced.
     const name = (el.dataset.aria || el.getAttribute("title") || (el.textContent || "").trim()).trim();
     el.innerHTML = this.esc(el.dataset.confirm); el.setAttribute("aria-label", name ? `${el.dataset.confirm} — ${name}` : el.dataset.confirm);
-    this._say(name ? `${el.dataset.confirm} — ${name}` : el.dataset.confirm);
+    if (!again) this._say(name ? `${el.dataset.confirm} — ${name}` : el.dataset.confirm);
     clearTimeout(el._armT);   // re-arming the same button: a stale timer must not disarm it early
     el._armT = setTimeout(() => {
       if (el.isConnected && el.classList.contains("armed")) { el.classList.remove("armed"); el.innerHTML = el.dataset.label; el.setAttribute("aria-label", el.dataset.aria); }
@@ -171,16 +228,18 @@ class SfBase extends HTMLElement {
     }, ms);
   }
   // A message for screen readers only (a visually hidden live region, made when first needed: it is not part of the card's markup).
-  _say(text) {
+  // `urgent`: read at once, whatever the screen reader is saying (an alert).
+  _say(text, urgent) {
     const r = this.shadowRoot; if (!r) return;
-    let l = r.querySelector("[data-live]");
-    if (!l) { l = document.createElement("div"); l.setAttribute("data-live", ""); l.setAttribute("role", "status"); l.setAttribute("aria-live", "polite"); l.style.cssText = "position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap"; r.appendChild(l); }
-    l.textContent = ""; setTimeout(() => { l.textContent = text; }, 30);
+    let l = this._liveEl;
+    if (!l) { l = this._liveEl = document.createElement("div"); l.setAttribute("data-live", ""); l.setAttribute("role", "status"); l.style.cssText = "position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap"; }
+    l.setAttribute("aria-live", urgent ? "assertive" : "polite"); if (l.parentNode !== r) r.appendChild(l);
+    l.textContent = ""; clearTimeout(this._sayT); this._sayT = setTimeout(() => { l.textContent = text; }, 30);
   }
   _onCall(el) {
     if (el.dataset.confirm && !el.classList.contains("armed")) {
       this.shadowRoot.querySelectorAll("[data-confirm].armed").forEach((o) => { o.classList.remove("armed"); o.innerHTML = o.dataset.label; o.setAttribute("aria-label", o.dataset.aria || ""); });
-      this._armed = { key: `${el.dataset.call}|${el.dataset.d || ""}`, until: Date.now() + 4000 };
+      this._armed = { key: this._armKey(el), until: Date.now() + 4000 };
       this._arm(el, 4000);
       return;
     }
@@ -189,6 +248,7 @@ class SfBase extends HTMLElement {
     const [domain, service] = el.dataset.call.split(".");
     let data = {};
     try { data = el.dataset.d ? JSON.parse(el.dataset.d) : {}; } catch (e) { return; }
+    const nudged = this._nudge(el, data);
     el.classList.add("sent");
     setTimeout(() => el.classList.remove("sent"), 600);
     // A press that never reaches Home Assistant (a phone whose connection fell asleep, a refused call) must not fail silently: the button
@@ -206,6 +266,7 @@ class SfBase extends HTMLElement {
     let sent; try { sent = Promise.resolve(hass.callService(domain, service, data)); } catch (e) { sent = Promise.reject(e); }
     sent.then(() => { answered = true; clearTimeout(slow); if (toast) toast.remove(); }, (err) => {
       answered = true; clearTimeout(slow);
+      if (nudged && this._pend) { delete this._pend[nudged]; this._schedule(); }   // refused: back to the real value
       el.classList.add("fail");
       // the WebSocket library rejects an in-flight command with a bare number when the connection drops (3 = connection lost): say so, no detail
       const msg = err && typeof err.message === "string" ? err.message : typeof err === "string" ? err : "";
@@ -220,6 +281,31 @@ class SfBase extends HTMLElement {
     if (!/^[a-z0-9_]+\.[a-z0-9_]+$/i.test(String(service))) return "";   // malformed service (config): no active button
     let json; try { json = JSON.stringify(data || {}); } catch (e) { return ""; }   // circular or otherwise unserialisable data: no active button
     return `data-call="${this.esc(service)}" data-d="${this.esc(json)}"${confirm ? ` data-confirm="${this.esc(confirm)}"` : ""}`;
+  }
+  // − / + on a value: several quick presses add up. Home Assistant (or a cloud thermostat) publishes the new value a moment later, so a second press computed from
+  // the published one would send the same number twice. The value asked for is kept, and shown, until it is reached (6 s at most, or until the call fails).
+  // `v`: the value to start from (see pending), `d`: the signed step, `key`: the field of the service that carries the value.
+  nudge(service, id, key, v, d, lo, hi) {
+    const L = isFinite(Number(lo ?? NaN)) ? Number(lo) : null, H = isFinite(Number(hi ?? NaN)) ? Number(hi) : null;
+    return `${this.call(service, { entity_id: id, [key]: this._step(v, d, L, H) })} data-nudge="${this.esc(JSON.stringify({ k: key, d, lo: L, hi: H }))}"`;
+  }
+  _step(v, d, lo, hi) {
+    const dec = (x) => { const s = String(x); return /e/i.test(s) ? 6 : (s.split(".")[1] || "").length; };
+    return Number(Math.max(lo ?? -Infinity, Math.min(hi ?? Infinity, v + d)).toFixed(Math.min(6, Math.max(dec(v), dec(d)))));   // 0.25 + 0.05 is 0.3, not 0.30000000000000004
+  }
+  pending(id, real) {
+    const p = this._pend && this._pend[id];
+    if (!p) return real;
+    if (real === p.v || Date.now() > p.until) { delete this._pend[id]; return real; }
+    return p.v;
+  }
+  _nudge(el, data) {
+    if (!el.dataset.nudge || typeof data.entity_id !== "string") return "";
+    const id = data.entity_id, N = JSON.parse(el.dataset.nudge), P = this._pend || (this._pend = {}), p = P[id];
+    if (p && Date.now() < p.until) data[N.k] = this._step(p.v, N.d, N.lo, N.hi);
+    P[id] = { v: data[N.k], until: Date.now() + 6000 };
+    clearTimeout(this._pendT); this._pendT = setTimeout(() => this._schedule(), 6100);
+    this._schedule(); return id;
   }
   // Toggle an entity according to its domain (script: run).
   toggleCall(id) {
@@ -260,13 +346,30 @@ class SfBase extends HTMLElement {
   _riskyCover(id) { const s = this.st(id); return !!s && !sfHomeCoverList(id, s.attributes && s.attributes.device_class, sfCoverWords(this._hass, id)); }
   // The name to show for an entity: see sfEntityName.
   entityName(id, fallback) { return sfEntityName(this._hass, id, fallback); }
-  isOn(id) { const s = this.st(id); return !!s && ["on", "open", "home", "playing", "cleaning", "heat", "cool", "dry", "fan_only", "heat_cool"].includes(s.state); }
+  isOn(id) { const s = this.st(id); if (s && String(id).startsWith("climate.")) return !["off", "unavailable", "unknown"].includes(s.state); return !!s && ["on", "open", "home", "playing", "cleaning", "heat", "cool", "dry", "fan_only", "heat_cool"].includes(s.state); }
   // Power in W whatever the declared unit (some meters publish in kW).
   watts(id) {
     const n = this.num(id); if (n === null) return null;
     const raw = this.unit(id), u = raw.toLowerCase();
     if (raw === "mW") return n / 1000;   // milliwatt
     return u === "kw" ? n * 1000 : u === "mw" ? n * 1e6 : n;
+  }
+  // Energy in kWh, a duration in hours, an amount of memory or disk in GB: whatever the declared unit (an unknown one is taken as is).
+  _in(id, table) { const n = this.num(id); if (n === null) return null; const f = sfOwn(table, this.unit(id).trim().toLowerCase()); return f === undefined ? n : n * f; }
+  kwh(id) { const v = this._in(id, SF_UNIT_KWH); return v !== null && this.unit(id).trim() === "mWh" ? v / 1e9 : v; }
+  // Temperature in °C, for the comparisons and the physics; the cards show the value in the unit of the house.
+  toC(v, unit) { return v === null || v === undefined || !isFinite(v) ? null : /F/.test(unit) ? (v - 32) / 1.8 : /^K$/.test(String(unit).trim()) ? v - 273.15 : v; }
+  tempC(id) { return this.toC(this.num(id), this.unit(id)); }
+  // Is the house in °F? (Home Assistant's unit system)
+  get homeF() { const u = this._hass && this._hass.config && this._hass.config.unit_system; return /F/.test(String((u && u.temperature) || "")); }
+  // The currency sign when an entity does not say: the card's option, the one set in Home Assistant, the euro.
+  money0() { const h = this._hass && this._hass.config, k = String((h && h.currency) || ""); return String(this._config.currency || sfOwn(SF_CURRENCY, k.toUpperCase()) || k || "€"); }
+  // An amount or a price per kWh, in the main currency (25 ct/kWh = 0.25): { v, cur }. null: no usable value.
+  money(id) { const n = this.num(id); if (n === null) return null; const u = sfMoneyUnit(this.unit(id)); return { v: n * u.k, cur: String(this._config.currency || u.cur || this.money0()) }; }
+  // A price option: a number, a numeric text or an entity.
+  priceOf(p) {
+    if (typeof p === "number" || (typeof p === "string" && /^\d+([.,]\d+)?$/.test(p))) { const v = parseFloat(String(p).replace(",", ".")); return isFinite(v) ? { v, cur: this.money0() } : null; }
+    return typeof p === "string" ? this.money(p) : null;
   }
   kw(w) { return w === null || w === undefined || !isFinite(w) ? "—" : Math.abs(w) >= 999.5 ? `${this.nf(w / 1000, 2)} kW` : `${Math.round(w)} W`; }
   icon(name, size = 20, color) { return `<ha-icon icon="${this.esc(name)}" style="--mdc-icon-size:${this.esc(size)}px${this.esc(color ? `;color:${color}` : "")}"></ha-icon>`; }
@@ -383,9 +486,10 @@ class SfBase extends HTMLElement {
     let n = Number(v); if (!isFinite(n)) return this.esc(v);   // not a number: shown as text, escaped (callers put the result straight into the HTML)
     if (Math.abs(n) < 0.5 * Math.pow(10, -(Math.min(20, Math.max(0, d | 0))))) n = 0;   // jamais « -0.00 »
     try {
-      const cache = (SfBase._nf = SfBase._nf || {}), key = `${this.loc}|${d}`;
-      const f = cache[key] || (cache[key] = new Intl.NumberFormat(this.locLatn, { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: false }));
-      return f.format(n).replace(/\u2212/g, "-").replace(/[\u200e\u200f\u061c]/g, "");
+      const nl = this._numLoc, cache = (SfBase._nf = SfBase._nf || {}), key = `${nl}|${d}`;
+      const f = cache[key] || (cache[key] = new Intl.NumberFormat(nl, { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: false }));
+      const t = f.format(n).replace(/\u2212/g, "-").replace(/[\u200e\u200f\u061c]/g, "");
+      return n < 0 && this.lang === "ar" ? `\u200e${t}` : t;   // in a right-to-left line the sign would go to the other side of the digits
     } catch (e) { return n.toFixed(Math.max(0, Math.min(20, d | 0))); }   // unknown Intl language or invalid decimals: simple fallback
   }
   fmt(id, digits = 0) {
@@ -428,11 +532,14 @@ class SfBase extends HTMLElement {
   // Look and accent, as attributes / custom properties of the card itself (the markup does not change):
   //   look: calm            (or --sf-look in the HA theme)    no glow, brackets, scan lines
   //   accent: amber | green | pink | red | #rrggbb   (or --sf-accent)    main colour of the card
+  //   motion: off           (or --sf-motion)    no animation at all (the "reduce motion" setting of the device is followed anyway)
   // sf-radiators-card keeps its own historical `accent` option (colour of the radiators): only the theme variable applies to it.
   _applyLook() {
     const c = this._config || {}, own = this.localName === "sf-radiators-card" ? "" : c.accent;
     const lk = String(c.look || this._cssOpt("--sf-look") || "").toLowerCase() === "calm" ? "calm" : "";
     if ((this.getAttribute("look") || "") !== lk) { if (lk) this.setAttribute("look", lk); else this.removeAttribute("look"); }
+    const mo = c.motion === undefined || c.motion === null || c.motion === "" ? this._cssOpt("--sf-motion") : String(c.motion).toLowerCase(), still = ["off", "false", "none"].includes(String(mo)) ? "off" : "";
+    if ((this.getAttribute("motion") || "") !== still) { if (still) this.setAttribute("motion", still); else this.removeAttribute("motion"); }
     const a = String(own || this._cssOpt("--sf-accent") || "").trim().toLowerCase(), pre = ["amber", "green", "pink", "red"].includes(a) ? a : "";
     if ((this.getAttribute("accent") || "") !== pre) { if (pre) this.setAttribute("accent", pre); else this.removeAttribute("accent"); }
     const m = pre ? null : /^#([0-9a-f]{3}|[0-9a-f]{6})$/.exec(a), hex = m ? (m[1].length === 3 ? m[1].replace(/./g, "$&$&") : m[1]) : "";
@@ -446,6 +553,16 @@ class SfBase extends HTMLElement {
     if (this._ll !== this.loc) { this._ll = this.loc; try { this._llv = new Intl.Locale(this.loc, { numberingSystem: "latn" }).toString(); } catch (e) { this._llv = "en"; } }
     return this._llv;
   }
+  // The user's profile in Home Assistant may ask for a number format or a clock that is not the one of the language.
+  get _numLoc() { const f = this._hass && this._hass.locale && this._hass.locale.number_format; return sfOwn({ comma_decimal: "en", decimal_comma: "de", space_comma: "de", quote_decimal: "en", none: "en" }, f) || this.locLatn; }
+  get h12() { const f = this._hass && this._hass.locale && this._hass.locale.time_format; return f === "12" ? true : f === "24" ? false : null; }   // null: as the language does
+  // A date or a time in the user's language; with an hour in it, on the clock chosen in the profile.
+  dt(t, o) {
+    const x = o.hour && this.h12 !== null ? { ...o, hourCycle: this.h12 ? "h12" : "h23" } : o;
+    return new Intl.DateTimeFormat(this.locLatn, x).format(t instanceof Date ? t : new Date(t));
+  }
+  // The big clocks: always "08:59", unless the profile asks for a 12-hour clock.
+  clock(d) { return this.h12 ? this.dt(d, { hour: "numeric", minute: "2-digit" }) : `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; }
   // A card rendered before being attached re-reads its theme as soon as it is (CSS variables do not exist outside the DOM).
   connectedCallback() { this._cssRead = false; this._cssOK = undefined; this._lastHtml = null; this._schedule(); this._watchSize(); }
   /*
@@ -495,10 +612,7 @@ class SfBase extends HTMLElement {
     const h = Math.round(m / 60); return h < 48 ? this.t("common.n_h_ago", { n: h }) : this.t("common.n_d_ago", { n: Math.round(h / 24) });
   }
   frame(title, sub, body, extraClass = "") {
-    // The "alert" variant (sf-alert-card's full-frame red state: leak, intrusion, power cut, doorbell) is announced immediately by a screen
-    // reader, the same way a visible user cannot miss it.
-    const live = extraClass === "alert" ? ` role="alert" aria-live="assertive"` : "";
-    return `<div class="hud fill ${this.esc(extraClass)}"${live}><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
+    return `<div class="hud fill ${this.esc(extraClass)}"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
       <div class="head"><span class="dot"></span>${title}<span class="sub">${sub || ""}</span></div>${body}</div>`;
   }
   // Timer of a button (e.g. towel dryer): { active, remaining (min) }. A refresh
@@ -515,6 +629,7 @@ class SfBase extends HTMLElement {
     if (this._ti) { clearInterval(this._ti); this._ti = null; }
     if (this._sfRo) { this._sfRo.disconnect(); this._sfRo = null; }
     if (this._holdTimer) { clearTimeout(this._holdTimer); this._holdTimer = null; }
+    if (this._pendT) { clearTimeout(this._pendT); this._pendT = null; }
   }
   getCardSize() { return 4; }
   // Sections view: HA's own defaults (full width of one section column, height from the content) plus a minimum width so the card cannot

@@ -17,12 +17,20 @@
  */
 const SF_CY_MAX = 8, SF_CY_PTS = 20000;
 // Cycles in a step series [[t, W], …]: returns { done: [...], cur } (cur = cycle still running at `now`, or null).
+// A null power (the plug did not answer) counts no energy: a short silence (15 min, or `stop_delay` when longer) is bridged, after that the cycle ended when the plug went silent.
 function sfCycles(pts, now, start, stop, delayMs, minMs) {
-  const done = []; let cur = null, below = null;
+  const done = [], gapMs = Math.max(delayMs, 900000); let cur = null, below = null, gap = null;
   for (let i = 0; i < pts.length; i++) {
     const [t, p] = pts[i], tn = i + 1 < pts.length ? pts[i + 1][0] : now;
-    if (!cur && p >= start) { cur = { s: t, e: null, kwh: 0, peak: 0, pts: [] }; below = null; }
+    if (!cur && p !== null && p >= start) { cur = { s: t, e: null, kwh: 0, peak: 0, pts: [] }; below = gap = null; }
     if (!cur) continue;
+    if (p === null) {
+      if (gap === null) gap = t;
+      const end = below !== null ? below : gap;
+      if (tn - end >= (below !== null ? delayMs : gapMs)) { cur.e = end; if (cur.e - cur.s >= minMs) done.push(cur); cur = null; below = gap = null; }
+      continue;
+    }
+    gap = null;
     if (p < stop) { if (below === null) below = t; } else below = null;
     const segEnd = below !== null ? Math.min(tn, below + delayMs) : tn;
     cur.kwh += (Math.max(0, p) * Math.max(0, segEnd - t)) / 3.6e9; cur.peak = Math.max(cur.peak, p);
@@ -50,8 +58,7 @@ class SfCyclesCard extends SfBase {
     if (!this._config) return;
     const now = Date.now(); this._live = this._live || {};
     for (const a of this._apps()) {
-      const w = this.watts(a.power); if (w === null) continue;
-      const L = this._live[a.power] || (this._live[a.power] = []);
+      const w = this.watts(a.power), L = this._live[a.power] || (this._live[a.power] = []);   // null: the plug does not answer, a hole in the curve
       if (!L.length || L[L.length - 1][1] !== w) { L.push([now, w]); if (L.length > 3000) L.shift(); }
     }
   }
@@ -64,24 +71,17 @@ class SfCyclesCard extends SfBase {
         entity_ids: ids, include_start_time_state: true, significant_changes_only: false, minimal_response: true, no_attributes: true });
       const out = {};
       for (const id of ids) {
-        const k = this.unit(id).toLowerCase() === "kw" ? 1000 : 1;
-        out[id] = (r && Array.isArray(r[id]) ? r[id] : []).slice(-SF_CY_PTS).map((x) => [typeof x.lu === "number" ? x.lu * 1000 : typeof x.lc === "number" ? x.lc * 1000 : Date.parse(x.last_updated || x.last_changed || ""), parseFloat(x.s ?? x.state) * k])
-          .filter((q) => isFinite(q[0]) && isFinite(q[1])).sort((p, q) => p[0] - q[0]);
+        const k = this.unit(id).toLowerCase() === "kw" ? 1000 : 1;   // (an unavailable plug keeps its unit in Home Assistant)
+        out[id] = (r && Array.isArray(r[id]) ? r[id] : []).slice(-SF_CY_PTS).map(sfHistPoint).map(([t, v]) => [t, v === null ? null : v * k])
+          .filter((q) => isFinite(q[0])).sort((p, q) => p[0] - q[0]);
       }
       this._live = {};
       return out;
     }, { fallback: () => ({}) });
   }
-  _price() {
-    const p = this._config.price;
-    if (typeof p === "number" || (typeof p === "string" && /^\d+([.,]\d+)?$/.test(p))) return { v: parseFloat(String(p).replace(",", ".")), cur: this._config.currency || "€" };
-    const v = typeof p === "string" ? this.num(p) : null;
-    if (v === null) return null;
-    const u = this.unit(p).split("/")[0].trim(), sym = { EUR: "€", USD: "$", GBP: "£", JPY: "¥", CNY: "¥", CHF: "CHF", PLN: "zł", RUB: "₽" }[u.toUpperCase()];
-    return { v, cur: this._config.currency || sym || (u && u.length <= 4 ? u : "€") };
-  }
-  _dur(ms) { const m = Math.max(0, Math.round(ms / 60000)); return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}` : `${m} min`; }
-  _hm(t) { try { return new Intl.DateTimeFormat(this.locLatn, { hour: "2-digit", minute: "2-digit" }).format(new Date(t)); } catch (e) { return new Date(t).toISOString().slice(11, 16); } }
+  _price() { return this.priceOf(this._config.price); }
+  _dur(ms) { const m = Math.max(0, Math.round(ms / 60000)); const U = sfDurUnits(this.lang); return m >= 60 ? `${Math.floor(m / 60)} ${U[2]} ${String(m % 60).padStart(2, "0")}` : `${m} ${U[1]}`; }
+  _hm(t) { try { return this.dt(t, { hour: "2-digit", minute: "2-digit" }); } catch (e) { return new Date(t).toISOString().slice(11, 16); } }
   _ago(t) {
     const m = Math.round((Date.now() - t) / 60000);
     if (m < 1) return this.t("common.just_now"); if (m < 60) return this.t("common.n_min_ago", { n: m });
@@ -142,6 +142,7 @@ class SfCyclesCard extends SfBase {
       .wv .wl { fill:none; stroke-width:1.4; vector-effect:non-scaling-stroke; stroke-linejoin:round; }
       .wv .wa { stroke:none; opacity:.16; }
       .wk { grid-column:1 / -1; display:flex; justify-content:space-between; gap:8px; font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:${SF_C.dim}; padding-top:8px; border-top:1px dashed rgb(from currentColor r g b / .2); }
+      .wk b, .big, .big i.sb { direction:ltr; unicode-bidi:isolate; } :host([dir="rtl"]) .big { text-align:right; }
       .wk b { font-family:Orbitron,sans-serif; letter-spacing:.02em; text-transform:none; color:var(--sf-text); font-weight:500; }
       .empty { color:${SF_C.dim}; font-size:12px; }`;
   }
@@ -161,7 +162,7 @@ class SfCyclesCard extends SfBase {
       big = `${this.nf(S.last.kwh, 2)}<i>kWh</i>`; sub = pr ? `${this.nf(S.last.kwh * pr.v, 2)} ${pr.cur}` : "";
     } else { line = this._ld.data ? this.t("cycles.no_cycle", { n: this._days() }) : "…"; big = this.kw(S.w); }
     const prog = S.st === "run" && S.med ? Math.min(0.97, (now - S.cur.s) / S.med) : S.st === "done" ? 1 : 0, C = 2 * Math.PI * 39;
-    const drum = `<div class="dr click" data-e="${this.esc(a.power)}"><svg viewBox="0 0 86 86" aria-hidden="true">
+    const drum = `<div class="dr click" data-nm="${this.esc(a.name || this.entityName(a.power))}" data-e="${this.esc(a.power)}"><svg viewBox="0 0 86 86" aria-hidden="true">
       <circle class="pt" cx="43" cy="43" r="39"/><circle class="pv" cx="43" cy="43" r="39" stroke-dasharray="${(prog * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 43 43)"/>
       <circle class="door" cx="43" cy="43" r="29"/><path class="wave" d="M17 50 Q 30 44 43 50 T 69 50 A 26 26 0 0 1 17 50 Z"/>
       <g class="spin"><circle cx="43" cy="43" r="22" fill="none" stroke="currentColor" stroke-width=".8" stroke-dasharray="3 5" opacity=".7"/></g>
