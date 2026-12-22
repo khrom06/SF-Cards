@@ -85,7 +85,7 @@ const sfDurUnits = (lang) => (sfOwn(SF_DUR_UNITS, lang) || "s min h d").split(" 
 // setpoint) nor the on / off of its service, and by its rank among those that do the same ("−" then "+"). When it is gone, a button with the same look at the same place
 // takes over if the card still has as many controls; otherwise nothing is focused: Enter must never act on another control than the one that was reached.
 const SF_FOCUS_SEL = 'button, a[href], input, select, textarea, [tabindex="0"]';
-const sfFocusKey = (el) => { const d = el.dataset; return [el.localName, d.e, d.info, d.act, d.i, d.nav, d.r, d.ed, d.edOpen, d.edScope, d.time, el.id, (d.call || "").replace(/\.(turn_on|turn_off|toggle|lock|unlock)$/, ".toggle"), (d.d || "").replace(/:-?\d+(\.\d+)?/g, ":0")].join("|"); };
+const sfFocusKey = (el) => { const d = el.dataset; return [el.localName, d.e, d.info, d.act, d.i, d.nav, d.r, d.ed, d.edOpen, d.edScope, d.edRange, d.time, d.tg, d.rg, el.id, (d.call || "").replace(/\.(turn_on|turn_off|toggle|lock|unlock)$/, ".toggle"), (d.d || "").replace(/:-?\d+(\.\d+)?/g, ":0")].join("|"); };
 const sfFocusLook = (el) => `${el.localName}.${el.classList[0] || ""}.${el.classList.contains("pw")}`;
 function sfFocusMark(root) {
   const a = root && root.activeElement; if (!a || !a.matches(SF_FOCUS_SEL)) return null;
