@@ -3,6 +3,13 @@
 All notable changes to SF Cards. Versions follow [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
+### What you need to do
+Update, then reload the browser. Two things change on your dashboards:
+- **A lock tile can now unlock the door** (press twice). It did nothing before. If a wall tablet is within reach of visitors, use a lock with a code, or remove the tile.
+- **Garage doors, gates and locks always ask "Confirm?"**, wherever the button is.
+
+If you have several electricity meters, check the prices of the energy report.
+
 ### Fixed
 - **Locks and alarm panels did nothing when pressed.** Pressing a locked lock now unlocks it, and the other way round, after a second press. An alarm panel, or a lock with a code, opens the Home Assistant window where you type your code.
 - **A garage door, a gate or a lock could move with one press**, on the wall tablet and from your own buttons (room card, button panel, assistant, `tap_action`). They now ask "Confirm?" like the other cards: press again within 4 seconds. Same thing for a group or a scene that contains one, and for a button that targets a whole area. Also when the button applies a scene written in your configuration (`scene.apply`).
