@@ -389,7 +389,8 @@ test("upkeep: the question about a reset date survives an update of the card", a
 });
 test("robots: the focus is not taken from another button of the same card when the robot answers", async () => {
   const mk = (s) => spy({ "vacuum.a": S(s, { supported_features: 8192 | 4 | 16 | 8 }), "vacuum.b": S("docked", { supported_features: 8192 | 4 | 16 | 8 }) }).h, el = await mount("sf-robots-card", { robots: [{ entity: "vacuum.a" }, { entity: "vacuum.b" }] }, mk("cleaning")), b = sr(el).querySelector("[data-rb]");
-  b.focus(); b.click(); await wait(60); const other = [...sr(el).querySelectorAll("button,[role=button],[tabindex='0']")].filter((n) => !n.dataset.rb).pop(); if (!other) return fail("test setup"); other.focus(); const k = sr(el).activeElement && sr(el).activeElement.outerHTML.slice(0, 60);
+  b.focus(); b.click(); el._lastHtml = null; el._schedule(); await wait(60);   // redrawn while "Sending…": the greyed button must not be mistaken for the arrow of a robot
+  const other = [...sr(el).querySelectorAll("button,[role=button],[tabindex='0']")].filter((n) => !n.dataset.rb).pop(); if (!other) return fail("test setup"); other.focus(); const k = sr(el).activeElement && sr(el).activeElement.outerHTML.slice(0, 60);
   el.hass = mk("paused"); await wait(300); const f = sr(el).activeElement; if (!f || f.dataset.rb || f.outerHTML.slice(0, 60) !== k) fail("the focus moved to " + (f && f.outerHTML.slice(0, 90)) + " from " + k); el.remove();
 });
 test("automatic dashboard: no live flow rather than a wrong one when a source is missing or doubled", async () => {

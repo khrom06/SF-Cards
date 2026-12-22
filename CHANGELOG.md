@@ -3,6 +3,10 @@
 All notable changes to SF Cards. Versions follow [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [1.38.0] - 2026-12-22
+**Safer doors and locks, energy figures you can trust, and a dashboard that is easier for everyone: keyboard, screen readers, no animation if you prefer.**
+
 ### What you need to do
 Update, then reload the browser. Two things change on your dashboards:
 - **A lock tile can now unlock the door** (press twice). It did nothing before. If a wall tablet is within reach of visitors, use a lock with a code, or remove the tile.

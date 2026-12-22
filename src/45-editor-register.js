@@ -15,7 +15,7 @@ for (const [tag, spec] of Object.entries(SF_SPECS)) {
   }
 }
 
-console.info("%c SF-CARDS %c v1.37.0 ", "color:#03080f;background:#00e5ff;font-weight:700", "color:#00e5ff;background:#03080f");
+console.info("%c SF-CARDS %c v1.38.0 ", "color:#03080f;background:#00e5ff;font-weight:700", "color:#00e5ff;background:#03080f");
 // The automatic dashboard has its own editor (Home Assistant opens it from "Edit dashboard"). What it does not show (home_cards, extra_views, report) is kept as written.
 const SF_HOME_VIEWS = [["home", "home.home"], ["rooms", "home.rooms"], ["lights", "home.lights"], ["covers", "home.shutters"], ["climate", "home.climate"], ["energy", "home.energy"], ["security", "home.security"], ["system", "home.system"]];
 const SF_HOME_SPEC = {
