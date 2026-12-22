@@ -60,12 +60,13 @@ class SfBridgeCard extends SfBase {
     super.connectedCallback();
     clearInterval(this._tick); this._min = Math.floor(Date.now() / 60000);
     this._tick = setInterval(() => {
-      const el = this.shadowRoot && this.shadowRoot.querySelector(".clock .s");
-      if (el) el.textContent = String(new Date().getSeconds()).padStart(2, "0");
+      this._sec();
       const min = Math.floor(Date.now() / 60000);   // once per minute (clock, `stale` checks): compared, so a throttled tab that misses second 0 still updates
       if (min !== this._min) { this._min = min; this._schedule(); }
     }, 1000);
   }
+  // The seconds are written afterwards: in the HTML they would make every update of the house rewrite the whole banner.
+  _sec() { const el = this.shadowRoot && this.shadowRoot.querySelector(".clock .s"); if (el) el.textContent = String(new Date().getSeconds()).padStart(2, "0"); }
   disconnectedCallback() { super.disconnectedCallback(); clearInterval(this._tick); this._tick = null; }
   css() {
     return `
@@ -103,7 +104,7 @@ class SfBridgeCard extends SfBase {
         background:rgb(var(--sf-fg-rgb) / .03); border:1px solid rgb(var(--sf-fg-rgb) / .08); font-size:12px; }
       .member .av { width:24px; height:24px; border-radius:50%; display:grid; place-items:center;
         font-family:Orbitron,sans-serif; font-size:12px; color:var(--sf-on-accent); }
-      .member.away { opacity:.45; }
+      .member.away { opacity:.7; }
       .crew .right { margin-left:auto; font-size:12px; color:${SF_C.dim}; }`;
   }
   // Peak/off-peak: the `hc_windows` entered by the user are authoritative (as many as needed: 2, 3 periods a day…).
@@ -249,6 +250,7 @@ class SfBridgeCard extends SfBase {
     return `<span class="an more click" role="button" tabindex="0" aria-expanded="${this.esc(this._moreOpen ? "true" : "false")}" aria-label="${this.esc(label)}" title="${this.esc(label)}">${this.esc(this._moreOpen ? label : this.t("bridge.more", { n }))}</span>`;
   }
   afterRender() {
+    this._sec();
     const el = this.shadowRoot.querySelector(".an.more"); if (!el) return;
     const toggle = (ev) => { ev.stopPropagation(); this._moreOpen = !this._moreOpen; this._schedule(); };
     el.addEventListener("click", toggle);
@@ -293,7 +295,7 @@ class SfBridgeCard extends SfBase {
     return `<div class="hud fill bridge"><div class="floor"></div><div class="horizon"></div>
       <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
       <div class="top ${this.esc(this.layoutKey(this.width))}${status ? "" : " nost"}">
-        <div><div class="clock">${this.esc(this.clock(now))}<span class="s">${String(now.getSeconds()).padStart(2, "0")}</span></div>
+        <div><div class="clock">${this.esc(this.clock(now))}<span class="s"></span></div>
           <div class="date">${this.esc(date)}</div></div>
         ${status ? `<div class="status">${status}</div>` : ""}
         <div class="meta">

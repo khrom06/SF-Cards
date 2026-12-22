@@ -22,6 +22,15 @@ All notable changes to SF Cards. Versions follow [semantic versioning](https://s
 - Dates and times follow the 12 h / 24 h and number format of your user profile.
 - Automatic dashboard: an excluded area is excluded everywhere, every leak sensor is listed, and the dashboard opens even when the energy settings do not answer.
 - Phone view: two rooms without a name no longer open the same page.
+- **Keyboard**: the focus stays on the button you pressed when the card is updated, also while "Confirm?" is waiting. It used to jump out of the card.
+- **Screen readers**: a button says which room or device it acts on and whether it is on, in your language. An alert is read once, not at every update.
+- Arabic: the minus sign is on the right side of the number, and durations use Arabic units.
+- What does not answer is easier to read: it was too pale.
+- Energy card with enlarged text: the labels no longer overlap. The close button of a popup is bigger.
+- Banner: it is no longer redrawn every second (its animation restarted each time).
+
+### Added
+- **`motion: off`**: no animation at all, for a wall tablet that heats up or if movement bothers you. It is in the visual editor ("Animations"). `sf-motion: off` in your Home Assistant theme does it for every card.
 
 ## [1.37.0] - 2026-12-21
 **Easier for newcomers: cards that fill themselves in from your real sensors, plain-language editors, bigger text and bigger buttons.**

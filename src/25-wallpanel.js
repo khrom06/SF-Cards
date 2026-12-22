@@ -27,6 +27,7 @@ const SF_NS_CSS = `
   .ns { direction:ltr; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration:.001ms !important; animation-iteration-count:1 !important; transition-duration:.001ms !important; } }
   /* the wall panel is a dark kiosk screen: it keeps its own palette whatever the theme option says */
+  :host([motion="off"]) *, :host([motion="off"]) *::before, :host([motion="off"]) *::after { animation:none !important; transition:none !important; }
   [role="button"]:focus-visible { outline:2px solid var(--sf-cyan); outline-offset:2px; }
   /* Everything is sized in "u" = 1 vmin (4.8 px on the NSPanel Pro 480 x 480): the layout stays proportional. */
   /* available height: that of --sf-ns-height if defined; otherwise the whole screen in kiosk mode, or the screen minus the HA bar (56 px) */
@@ -302,10 +303,6 @@ class SfNsCard extends SfBase {
     return this.panel(`<div class="dayB"><div class="dv"><span class="lbl">${this.esc(this.t("wallpanel.today"))}</span><span class="big">${f(d.c)}<small> kWh</small></span></div><div class="dc">${chips}</div></div>`, "", `data-info="${this.esc(this._config.energy.day.import)}"`);
   }
   // ---------------------------------------------------------------- actions
-  _schedule() {
-    if (this._raf || !this._config || !this._hass) return;
-    this._raf = requestAnimationFrame(() => { this._raf = null; this._render(); });
-  }
   _tick() { const d = this.now(), el = this.shadowRoot && this.shadowRoot.querySelector(".hm");
     if (el) el.textContent = this.clock(d);
     if (this._mode !== this.mode() || this._linkKey !== this._link().key) this._schedule(); }
@@ -586,6 +583,7 @@ class SfNsCard extends SfBase {
     const c = this._config, miss = SF_REQ["sf-ns-card"](c);
     this.dir = this.lang === "ar" ? "rtl" : "ltr";
     const th = this._theme(); if (this.getAttribute("theme") !== th) this.setAttribute("theme", th);
+    this._applyLook();
     if (miss.length) {   // nothing useful to display: same "Card to be completed" message as the other cards
       const h0 = `<style>${SF_CSS}</style>` + this.frame(this.esc(this.t("common.card_to_complete")), "", `<div style="color:${SF_C.amber};line-height:1.6">${miss.map((m) => `• ${this.esc(this.t(m))}`).join("<br>")}</div>`);
       if (h0 !== this._key) { this._key = h0; this.shadowRoot.innerHTML = h0; }
@@ -634,9 +632,11 @@ class SfNsCard extends SfBase {
     const key = html.replace(/<div class="hm">[^<]*<\/div>/, "").replace(/left:[\d.]+%/, "");
     if (key === this._key) { this._tick(); return; }
     this._key = key;
+    const mark = sfFocusMark(this.shadowRoot);
     this.shadowRoot.innerHTML = html; sfSvgVars(this.shadowRoot);
     this._bind();
     this._a11yNs(this.shadowRoot);
+    sfFocusBack(this.shadowRoot, mark);
   }
   // Clickable elements: real buttons for the keyboard and screen readers (role, focus, name, Enter / Space).
   _a11yNs(root) {
@@ -647,6 +647,7 @@ class SfNsCard extends SfBase {
         const lab = (el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 90) || (el.dataset.e || el.dataset.info || "").slice(0, 90);
         if (lab) el.setAttribute("aria-label", lab);
       }
+      const id = el.dataset.act === "toggle" ? el.dataset.e || "" : ""; if (/^(light|switch|fan|input_boolean|automation|humidifier|siren|climate|group)\./.test(id) && this.ok(id)) el.setAttribute("aria-pressed", this.isOn(id) ? "true" : "false");
       el.addEventListener("keydown", (ev) => { if (ev.target !== el) return; if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); ev.stopPropagation(); if (!ev.repeat) el.click(); } });
     });
   }

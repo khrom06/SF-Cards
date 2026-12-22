@@ -68,7 +68,7 @@ class SfMachinesCard extends SfBase {
       .tile .u { font-size:12px; color:${SF_C.dim}; margin-left:3px; }
       .bar { height:3px; margin-top:8px; border-radius:2px; background:rgb(var(--sf-fg-rgb) / .07); overflow:hidden; }
       .bar i { display:block; height:100%; border-radius:2px; transition: width 1s; }
-      .led { position:absolute; top:10px; right:10px; width:7px; height:7px; border-radius:50%; }
+      .led { position:absolute; top:10px; inset-inline-end:10px; width:7px; height:7px; border-radius:50%; }
       .spk { display:block; width:100%; height:22px; margin-top:8px; }
       .spk path { fill:none; stroke-width:1.6; stroke-linejoin:round; stroke-linecap:round; vector-effect:non-scaling-stroke; }
       .spk .sa { stroke:none; opacity:.14; }
@@ -79,7 +79,7 @@ class SfMachinesCard extends SfBase {
   }
   _dur(sec) {
     const t = Math.round(sec / 60), h = Math.floor(t / 60), m = t % 60;   // rounded first: 7199 s is 2h00, not 1h60
-    return h ? `${h}h${String(m).padStart(2, "0")}` : `${m} min`;
+    const U = sfDurUnits(this.lang); return h ? `${h}${U[2]}${String(m).padStart(2, "0")}` : `${m} ${U[1]}`;
   }
   _tile(t) {
     const id = t.entity, kind = t.kind || "value";
@@ -88,7 +88,7 @@ class SfMachinesCard extends SfBase {
       const tm = this.timerInfo(t.timer), dead = !this.ok(id);
       const on = tm.actif || this.isOn(id), col = dead ? SF_C.grey : on ? (t.color || SF_C.cyan) : SF_C.grey;
       const act = tm.actif && t.stop ? this.call("homeassistant.turn_off", { entity_id: t.stop }, this.t("common.stop")) : this.toggleCall(id);
-      const txt = dead ? "—" : tm.actif ? (tm.reste === null ? "ON" : `${tm.reste} min`) : on ? "ON" : "OFF";
+      const txt = dead ? "—" : tm.actif ? (tm.reste === null ? this.t("console.on") : `${tm.reste} ${sfDurUnits(this.lang)[1]}`) : this.t(on ? "console.on" : "console.off");
       return `<div class="tile" ${act} style="cursor:pointer">
         <span class="led" style="background:${this.esc(col)};box-shadow:0 0 6px ${this.esc(col)}"></span>
         <div class="lbl">${this.esc(t.label)}</div><div class="v" style="color:${this.esc(dead ? SF_C.greyText : "var(--sf-strong)")}">${txt}</div></div>`;
@@ -99,7 +99,7 @@ class SfMachinesCard extends SfBase {
       col = SF_C.green;
       if (kind === "binary") {
         const good = s.state === (t.ok_state || "on");
-        v = good ? "OK" : (t.bad_text || "KO"); col = good ? SF_C.green : SF_C.red;
+        v = good ? "OK" : (t.bad_text || this.t("common.problem")); col = good ? SF_C.green : SF_C.red;
       } else if (kind === "duration" && n !== null) {
         v = this._dur((this._in(id, SF_UNIT_HOURS) ?? 0) * (sfOwn(SF_UNIT_HOURS, this.unit(id).trim().toLowerCase()) === undefined ? 1 : 3600)); pct = t.max ? Math.min(100, (n / t.max) * 100) : null;
         if (t.warn !== undefined && n < t.warn) col = SF_C.amber;

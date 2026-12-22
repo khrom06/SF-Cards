@@ -78,6 +78,27 @@ function sfHistPoint(x) {
   return [t, isFinite(v) ? v : null];
 }
 
+// Units of a duration in the language of the user: second, minute, hour, day.
+const SF_DUR_UNITS = { fr: "s min h j", de: "s min h T", nl: "s min u d", it: "s min h g", ru: "с мин ч д", zh: "秒 分 时 天", ar: "ث د س ي" };
+const sfDurUnits = (lang) => (sfOwn(SF_DUR_UNITS, lang) || "s min h d").split(" ");
+// Keyboard focus across a re-render (the HTML is rewritten as a whole). An element is recognised by its tag and what it opens or does, without its numbers (the next
+// setpoint) nor the on / off of its service, and by its rank among those that do the same ("−" then "+"). When it is gone, a button with the same look at the same place
+// takes over if the card still has as many controls; otherwise nothing is focused: Enter must never act on another control than the one that was reached.
+const SF_FOCUS_SEL = 'button, a[href], input, select, textarea, [tabindex="0"]';
+const sfFocusKey = (el) => { const d = el.dataset; return [el.localName, d.e, d.info, d.act, d.i, d.nav, d.r, d.ed, d.edOpen, d.edScope, d.time, el.id, (d.call || "").replace(/\.(turn_on|turn_off|toggle|lock|unlock)$/, ".toggle"), (d.d || "").replace(/:-?\d+(\.\d+)?/g, ":0")].join("|"); };
+const sfFocusLook = (el) => `${el.localName}.${el.classList[0] || ""}.${el.classList.contains("pw")}`;
+function sfFocusMark(root) {
+  const a = root && root.activeElement; if (!a || !a.matches(SF_FOCUS_SEL)) return null;
+  const all = [...root.querySelectorAll(SF_FOCUS_SEL)], key = sfFocusKey(a), same = all.filter((e) => sfFocusKey(e) === key);
+  return { key, rank: same.indexOf(a), twins: same.length, place: all.indexOf(a), total: all.length, look: sfFocusLook(a) };
+}
+function sfFocusBack(root, m) {
+  if (!m) return;
+  const all = [...root.querySelectorAll(SF_FOCUS_SEL)], same = all.filter((e) => sfFocusKey(e) === m.key), at = all[m.place];
+  const el = same.length === m.twins ? same[m.rank] : !same.length && all.length === m.total && sfFocusLook(at) === m.look ? at : null;
+  if (el) el.focus({ preventScroll: true });
+}
+
 class SfBase extends HTMLElement {
   setConfig(config) {
     if (!config) throw new Error(`${this.localName} : config required`);
@@ -117,7 +138,8 @@ class SfBase extends HTMLElement {
       this._applyLook();
       if (html === this._lastHtml) return;
       this._lastHtml = html;
-      this.shadowRoot.innerHTML = html;
+      const mark = sfFocusMark(this.shadowRoot);
+      this.shadowRoot.innerHTML = html; if (this._liveEl) this.shadowRoot.appendChild(this._liveEl);   // the same live region: what was said is not said again
       this.shadowRoot.querySelectorAll("[data-e]").forEach((el) =>
         el.addEventListener("click", (ev) => { ev.stopPropagation(); this._moreInfo(el.dataset.e); }));
       this.shadowRoot.querySelectorAll("[data-call]").forEach((el) =>
@@ -129,8 +151,9 @@ class SfBase extends HTMLElement {
       this._a11y(this.shadowRoot); sfSvgVars(this.shadowRoot);
       if (this._armed && Date.now() < this._armed.until) {   // the HTML was rewritten: re-arm the same button
         const el = [...this.shadowRoot.querySelectorAll("[data-confirm]")].find((e) => `${e.dataset.call}|${e.dataset.d || ""}` === this._armed.key);
-        if (el && !el.classList.contains("armed")) this._arm(el, this._armed.until - Date.now());
+        if (el && !el.classList.contains("armed")) this._arm(el, this._armed.until - Date.now(), true);
       }
+      sfFocusBack(this.shadowRoot, mark);
     });
   }
   // A discreet line under the card when an entity it is configured with does not exist in Home Assistant (renamed, removed, disabled): always when every one of its entities
@@ -147,27 +170,35 @@ class SfBase extends HTMLElement {
     const e = l.slice(0, 3).map((x) => String(x).slice(0, 60)).join(", ") + (l.length > 3 ? "…" : "");
     return `<div class="sf-miss" role="note">${this.esc(this.t(l.length === 1 ? "common.miss_one" : "common.miss_many", { n: l.length, e }))}<br>${this.esc(this.t("common.miss_action"))}</div>`;
   }
+  // On or off, for a button that is a switch or one choice among several; null for the others (an action, a door, something unavailable).
+  _pressed(el) {
+    if (el.matches(".seg .btn, .presets .btn, .btn.pw")) return el.classList.contains("on");
+    if (!/\.toggle$/.test(el.dataset.call || "")) return null;
+    let id = ""; try { id = JSON.parse(el.dataset.d || "{}").entity_id; } catch (e) { return null; }
+    return typeof id === "string" && /^(light|switch|fan|input_boolean|automation|humidifier|siren|climate|group)\./.test(id) && this.ok(id) ? this.isOn(id) : null;
+  }
   // Every clickable element becomes a real button for the keyboard and screen readers: role, focus, accessible name, Enter / Space.
   _a11y(root) {
     root.querySelectorAll("[data-call], [data-e], [data-nav], .tile").forEach((el) => {
-      if (el.matches("button, a, input")) return;
+      if (el.matches("a, input")) return;
+      const native = el.matches("button");   // already a keyboard button: only its name is completed
       const de = el.getAttribute("data-e");
       if (!el.hasAttribute("data-call") && !el.hasAttribute("data-i") && !el.hasAttribute("data-nav") && (!de || de === "undefined" || de === "null")) return;   // nothing to open: not a button
-      el.setAttribute("role", "button"); el.setAttribute("tabindex", "0");
+      if (!native) { el.setAttribute("role", "button"); el.setAttribute("tabindex", "0"); }
       if (!el.getAttribute("aria-label")) {
         // Block text separated by spaces (otherwise "Alarmdisarmed", "62%LEVEL" in a screen reader).
         const parts = [], w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let tn;
         while ((tn = w.nextNode())) { const v = tn.nodeValue.trim(); if (v) parts.push(v); }
         let lab = (el.getAttribute("title") || parts.join(" ")).replace(/\s+/g, " ").trim().slice(0, 90);
-        if (!lab) {   // icon-only button: the icon name ("arrow up", "stop") or, failing that, the label of its row
-          const ic = el.querySelector("ha-icon[icon]"), row = el.closest(".it, .rad, .room, .borne");
-          const nm = row && row.querySelector(".nm, .name, .lbl");
-          lab = [nm && nm.textContent.trim(), ic && ic.getAttribute("icon").replace(/^[a-z]+:/, "").replace(/[-_]+/g, " ")].filter(Boolean).join(" ").slice(0, 90);
-        }
+        // A button inside a row says which row: "Increase: Living room", not "+". An icon alone takes the name of its row (the icon's own name is English: last resort).
+        const row = el.closest("[data-nm], .it, .rad, .room, .borne, .cv"), nm0 = row && (row.dataset.nm || ((row.querySelector(".nm, .name, .lbl, .rh > span") || {}).textContent)), nm = String(nm0 || "").trim();
+        if (/^[−–-]$/.test(lab)) lab = this.t("a11y.less"); else if (lab === "+") lab = this.t("a11y.more");
+        if (nm && !lab.includes(nm)) lab = [lab, nm].filter(Boolean).join(": ").slice(0, 90);   // an attribute, never HTML
+        if (!lab) { const ic = el.querySelector("ha-icon[icon]"); lab = ic ? ic.getAttribute("icon").replace(/^[a-z]+:/, "").replace(/[-_]+/g, " ") : ""; }
         if (lab) el.setAttribute("aria-label", lab);
       }
-      if (el.matches(".seg .btn")) el.setAttribute("aria-pressed", el.classList.contains("on") ? "true" : "false");
-      if (!el._kb) { el._kb = true; el.addEventListener("keydown", (ev) => {
+      const on = this._pressed(el); if (on !== null) el.setAttribute("aria-pressed", on ? "true" : "false");
+      if (!native && !el._kb) { el._kb = true; el.addEventListener("keydown", (ev) => {
         // A held key (repeat) must never get through a confirmation; a nested button does not trigger its parent.
         if (ev.target !== el) return;
         if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); ev.stopPropagation(); if (!ev.repeat) el.click(); }
@@ -181,13 +212,13 @@ class SfBase extends HTMLElement {
    */
   // "Armed" button (first press of a heavy action): the state survives card refreshes (a moving power value
   // redraws the HTML every few seconds) during the 4 s of the confirmation.
-  _arm(el, ms) {
+  _arm(el, ms, again) {
     el.classList.add("armed");
     el.dataset.label = el.innerHTML; el.dataset.aria = el.getAttribute("aria-label") || "";
     // The name stays in the label (a screen reader must not lose what is being confirmed) and the question is announced.
     const name = (el.dataset.aria || el.getAttribute("title") || (el.textContent || "").trim()).trim();
     el.innerHTML = this.esc(el.dataset.confirm); el.setAttribute("aria-label", name ? `${el.dataset.confirm} — ${name}` : el.dataset.confirm);
-    this._say(name ? `${el.dataset.confirm} — ${name}` : el.dataset.confirm);
+    if (!again) this._say(name ? `${el.dataset.confirm} — ${name}` : el.dataset.confirm);
     clearTimeout(el._armT);   // re-arming the same button: a stale timer must not disarm it early
     el._armT = setTimeout(() => {
       if (el.isConnected && el.classList.contains("armed")) { el.classList.remove("armed"); el.innerHTML = el.dataset.label; el.setAttribute("aria-label", el.dataset.aria); }
@@ -195,11 +226,13 @@ class SfBase extends HTMLElement {
     }, ms);
   }
   // A message for screen readers only (a visually hidden live region, made when first needed: it is not part of the card's markup).
-  _say(text) {
+  // `urgent`: read at once, whatever the screen reader is saying (an alert).
+  _say(text, urgent) {
     const r = this.shadowRoot; if (!r) return;
-    let l = r.querySelector("[data-live]");
-    if (!l) { l = document.createElement("div"); l.setAttribute("data-live", ""); l.setAttribute("role", "status"); l.setAttribute("aria-live", "polite"); l.style.cssText = "position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap"; r.appendChild(l); }
-    l.textContent = ""; setTimeout(() => { l.textContent = text; }, 30);
+    let l = this._liveEl;
+    if (!l) { l = this._liveEl = document.createElement("div"); l.setAttribute("data-live", ""); l.setAttribute("role", "status"); l.style.cssText = "position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap"; }
+    l.setAttribute("aria-live", urgent ? "assertive" : "polite"); if (l.parentNode !== r) r.appendChild(l);
+    l.textContent = ""; clearTimeout(this._sayT); this._sayT = setTimeout(() => { l.textContent = text; }, 30);
   }
   _onCall(el) {
     if (el.dataset.confirm && !el.classList.contains("armed")) {
@@ -453,7 +486,8 @@ class SfBase extends HTMLElement {
     try {
       const nl = this._numLoc, cache = (SfBase._nf = SfBase._nf || {}), key = `${nl}|${d}`;
       const f = cache[key] || (cache[key] = new Intl.NumberFormat(nl, { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: false }));
-      return f.format(n).replace(/\u2212/g, "-").replace(/[\u200e\u200f\u061c]/g, "");
+      const t = f.format(n).replace(/\u2212/g, "-").replace(/[\u200e\u200f\u061c]/g, "");
+      return n < 0 && this.lang === "ar" ? `\u200e${t}` : t;   // in a right-to-left line the sign would go to the other side of the digits
     } catch (e) { return n.toFixed(Math.max(0, Math.min(20, d | 0))); }   // unknown Intl language or invalid decimals: simple fallback
   }
   fmt(id, digits = 0) {
@@ -496,11 +530,14 @@ class SfBase extends HTMLElement {
   // Look and accent, as attributes / custom properties of the card itself (the markup does not change):
   //   look: calm            (or --sf-look in the HA theme)    no glow, brackets, scan lines
   //   accent: amber | green | pink | red | #rrggbb   (or --sf-accent)    main colour of the card
+  //   motion: off           (or --sf-motion)    no animation at all (the "reduce motion" setting of the device is followed anyway)
   // sf-radiators-card keeps its own historical `accent` option (colour of the radiators): only the theme variable applies to it.
   _applyLook() {
     const c = this._config || {}, own = this.localName === "sf-radiators-card" ? "" : c.accent;
     const lk = String(c.look || this._cssOpt("--sf-look") || "").toLowerCase() === "calm" ? "calm" : "";
     if ((this.getAttribute("look") || "") !== lk) { if (lk) this.setAttribute("look", lk); else this.removeAttribute("look"); }
+    const mo = c.motion === undefined || c.motion === null || c.motion === "" ? this._cssOpt("--sf-motion") : String(c.motion).toLowerCase(), still = ["off", "false", "none"].includes(String(mo)) ? "off" : "";
+    if ((this.getAttribute("motion") || "") !== still) { if (still) this.setAttribute("motion", still); else this.removeAttribute("motion"); }
     const a = String(own || this._cssOpt("--sf-accent") || "").trim().toLowerCase(), pre = ["amber", "green", "pink", "red"].includes(a) ? a : "";
     if ((this.getAttribute("accent") || "") !== pre) { if (pre) this.setAttribute("accent", pre); else this.removeAttribute("accent"); }
     const m = pre ? null : /^#([0-9a-f]{3}|[0-9a-f]{6})$/.exec(a), hex = m ? (m[1].length === 3 ? m[1].replace(/./g, "$&$&") : m[1]) : "";
@@ -573,10 +610,7 @@ class SfBase extends HTMLElement {
     const h = Math.round(m / 60); return h < 48 ? this.t("common.n_h_ago", { n: h }) : this.t("common.n_d_ago", { n: Math.round(h / 24) });
   }
   frame(title, sub, body, extraClass = "") {
-    // The "alert" variant (sf-alert-card's full-frame red state: leak, intrusion, power cut, doorbell) is announced immediately by a screen
-    // reader, the same way a visible user cannot miss it.
-    const live = extraClass === "alert" ? ` role="alert" aria-live="assertive"` : "";
-    return `<div class="hud fill ${this.esc(extraClass)}"${live}><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
+    return `<div class="hud fill ${this.esc(extraClass)}"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
       <div class="head"><span class="dot"></span>${title}<span class="sub">${sub || ""}</span></div>${body}</div>`;
   }
   // Timer of a button (e.g. towel dryer): { active, remaining (min) }. A refresh

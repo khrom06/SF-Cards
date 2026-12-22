@@ -73,7 +73,7 @@ class SfSetpointsCard extends SfBase {
     if (row.entities.length > 1) scopes.push(["row", "Toute la pièce"]);
     return this.frame(this.esc(c.title || this.t("setpoints.setpoints")), "", `<div class="ed" style="--ed-col:${this.esc(colr)}">
       <div class="who">${this.icon(row.icon || "mdi:home", 16, SF_C.dim)} ${this.esc(row.name)} · <b style="color:${this.esc(colr)}">${this.esc(col.label || "")}</b></div>
-      <div class="big"><button type="button" class="btn" data-ed="dec" aria-label="−">−</button><output data-ed-out aria-live="polite" style="text-shadow:0 0 10px ${this.esc(colr)}"></output><button type="button" class="btn" data-ed="inc" aria-label="+">+</button></div>
+      <div class="big"><button type="button" class="btn" data-ed="dec" aria-label="${this.esc(`${this.t("a11y.less")}: ${row.name} ${col.label || ""}`)}">−</button><output data-ed-out aria-live="polite" style="text-shadow:0 0 10px ${this.esc(colr)}"></output><button type="button" class="btn" data-ed="inc" aria-label="${this.esc(`${this.t("a11y.more")}: ${row.name} ${col.label || ""}`)}">+</button></div>
       <input type="range" data-ed-range min="${this.esc(l.min)}" max="${this.esc(l.max)}" step="${this.esc(l.step)}" aria-label="${this.esc(row.name)}">
       ${scopes.length > 1 ? `<div class="seg" role="group">${scopes.map(([k, lab]) => `<button type="button" class="btn" data-ed-scope="${k}">${this.esc(this.t(lab))}</button>`).join("")}</div>` : ""}
       <div class="err" data-ed-err role="alert"></div>
@@ -88,7 +88,7 @@ class SfSetpointsCard extends SfBase {
     const head = `<tr><th></th>${c.columns.map((k) => `<th style="color:${this.esc(k.color || SF_C.cyan)}">${this.esc(k.label)}</th>`).join("")}</tr>`;
     const rows = c.rows.map((r, ri) => `<tr><td>${this.icon(r.icon || "mdi:home", 15, SF_C.dim)} ${this.esc(r.name)}</td>${r.entities.map((id, i) => {
       const v = this.num(id), col = (c.columns[i] || {}).color || SF_C.cyan, sh = `text-shadow:0 0 8px ${this.esc(col)}`;
-      return `<td><div class="st"><span class="btn" ${this.call("input_number.decrement", { entity_id: id })}>−</span>
+      return `<td data-nm="${this.esc(`${r.name} ${(c.columns[i] || {}).label || ""}`.trim())}"><div class="st"><span class="btn" ${this.call("input_number.decrement", { entity_id: id })}>−</span>
         ${v === null ? `<b style="${sh}">—</b>` : `<b class="edit" role="button" tabindex="0" data-ed-open="${ri},${i}" aria-label="${this.esc(r.name)} ${this.esc((c.columns[i] || {}).label || "")} ${this.esc(this.nf(v, 1))}°" style="${sh}">${this.nf(v, 1)}°</b>`}
         <span class="btn" ${this.call("input_number.increment", { entity_id: id })}>+</span></div></td>`;
     }).join("")}</tr>`).join("");
@@ -113,7 +113,7 @@ class SfSetpointsCard extends SfBase {
         ev.stopPropagation();
         const [r, i] = el.dataset.edOpen.split(",").map(Number), id = this._config.rows[r].entities[i], v = this.num(id);
         if (v === null) return;
-        this._ed = { r, i, v: this._fit(id, v), scope: "cell" }; this._lastHtml = null; this._schedule();
+        this._ed = { r, i, v: this._fit(id, v), scope: "cell" }; this._go = "[data-ed-range]"; this._lastHtml = null; this._schedule();
       };
       el.addEventListener("click", open);
       el.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); open(ev); } });
@@ -124,6 +124,7 @@ class SfSetpointsCard extends SfBase {
       Promise.resolve().then(() => this._hass.callService("input_datetime", "set_datetime", { entity_id: x.entity, time: v + ":00" }))
         .catch((err) => { this._lastHtml = null; this._schedule(); sfToast(this, this.t("common.call_failed"), String((err && err.message) || (typeof err === "string" ? err : ""))); });
     }));
+    if (this._go) { const to = root.querySelector(this._go); this._go = ""; if (to) to.focus({ preventScroll: true }); }   // into the editor, then back to the value
     const e = this._ed; if (!e) return;
     const out = root.querySelector("[data-ed-out]"), rng = root.querySelector("[data-ed-range]"), id = this._config.rows[e.r].entities[e.i];
     const show = () => { out.textContent = `${this.nf(e.v, 1)}°`; rng.value = e.v; };
@@ -132,7 +133,7 @@ class SfSetpointsCard extends SfBase {
     show(); scopes();
     rng.addEventListener("input", () => set(parseFloat(rng.value)));
     root.querySelectorAll("[data-ed-scope]").forEach((b) => b.addEventListener("click", () => { e.scope = b.dataset.edScope; scopes(); }));
-    const close = () => { this._ed = null; this._lastHtml = null; this._schedule(); };
+    const close = () => { this._ed = null; this._go = `[data-ed-open="${e.r},${e.i}"]`; this._lastHtml = null; this._schedule(); };
     root.querySelectorAll("[data-ed]").forEach((b) => b.addEventListener("click", (ev) => {
       ev.stopPropagation();
       const act = b.dataset.ed, st = this._lim(id).step;

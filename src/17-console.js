@@ -43,8 +43,8 @@ class SfConsoleCard extends SfBase {
       @keyframes xmasA { 0%,100% { opacity:1; } 50% { opacity:.2; } }
       @keyframes xmasB { 0%,100% { opacity:.2; } 50% { opacity:1; } }
       @keyframes xmasGlow { 0%,100% { box-shadow:0 0 14px -2px var(--sf-red); } 25% { box-shadow:0 0 14px -2px var(--sf-amber); } 50% { box-shadow:0 0 14px -2px var(--sf-green); } 75% { box-shadow:0 0 14px -2px var(--sf-cyan); } }
-      .it.dead { opacity:.35; }
-      :host([theme="light"]) .it.dead { opacity:.6; }
+      .it.dead { opacity:.72; border-style:dashed; }   /* no data is an information: it stays readable */
+      :host([theme="light"]) .it.dead { opacity:.8; }
       .wide { grid-column: 1 / -1; min-height:0; }
       .row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
       .row .grow { flex:1; min-width:64px; }
@@ -77,9 +77,9 @@ class SfConsoleCard extends SfBase {
         const cf = this._riskyCover(x.entity) ? this.t("editor.confirm") : "";   // a garage door / gate / door: open and close ask for a second press
         return `<div class="it wide"><div class="row"><span class="click" data-e="${this.esc(x.entity)}">${ic("mdi:window-shutter")}</span>
           <div class="grow"><div class="nm">${this.esc(x.label)}</div><div class="sv">${txt}${pos !== null ? ` · ${this.nf(pos)} %` : ""}</div></div>
-          <span class="btn" ${this.call("cover.open_cover", { entity_id: x.entity }, cf)}>${this.icon("mdi:arrow-up", 16)}</span>
-          <span class="btn" ${this.call("cover.stop_cover", { entity_id: x.entity })}>${this.icon("mdi:stop", 16)}</span>
-          <span class="btn" ${this.call("cover.close_cover", { entity_id: x.entity }, cf)}>${this.icon("mdi:arrow-down", 16)}</span></div></div>`;
+          <span class="btn" title="${this.esc(this.t("room.cover_open"))}" ${this.call("cover.open_cover", { entity_id: x.entity }, cf)}>${this.icon("mdi:arrow-up", 16)}</span>
+          <span class="btn" title="${this.esc(this.t("room.cover_stop"))}" ${this.call("cover.stop_cover", { entity_id: x.entity })}>${this.icon("mdi:stop", 16)}</span>
+          <span class="btn" title="${this.esc(this.t("room.cover_close"))}" ${this.call("cover.close_cover", { entity_id: x.entity }, cf)}>${this.icon("mdi:arrow-down", 16)}</span></div></div>`;
       }
       case "vacuum": {
         const st = s ? s.state : "unavailable";
@@ -88,9 +88,9 @@ class SfConsoleCard extends SfBase {
         return `<div class="it wide ${this.esc(st === "cleaning" ? "on" : "")}" style="--ac:${SF_C.green}"><div class="row">
           <span class="click" data-e="${this.esc(x.entity)}">${ic("mdi:robot-vacuum")}</span>
           <div class="grow"><div class="nm">${this.esc(x.label || this.entityName(x.entity))}</div><div class="sv" style="${this.esc(st === "error" ? `color:${SF_C.red}` : "")}">${txt}${bat !== null ? ` · ${Math.round(bat)} %` : ""}</div></div>
-          ${st === "cleaning" ? `<span class="btn" ${this.call("vacuum.pause", { entity_id: x.entity })}>${this.icon("mdi:pause", 16)}</span>`
-            : `<span class="btn" ${this.call("vacuum.start", { entity_id: x.entity })}>${this.icon("mdi:play", 16)}</span>`}
-          <span class="btn" ${this.call("vacuum.return_to_base", { entity_id: x.entity })}>${this.icon("mdi:home-import-outline", 16)}</span></div>
+          ${st === "cleaning" ? `<span class="btn" title="${this.esc(this.t("robots.pause"))}" ${this.call("vacuum.pause", { entity_id: x.entity })}>${this.icon("mdi:pause", 16)}</span>`
+            : `<span class="btn" title="${this.esc(this.t("robots.start"))}" ${this.call("vacuum.start", { entity_id: x.entity })}>${this.icon("mdi:play", 16)}</span>`}
+          <span class="btn" title="${this.esc(this.t("robots.return"))}" ${this.call("vacuum.return_to_base", { entity_id: x.entity })}>${this.icon("mdi:home-import-outline", 16)}</span></div>
           ${(x.shortcuts || []).length ? `<div class="row" style="margin-top:6px">${x.shortcuts.filter((b) => this.st(b.entity) && this.st(b.entity).state !== "unavailable").map((b) =>
             `<span class="btn" ${this.call("button.press", { entity_id: b.entity })}>${this.icon(b.icon || "mdi:map-marker-path", 14)}${this.esc(b.label)}</span>`).join("")}</div>` : ""}</div>`;
       }

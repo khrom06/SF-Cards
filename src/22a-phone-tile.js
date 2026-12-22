@@ -60,7 +60,7 @@ function sfPhoneTile(card) {
   const tile = { name, icon: typeof c.phone_icon === "string" && c.phone_icon ? c.phone_icon : SF_PHONE_ICON[tag] || "mdi:open-in-new", summary: SF_PHONE_SUM[tag] || "text",
     hash: "sf-" + tag.replace(/^sf-|-card$/g, "") + "-" + (own ? (h >>> 0).toString(36).slice(0, 5) : (h >>> 0).toString(36).slice(-5)), card: inner };
   const L = { tiles: [tile], columns: 1 };
-  for (const k of ["theme", "look", "accent"]) if (typeof c[k] === "string" && c[k]) L[k] = c[k];
+  for (const k of ["theme", "look", "accent", "motion"]) if (typeof c[k] === "string" && c[k]) L[k] = c[k];
   return L;
 }
 // Draws the tile in place of the card (called by SfBase._schedule when sfPhoneOn is true).

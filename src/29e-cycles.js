@@ -80,7 +80,7 @@ class SfCyclesCard extends SfBase {
     }, { fallback: () => ({}) });
   }
   _price() { return this.priceOf(this._config.price); }
-  _dur(ms) { const m = Math.max(0, Math.round(ms / 60000)); return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}` : `${m} min`; }
+  _dur(ms) { const m = Math.max(0, Math.round(ms / 60000)); const U = sfDurUnits(this.lang); return m >= 60 ? `${Math.floor(m / 60)} ${U[2]} ${String(m % 60).padStart(2, "0")}` : `${m} ${U[1]}`; }
   _hm(t) { try { return this.dt(t, { hour: "2-digit", minute: "2-digit" }); } catch (e) { return new Date(t).toISOString().slice(11, 16); } }
   _ago(t) {
     const m = Math.round((Date.now() - t) / 60000);
@@ -161,7 +161,7 @@ class SfCyclesCard extends SfBase {
       big = `${this.nf(S.last.kwh, 2)}<i>kWh</i>`; sub = pr ? `${this.nf(S.last.kwh * pr.v, 2)} ${pr.cur}` : "";
     } else { line = this._ld.data ? this.t("cycles.no_cycle", { n: this._days() }) : "…"; big = this.kw(S.w); }
     const prog = S.st === "run" && S.med ? Math.min(0.97, (now - S.cur.s) / S.med) : S.st === "done" ? 1 : 0, C = 2 * Math.PI * 39;
-    const drum = `<div class="dr click" data-e="${this.esc(a.power)}"><svg viewBox="0 0 86 86" aria-hidden="true">
+    const drum = `<div class="dr click" data-nm="${this.esc(a.name || this.entityName(a.power))}" data-e="${this.esc(a.power)}"><svg viewBox="0 0 86 86" aria-hidden="true">
       <circle class="pt" cx="43" cy="43" r="39"/><circle class="pv" cx="43" cy="43" r="39" stroke-dasharray="${(prog * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 43 43)"/>
       <circle class="door" cx="43" cy="43" r="29"/><path class="wave" d="M17 50 Q 30 44 43 50 T 69 50 A 26 26 0 0 1 17 50 Z"/>
       <g class="spin"><circle cx="43" cy="43" r="22" fill="none" stroke="currentColor" stroke-width=".8" stroke-dasharray="3 5" opacity=".7"/></g>

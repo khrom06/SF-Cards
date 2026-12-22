@@ -63,10 +63,13 @@ class SfAlertCard extends SfBase {
       const snapState = this.st(c.snapshot);
       const snapUrl = snapState ? sfSafeUrl(snapState.attributes.entity_picture) : "";
       const img = ring && snapUrl ? `<img class="snap click" data-e="${this.esc(c.snapshot)}" src="${this.esc(snapUrl)}" alt="${this.esc(title)}" referrerpolicy="no-referrer">` : "";
-      return this.frame(this.t("alert.alert_2"), this.dt(Date.now(), { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+      // Read at once by a screen reader, and once: again only when the alert itself changes (never inside the HTML, which is rewritten).
+      const said = `${title}. ${what}`; if (said !== this._said) { this._said = said; const d = document.createElement("div"); d.innerHTML = said; this._say(d.textContent, true); }
+      return this.frame(this.t("alert.alert_2"), this.dt(Date.now(), { hour: "2-digit", minute: "2-digit" }),
         `<div class="big">${title}</div><div>${what}</div>${img}`, "alert");
     }
 
+    this._said = "";
     const alarmTxt = !alarmS ? "—" : (Object.assign(Object.create(null), { disarmed: this.t("alert.disarmed"), armed_away: this.t("alert.armed_away"),
       armed_home: this.t("alert.armed_home"), armed_night: this.t("alert.armed_night"), arming: this.t("alert.arming") })[alarmS.state] || this.esc(this.stateText(c.alarm)));
     const chip = (id, label, kind) => {

@@ -78,7 +78,8 @@ class SfEditorBase extends HTMLElement {
     const themeField = sfS("theme", [["dark", "Sombre"], ["light", "Clair"], ["auto", "Automatique (selon le thème de HA)"]]);
     // Look and accent (see SfBase._applyLook). The radiators card already has its own `accent` field.
     const lookField = sfS("look", [["neon", "Néon (lueur, coins, balayage)"], ["calm", "Calme (sans lueur)"]]);
-    const more = this.localName === "sf-radiators-card-editor" ? [themeField, lookField] : [themeField, sfG(lookField, sfT("accent"))];
+    const motionField = sfS("motion", [["on", "Animations actives"], ["off", "Aucune animation"]]);
+    const more = this.localName === "sf-radiators-card-editor" ? [themeField, sfG(lookField, motionField)] : [themeField, sfG(lookField, motionField), sfT("accent")];
     // `phone: tile` (src/22a-phone-tile.js): one configuration, the full card on a wide screen and a tile that opens it on a phone
     const tag = sfCanon(this.localName.replace(/-editor$/, ""));
     const phoneFields = (d) => SF_PHONE_NO.has(tag) ? [] : [sfS("phone", [["card", "Carte complète partout"], ["tile", "Tuile qui ouvre la carte (écran de moins de 768 px)"]]), ...(d.phone === "tile" ? [sfG(sfT("phone_name"), sfI("phone_icon"))] : [])];

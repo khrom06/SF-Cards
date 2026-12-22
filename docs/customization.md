@@ -71,18 +71,20 @@ theme: light                  # dark (default) | light | auto
 
 <p align="center"><img src="../assets/looks.png" alt="The same room card: neon, calm dark, calm light, amber accent, pink accent on light" width="820"></p>
 
-Two options work on **every** card, without changing its layout:
+Three options work on **every** card, without changing its layout:
 
 ```yaml
 type: custom:sf-room-card     # any SF card
 look: calm                    # neon (default) | calm
 accent: amber                 # amber | green | pink | red | any #rrggbb colour
+motion: off                   # on (default) | off: no animation at all
 ```
 
 - **`look: calm`** keeps the layout, fonts and colours but removes the glow, the corner brackets, the scan lines and the blinking dot. It reads better on a wall screen at night and sits well next to standard Home Assistant or Mushroom cards. Combine it with `theme: light` for a plain light card.
 - **`accent`** replaces the main cyan. The four presets follow the dark and light palettes (readable in both); a custom `#rrggbb` is used as is.
-- **Set them once for every card**: add `sf-look: calm` and / or `sf-accent: amber` to your Home Assistant theme (like `sf-theme`), then leave the options out of the cards. An option set on a card always wins.
-- Both are in the visual editor of every card ("Style" and "Accent colour").
+- **`motion: off`** stops every animation. Useful on an old wall tablet (animations are most of what the cards cost at rest), or if movement bothers you. The *reduce motion* setting of your device is followed anyway.
+- **Set them once for every card**: add `sf-look: calm`, `sf-accent: amber` and / or `sf-motion: off` to your Home Assistant theme (like `sf-theme`), then leave the options out of the cards. An option set on a card always wins.
+- All three are in the visual editor of every card ("Style", "Animations" and "Accent colour").
 - `sf-radiators-card` already had an `accent` option (the colour of the radiators): it keeps that meaning there; use the theme variable to recolour its frame.
 
 ## Layout

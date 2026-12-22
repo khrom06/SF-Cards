@@ -53,7 +53,7 @@ class SfHostCard extends SfBase {
     const h = this._in(id, SF_UNIT_HOURS); if (h !== null) return h;
     const t = Date.parse(this.st(id).state); return isFinite(t) && t <= Date.now() ? (Date.now() - t) / 3600000 : null;
   }
-  _uptime(h) { if (h === null) return ""; const d = Math.floor(h / 24), r = Math.floor(h % 24); return d > 0 ? `${d} d ${r} h` : `${r} h`; }
+  _uptime(h) { if (h === null) return ""; const d = Math.floor(h / 24), r = Math.floor(h % 24); const U = sfDurUnits(this.lang); return d > 0 ? `${d} ${U[3]} ${r} ${U[2]}` : `${r} ${U[2]}`; }
   // Short in-memory history of the traffic (the card only keeps what it saw since the page was opened).
   _track(rx, tx) {
     const now = Date.now(), h = this._hist || (this._hist = { t: 0, rx: [], tx: [] });
@@ -97,7 +97,7 @@ class SfHostCard extends SfBase {
       .foot3 { display:grid; gap:8px; margin-top:12px; }
       .foot3 > div { padding:7px 8px; border-radius:8px; text-align:center; background:rgb(var(--sf-cyan-rgb) / .04); border:1px solid rgb(var(--sf-cyan-rgb) / .12); }
       .foot3 .v { font-family:Orbitron,sans-serif; font-size:15px; color:var(--sf-strong); margin-top:3px; }
-      .off .g, .off .bars, .off .net, .off .foot3 { filter:grayscale(1); opacity:.45; }
+      .off .g, .off .bars, .off .net, .off .foot3 { filter:grayscale(1); opacity:.72; }
       .off .g .halo { animation:none; }`;
   }
   _gauge(g, w, off) {
