@@ -247,9 +247,9 @@ class SfBase extends HTMLElement {
   // Does this service call open or close something that matters for security? The target may be a list, a text with commas, "all", an area, a device or a label: when it
   // cannot be told which covers it moves, it is treated as risky. Stopping a cover never waits.
   _riskyCall(svc, data) {
-    const d = String(svc || "").split(".")[0], name = String(svc || "").split(".")[1] || "", o = data && typeof data === "object" ? data : {};
+    const [d, name = ""] = String(svc || "").toLowerCase().split("."), o = data && typeof data === "object" ? data : {};
     if (name === "stop_cover" || name === "stop_cover_tilt" || name === "stop_valve") return false;
-    const ids = [o.entity_id].flat().flatMap((x) => (typeof x === "string" ? x.split(",") : [])).map((x) => x.trim()).filter(Boolean);
+    const ids = [o.entity_id].flat().flatMap((x) => (typeof x === "string" ? x.split(",") : [])).concat(o.entities && typeof o.entities === "object" ? Object.keys(o.entities) : []).map((x) => x.trim().toLowerCase()).filter(Boolean);   // `entities`: scene.apply
     if (["lock", "valve", "alarm_control_panel"].includes(d) || ids.some((i) => this._risky(i))) return true;
     const vague = !ids.length || ids.some((i) => !SF_EID.test(i)) || ["device_id", "area_id", "floor_id", "label_id"].some((k) => o[k] !== undefined && o[k] !== null && o[k] !== "" && !(Array.isArray(o[k]) && !o[k].length));
     return vague && (d === "cover" || (d === "homeassistant" && ["toggle", "turn_on", "turn_off"].includes(name)));

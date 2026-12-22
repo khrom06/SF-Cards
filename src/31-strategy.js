@@ -175,7 +175,7 @@ async function sfHomeBuild(c, hass) {
     if (Object.keys(flow).length) s.push(sec([sf("sf-reactor-card", flow)]));
     let rep = c.report && typeof c.report === "object" ? { ...c.report } : null;
     if (!rep) rep = await sfHomeEnergyReport(hass, states, name);
-    if (rep && [rep.grid, rep.solar].flat().some((x) => SF_EID.test(String(x || "")))) s.push(sec([sf("sf-report-card", rep, full)], 2));
+    if (rep && [rep.grid, rep.solar].flat().some((x) => SF_STAT.test(String(x || "")))) s.push(sec([sf("sf-report-card", rep, full)], 2));
     // a solar forecast sensor (Forecast.Solar, Open-Meteo Solar Forecast…) carries its curve in a `watts` attribute
     const fc = (re) => shown("sensor").find((id) => re.test(id) && !/remaining/.test(id) && states[id].attributes && states[id].attributes.watts && typeof states[id].attributes.watts === "object");
     const today = fc(/today/), hz = today ? fam("sf-horizon-card", { forecast: today, ...(fc(/tomorrow/) ? { forecast_tomorrow: fc(/tomorrow/) } : {}) }) : null;

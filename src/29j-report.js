@@ -57,7 +57,9 @@ class SfReportCard extends SfBase {
     await this._ld.run(`${ids.join(",")}|${R.per}|${R.t[0]}`, async () => {
       const r = await this._hass.callWS({ type: "recorder/statistics_during_period", start_time: new Date(R.t[0]).toISOString(), end_time: new Date(R.t[R.t.length - 1]).toISOString(),
         statistic_ids: ids, period: R.per === "year" ? "month" : "day", types: ["change"], units: { energy: "kWh" } });
-      const series = {}, mute = ids.filter((id) => !(r && Array.isArray(r[id]) && r[id].some((x) => x && x.change !== null && isFinite(Number(x.change)))));
+      // A counter without statistics, or whose statistics begin well after the start of the period while another counter covers it: the total would be partial.
+      const from = (id) => Math.min(Infinity, ...(r && Array.isArray(r[id]) ? r[id] : []).filter((x) => x && x.change !== null && isFinite(Number(x.change))).map((x) => (typeof x.start === "number" ? x.start : Date.parse(x.start))).filter(isFinite)), first = Math.min(...ids.map(from));
+      const series = {}, mute = ids.filter((id) => { const f = from(id); return f === Infinity || (f >= R.t[R.n + 1] && first < R.t[R.n + 1]); });
       for (const id of ids) {
         const a = new Array(2 * R.n).fill(0);
         for (const row of (r && Array.isArray(r[id]) ? r[id].slice(0, 800) : [])) {
