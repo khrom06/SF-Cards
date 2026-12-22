@@ -60,7 +60,7 @@ __SF.SF_HOOK.tr = (lang, key) => {
   }
   // 4. Battery card without entity: it says what is missing (it used to hide itself: an empty card nobody could find).
   { const el = mount("sf-battery-card", {}, "en"); await wait(40);
-    if (getComputedStyle(el).display === "none" || !/Card to complete/i.test(sr(el).textContent)) fail("sf-battery-card without entity: must say what is missing"); el.remove(); }
+    if (getComputedStyle(el).display === "none" || !/Card to complete/i.test(el.shadowRoot.textContent)) fail("sf-battery-card without entity: must say what is missing"); el.remove(); }
   // 5. Launcher: a standard HA card opens through the "card helpers".
   window.loadCardHelpers = async () => ({ createCardElement: (c) => { const d = document.createElement("div"); d.className = "std-" + c.type; d.textContent = "STD " + c.type; return d; } });
   { const el = mount("sf-launcher-card", { tiles: [{ name: "Std", hash: "std", card: { type: "vertical-stack", cards: [] } }] }, "en");
