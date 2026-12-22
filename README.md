@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo.png" alt="SF Cards logo" width="128"></p>
+
 # SF Cards
 
 **A sci‑fi "HUD" look for Home Assistant — and a whole dashboard in two clicks.** For anyone who wants a good-looking Home Assistant dashboard **without writing YAML**, beginners included: 30 cards, a visual editor for every one of them, 11 languages, a glowing style or a calm one.
