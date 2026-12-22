@@ -40,7 +40,7 @@ const SF_REQ = {
   "sf-weather-card": (c) => c.weather ? [] : ["weather.need"],
   "sf-agenda-card": (c) => (sfHas(c.calendars) || sfHas(c.timers)) ? [] : ["agenda.need"],
   "sf-robots-card": (c) => sfRbList(c).length ? [] : ["robots.need"],
-  "sf-report-card": (c) => (c.grid || c.solar) ? [] : ["report.need"],
+  "sf-report-card": (c) => (sfHas(c.grid) || sfHas(c.solar)) ? [] : ["report.need"],
   "sf-host-card": (c) => ["cpu", "gpu", "ram", "disk", "gpu_vram"].some((k) => c[k]) ? [] : ["host.need"],
   "sf-assistant-card": (c) => ["state", "request", "action", "result", "reply"].some((k) => c[k]) ? [] : ["Au moins une entité : état, demande, action, résultat ou réponse"],
   "sf-ns-card": (c) => { const e = c.energy || {}; return (c.weather || c.outdoor || e.solar || e.grid || e.home || ["rooms", "fridge", "cars", "tiles", "shortcuts", "leaks"].some((k) => sfHas(c[k]))) ? [] : ["Au moins un élément : météo, énergie, pièce, voiture, tuile ou raccourci"]; },

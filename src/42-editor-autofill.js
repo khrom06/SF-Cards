@@ -1,11 +1,21 @@
+// The YAML the editor writes leaves out what is empty (an emptied field, a list the editor created to show it), except what the user wrote empty on purpose:
+// `lights: []` (no lamp on the room card), `ranges: []` (no button), `unit: ""`. Those are noted per object when the configuration arrives.
+const SF_KEPT = new WeakMap();
+const sfOneItem = (v) => !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length > 0;   // `{ name: A, soc: … }` is one entry. Anything else (`{ salon: {…} }`) is kept as one entry too: shown almost empty, but not lost
+const sfEmpty = (x) => x === "" || (x && typeof x === "object" && (Array.isArray(x) ? x.length === 0 : Object.keys(x).length === 0));
+function sfNoteEmpty(v) {
+  if (!v || typeof v !== "object") return;
+  if (!Array.isArray(v)) { const k = Object.keys(v).filter((x) => sfEmpty(v[x])); if (k.length) SF_KEPT.set(v, new Set(k)); }
+  Object.values(v).forEach(sfNoteEmpty);
+}
 function sfClean(v) {
   if (Array.isArray(v)) return v.map(sfClean);
   if (v && typeof v === "object") {
-    const o = {};
+    const o = {}, kept = SF_KEPT.get(v);
     for (const [k, x] of Object.entries(v)) {
-      if (x === "" || x === null || x === undefined) continue;
+      if (x === null || x === undefined) continue;
       const c = sfClean(x);
-      if (x && typeof x === "object" && (Array.isArray(c) ? c.length === 0 : Object.keys(c).length === 0)) continue;   // no "charger: {}" nor empty lists in the emitted YAML
+      if (sfEmpty(c) && !(kept && kept.has(k))) continue;   // no "charger: {}" nor empty lists in the emitted YAML
       o[k] = c;
     }
     return o;

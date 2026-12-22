@@ -33,4 +33,5 @@ page robustness.html "robustness tests (missing, odd or failing Home Assistant d
 page a11y.html "accessibility tests (names, keyboard, RTL)"
 page editors.html "editor tests (hostile values everywhere)"
 page ha2026.html "Home Assistant 2026 and first-time-user tests (entity names, cards filled from real entities, empty dashboard, missing entities, editors)"
+page regressions.html "regression tests (defects found by the 2026-12-22 review)"
 page i18n-lazy.html "language file tests (loaded on demand, missing file)"

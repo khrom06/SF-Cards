@@ -3,6 +3,21 @@
 All notable changes to SF Cards. Versions follow [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
+### What you need to do
+Update, then reload the browser. Two things change on your dashboards:
+- **A lock tile can now unlock the door** (press twice). It did nothing before. If a wall tablet is within reach of visitors, use a lock with a code, or remove the tile.
+- **Garage doors, gates and locks always ask "Confirm?"**, wherever the button is.
+
+If you have several electricity meters, check the prices of the energy report.
+
+### Fixed
+- **Locks and alarm panels did nothing when pressed.** Pressing a locked lock now unlocks it, and the other way round, after a second press. An alarm panel, or a lock with a code, opens the Home Assistant window where you type your code.
+- **A garage door, a gate or a lock could move with one press**, on the wall tablet and from your own buttons (room card, button panel, assistant, `tap_action`). They now ask "Confirm?" like the other cards: press again within 4 seconds. Same thing for a group or a scene that contains one, and for a button that targets a whole area. Also when the button applies a scene written in your configuration (`scene.apply`).
+- Wall tablet: the question no longer disappears when another tile changes meanwhile.
+- **Energy report empty or wrong on recent Home Assistant.** The Energy dashboard settings changed format in 2026.3, and a home can have several meters: both formats are read and every meter is added up. Each meter has its own price: write the prices in the same order as the meters, `price: [0.14, 0.17]` (the automatic dashboard does it for you). A meter without statistics is named, and no partial cost is shown.
+- Energy report: a counter that starts in the middle of the week is named too, and no partial cost is shown. A meter known only by its statistics (`opower:…`) gets its report in the automatic dashboard.
+- **If you clear a title or a list in the editor, it now stays empty.** The automatic content used to come back at the next change.
+- **The visual editor no longer loses, or crashes on, a list written as a single entry** (`cars: { name: … }`).
 
 ## [1.37.0] - 2026-12-21
 **Easier for newcomers: cards that fill themselves in from your real sensors, plain-language editors, bigger text and bigger buttons.**
