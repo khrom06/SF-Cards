@@ -64,7 +64,7 @@ class SfConsoleCard extends SfBase {
           ${ic(x.kind === "christmas" ? "mdi:string-lights" : "mdi:toggle-switch")}<span class="nm">${this.esc(x.label)}</span><span class="sv">${dead ? this.t("common.no_data") : on ? this.t("console.on") : this.t("console.off")}</span></div>`;
       }
       case "action":
-        return `<div class="it ${this.esc(dead ? "dead" : "")}" style="${this.esc(x.color ? `--ac:${x.color}` : "")}" ${this.call(x.service, x.data, x.confirm)}>
+        return `<div class="it ${this.esc(dead ? "dead" : "")}" style="${this.esc(x.color ? `--ac:${x.color}` : "")}" ${this.call(x.service, x.data, this._ask(x.service, x.data, x.confirm))}>
           ${ic("mdi:play")}<span class="nm">${this.esc(x.label)}</span>${x.sub ? `<span class="sv">${this.esc(x.sub)}</span>` : ""}</div>`;
       case "sensor": {
         const v = this.num(x.entity);

@@ -251,6 +251,37 @@ test("editor: the batteries of the energy card are listed, and `summary: text` i
   const w = sfValidate("sf-launcher-card", { tiles: [{ name: "A", summary: "text" }] }); if (w.length) fail("warning: " + JSON.stringify(w)); const f = sfValidate("sf-climate-card", { min: 55, max: 85, rooms: [] }); if (f.length) fail("°F range: " + JSON.stringify(f));
 });
 
+/* ---------------------------------------------------------------- found by the review of the first fixes */
+const RISKY = [["cover.open_cover", { entity_id: "cover.garage_x, cover.shutter" }], ["lock.unlock", { entity_id: "all" }], ["lock.unlock", { device_id: "abc" }], ["cover.open_cover", { area_id: "garage" }], ["cover.toggle", {}], ["homeassistant.toggle", { area_id: "garage" }], ["valve.open_valve", { label_id: "water" }], ["lock.unlock", { entity_id: "lock.front" }]];
+const SAFE = [["cover.stop_cover", { entity_id: "cover.garage_x" }], ["cover.stop_cover", { area_id: "garage" }], ["light.turn_off", { area_id: "garage" }], ["cover.close_cover", { entity_id: "cover.shutter" }], ["cover.close_cover", { entity_id: "cover.shutter, cover.shutter" }]];
+test("a service that may open something asks twice, however its target is written, on the room, controls and assistant cards", async () => {
+  const st = { ...DOORS, "sensor.t": U(20, "°C") };
+  for (const [list, want] of [[RISKY, 0], [SAFE, 1]]) for (const [service, data] of list) for (const [tag, cfg] of [["sf-room-card", { name: "Hall", temperature: "sensor.t", actions: [{ service, data, name: "ZZZ" }] }], ["sf-controls-card", { groups: [{ items: [{ kind: "action", service, data, label: "ZZZ" }] }] }],
+    ["sf-controls-card", { groups: [{ items: [{ kind: "toggle", entity: "switch.lamp", label: "ZZZ", tap_action: { action: "perform-action", perform_action: service, target: data } }] }] }], ["sf-assistant-card", { state: "sensor.t", actions: [{ service, data, name: "ZZZ" }] }]]) {
+    const { h, calls } = spy(st), el = await mount(tag, cfg, h), b = [...sr(el).querySelectorAll("[data-call]")].find((x) => x.textContent.includes("ZZZ"));
+    if (!b) { fail(`${tag}: no button for ${service}`); el.remove(); continue; }
+    b.click(); if (calls.length !== want) fail(`${tag} ${service} ${JSON.stringify(data)}: ${want} call expected at the first press, got ${JSON.stringify(calls)}`); el.remove();
+  }
+});
+test("wall tablet: the question stays when another tile changes between the two presses", async () => {
+  const { h, calls } = spy({ ...DOORS, "input_select.m": S("Soir") }), el = await mount("sf-ns-card", { mode_entity: "input_select.m", tiles: [{ entity: "cover.garage_x", name: "X", icon: "mdi:home" }, { entity: "switch.lamp", name: "L", icon: "mdi:home" }] }, h);
+  const q = () => sr(el).querySelector('[data-act="toggle"][data-e="cover.garage_x"]'); q().click(); el.hass = { ...h, states: { ...h.states, "switch.lamp": S("on") } }; await wait(40); if (!q().classList.contains("armed")) fail("the question is gone"); q().click(); eq("second press", calls.length, 1);
+  q().click(); el.hass = { ...h, states: { ...h.states, "switch.lamp": S("off") } }; await wait(4100); el.hass = { ...h, states: { ...h.states, "switch.lamp": S("on") } }; await wait(40); if (q().classList.contains("armed")) fail("the question must not outlive its 4 seconds"); el.remove();
+});
+test("report card: prices follow their meter, an external statistic (tibber:x) counts, and a cost that would be partial is not shown", async () => {
+  const go = async (cfg) => { const el = await mount("sf-report-card", cfg, { ...HASS(EN, "en"), callWS: STATS({ "sensor.hc": 2, "sensor.hp": 4, "tibber:conso": 5, "sensor.hc_cost": 1 }) }); await wait(100); const t = text(el); el.remove(); return t; };
+  let t = await go({ grid: ["tibber:conso", "sensor.hp"], price: [0.1, 0.2] }); if (!/63 kWh/.test(t) || !/9\.10 €/.test(t)) fail("7 x (5 + 4) = 63 kWh, 7 x (5 x 0.1 + 4 x 0.2) = 9.10 €: " + t.slice(0, 260));
+  t = await go({ grid: ["", "sensor.hp"], price: [0.1, 0.2] }); if (!/5\.60 €/.test(t)) fail("an empty line must not shift the prices: " + t.slice(0, 260));
+  t = await go({ grid: ["sensor.hc", "sensor.hp"], cost: ["sensor.hc_cost", "sensor.hp_cost"] }); if (/7\.00/.test(t) || !/hp_cost|hp cost/i.test(t)) fail("one cost counter has no statistics: no total, and say which one: " + t.slice(-300));
+  t = await go({ grid: ["sensor.hc", "sensor.absent"], price: 0.2 }); if (/2\.80/.test(t) || !/sensor\.absent|absent/.test(t)) fail("one meter has no statistics: say it: " + t.slice(-300));
+  t = await go({ grid: ["sensor.hc", "sensor.hp"], price: 0.2 }); if (/No statistics for:/.test(t)) fail("nothing missing: no notice: " + t.slice(-200));
+});
+test("editor: an object written where a list is expected neither crashes nor disappears", async () => {
+  eq("groups: {items}", (await edit("sf-controls-card", { type: "custom:sf-controls-card", groups: { items: [{ kind: "toggle", entity: "switch.lamp" }] } }, title)).groups, [{ items: [{ kind: "toggle", entity: "switch.lamp" }] }]);
+  const r = (await edit("sf-climate-card", { type: "custom:sf-climate-card", rooms: { salon: { climate: "climate.a" } } }, title)).rooms; if (!JSON.stringify(r || "").includes("climate.a")) fail("rooms: {…} lost: " + JSON.stringify(r));
+  const c = (await edit("sf-vehicles-card", { type: "custom:sf-vehicles-card", cars: { charger: { power: "sensor.p" } } }, title)).cars; if (!JSON.stringify(c || "").includes("sensor.p")) fail("cars: {…} lost: " + JSON.stringify(c));
+});
+
 (async () => { try {
   const only = decodeURIComponent(location.hash.slice(1));
   for (const [name, fn] of T) { if (only && !name.includes(only)) continue; const n = failures.length; try { await fn(); } catch (e) { fail(`crashed: ${e && e.stack || e}`); } for (let i = n; i < failures.length; i++) failures[i] = `[${name}] ${failures[i]}`; }

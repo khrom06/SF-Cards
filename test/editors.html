@@ -144,7 +144,7 @@ async function pass(label, tag, cfg, hass, act) {
     // the shared editor base: the lists of the other cards are emitted exactly as before (valid ones untouched, the odd rows of other lists still dropped)
     for (const tag of tags) { const r = await change(tag, FULL[tag]), before = JSON.parse(J(FULL[tag])); if (!r.cfg) { fails.push(`${tag}: nothing emitted`); continue; }
       for (const [k, v] of Object.entries(before)) if (Array.isArray(v) && v.length && v.every((x) => x && typeof x === "object") && J(r.cfg[k]) !== J(v)) fails.push(`${tag}: list '${k}' altered by the editor: ${J(r.cfg[k]).slice(0, 120)} / ${J(v).slice(0, 120)}`); }
-    for (const [what, cfg, want] of [["health texts", { checks: ["sensor.f", one] }, { checks: [one] }], ["health map", { checks: map }, {}]]) { const r = await change("sf-health-card", cfg), g = { ...r.cfg }; delete g.theme; if (J(g) !== J(want)) fails.push(`sf-health-card: ${what}: emitted ${J(g)}`); }
+    for (const [what, cfg, want] of [["health texts", { checks: ["sensor.f", one] }, { checks: [one] }], ["health map (shown almost empty, never lost)", { checks: map }, { checks: [map] }]]) { const r = await change("sf-health-card", cfg), g = { ...r.cfg }; delete g.theme; if (J(g) !== J(want)) fails.push(`sf-health-card: ${what}: emitted ${J(g)}`); }
   }
   if (window.__x) fails.push(`a payload executed ${window.__x} time(s)`);
   // Room card: two real thermometers in the area and none chosen = the editor asks (the dew point is not offered); choosing writes `temperature`.

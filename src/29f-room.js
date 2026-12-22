@@ -244,7 +244,7 @@ class SfRoomCard extends SfBase {
     const c = this._config, acts = (Array.isArray(c.actions) ? c.actions : []).filter((x) => x && typeof x === "object").slice(0, 6).map((x) => {
       const ent = typeof x.entity === "string" && SF_EID.test(x.entity) ? x.entity : "", data = x.data && typeof x.data === "object" ? x.data : ent ? { entity_id: ent } : {}, svc = typeof x.service === "string" ? x.service : "";
       // a garage door, a gate, a lock, a valve: a second press, whether the action names the entity or a service (stopping a cover never waits)
-      const conf = x.confirm ? String(x.confirm) : svc !== "cover.stop_cover" && [ent].concat(data.entity_id || []).some((i) => typeof i === "string" && this._risky(i)) ? this.t("editor.confirm") : "";
+      const conf = svc ? this._ask(svc, data, x.confirm) : x.confirm ? String(x.confirm) : ent && this._risky(ent) ? this.t("editor.confirm") : "";
       const call = svc ? this.call(svc, data, conf) : !ent ? "" : this._toggleSvc(ent) ? this.call(this._toggleSvc(ent), { entity_id: ent }, conf) : this.toggleCall(ent);
       return call ? `<div class="btn" ${call}>${x.icon ? this.icon(String(x.icon), 16) : ""}${this.esc(x.name || (ent ? this._fname(ent, m.name) : x.service))}</div>` : "";
     }).filter(Boolean);

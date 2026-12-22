@@ -274,6 +274,8 @@ export: sensor.grid_export_energy        # …minus what went back to the grid =
 # (if you have a "self-consumed solar" counter, give it as `solar` and leave `export` out)
 cost: sensor.grid_import_cost            # money counter (optional)…
 # price: 0.21                            # …or a price per kWh (number or entity; an estimate: one price for the whole period)
+# Several meters: write them in a list, and their prices in the same order:   grid: [sensor.offpeak, sensor.peak]   price: [0.14, 0.17]
+# A meter that only has statistics ("tibber:energy_consumption") works too. When a meter has no statistics, the card names it and shows no cost.
 # currency: "€"
 # period: week                           # week | month | year (the buttons switch)
 devices:
@@ -431,7 +433,7 @@ rooms:
     climate: climate.living_room
     temp: sensor.living_room_temperature   # optional (falls back to the climate entity)
     hum: sensor.living_room_humidity
-    target: input_number.living_room_target # the ± buttons change this input_number
+    target: input_number.living_room_target # optional: the ± buttons change this helper; without it, they set the thermostat itself
     regul: input_boolean.living_room_auto   # optional "auto regulation" flag
     window: binary_sensor.living_room_window
 extras:
@@ -481,7 +483,8 @@ Press options, like Home Assistant's own tiles:
 - **Home Assistant's object format also works** for `tap_action` and `hold_action`: `tap_action: { action: more-info }`, `{ action: navigate, navigation_path: /lovelace/0 }`, `{ action: toggle }`, `{ action: perform-action, perform_action: script.turn_on, target: { entity_id: script.movie } }` (or `call-service`), `{ action: none }`. A long press (`hold_action`) can only be `more-info`, `navigate` or `none`.
 - **A value the card does not understand does nothing.** A typo, `url`, `tap_action: none`… no longer switches the entity (older versions toggled it); the browser console (F12 → Console) says what was ignored.
 - **An alarm panel, or a lock with a code, opens its own dialog**, where you type the code: it has no simple on / off.
-- **Risky tiles ask twice.** Toggling a **lock, a valve, a garage door, a gate or a door** (including a `cover` item, or a group that contains one) needs a second press: the tile asks "Confirm?" with its name, in your language, and screen readers hear the question. Whether a cover is a garage door or a gate is read from its `device_class` and, when it has none, from words in its id or name (in the 11 languages); give such a cover a device class in Home Assistant if the card does not ask twice for it.
+- **Risky tiles ask twice.** Toggling a **lock, a valve, a garage door, a gate or a door** (including a `cover` item, or a group that contains one) needs a second press: the tile asks "Confirm?" with its name, in your language, and screen readers hear the question. Whether a cover is a garage door or a gate is read from its `device_class` and, when it has none, from words in its id or name (in the 11 languages); give such a cover a device class in Home Assistant if the card does not ask twice for it. You have 4 seconds for the second press. Pressing a locked lock unlocks it, and the other way round, after that second press. An alarm panel, or a lock with a code, opens the Home Assistant window where you type your code.
+- **The same question for your own buttons** (`service:` of an action, `tap_action: { action: perform-action … }`), on the button panel, room, assistant and wall tablet cards: every `lock.*` and `valve.*` service, and opening, closing or toggling a cover when it is a garage door, a gate or a door, or when the target is an area, a device, a label or `all` (the card cannot tell what it moves). A scene or a group that contains a lock asks too. Stopping a cover never waits. Your own `confirm:` text replaces the question.
 
 - `off_if_unavailable: true` (on `toggle`, `christmas` and `dimmer`): an entity with no state (unavailable or unknown) reads "off" instead of dimmed "no data". For a Zigbee bulb that is cut at the wall switch.
 

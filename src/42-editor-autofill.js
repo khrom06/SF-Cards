@@ -1,7 +1,7 @@
 // The YAML the editor writes leaves out what is empty (an emptied field, a list the editor created to show it), except what the user wrote empty on purpose:
 // `lights: []` (no lamp on the room card), `ranges: []` (no button), `unit: ""`. Those are noted per object when the configuration arrives.
 const SF_KEPT = new WeakMap();
-const sfOneItem = (v) => !!v && typeof v === "object" && !Array.isArray(v) && Object.values(v).some((x) => x !== null && typeof x !== "object");   // `{ name: A, soc: … }` is one entry; `{ a: {…}, b: {…} }` is not
+const sfOneItem = (v) => !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length > 0;   // `{ name: A, soc: … }` is one entry. Anything else (`{ salon: {…} }`) is kept as one entry too: shown almost empty, but not lost
 const sfEmpty = (x) => x === "" || (x && typeof x === "object" && (Array.isArray(x) ? x.length === 0 : Object.keys(x).length === 0));
 function sfNoteEmpty(v) {
   if (!v || typeof v !== "object") return;

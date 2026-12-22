@@ -4,11 +4,23 @@ All notable changes to SF Cards. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 ### Fixed
-- **Locks and alarm panels did nothing when pressed.** Home Assistant has no "toggle" for them. A lock is now locked or unlocked according to its state; an alarm panel, or a lock with a code, opens its own dialog.
-- **The wall tablet and the room card's own actions toggled a garage door, a gate or a lock in one press.** They ask for a second press like the other cards. So does a group that contains such an entity.
-- **Energy report empty or wrong on recent Home Assistant.** The Energy dashboard settings changed format in 2026.3, and a home can have several meters: both formats are read, every meter is added up, each with its own price.
-- **The visual editor dropped what you had emptied on purpose** (`rooms: []`, `title: ""`): the automatic content came back at the next change. Empty values you wrote are kept.
-- **The visual editor lost a list written as a single entry** (`cars: { name: … }`): it is now read as a list of one.
+- **Locks and alarm panels did nothing when pressed.** Pressing a locked lock now unlocks it, and the other way round, after a second press. An alarm panel, or a lock with a code, opens the Home Assistant window where you type your code.
+- **A garage door, a gate or a lock could move with one press**, on the wall tablet and from your own buttons (room card, button panel, assistant, `tap_action`). They now ask "Confirm?" like the other cards: press again within 4 seconds. Same thing for a group or a scene that contains one, and for a button that targets a whole area.
+- Wall tablet: the question no longer disappears when another tile changes meanwhile.
+- **Energy report empty or wrong on recent Home Assistant.** The Energy dashboard settings changed format in 2026.3, and a home can have several meters: both formats are read and every meter is added up. Each meter has its own price: write the prices in the same order as the meters, `price: [0.14, 0.17]` (the automatic dashboard does it for you). A meter without statistics is named, and no partial cost is shown.
+- **If you clear a title or a list in the editor, it now stays empty.** The automatic content used to come back at the next change.
+- **The visual editor no longer loses, or crashes on, a list written as a single entry** (`cars: { name: … }`).
+- **Houses in °F**: the air card gave wrong advice, the climate dial was in °C. Both follow your unit now (60 to 86 °F on the dial).
+- **Climate**: a room without `target` shows and sets the thermostat's own temperature. An unavailable thermostat says so, instead of "idle" with a power button.
+- **Two quick presses on + now move by two steps** (temperature, volume, brightness), instead of one.
+- **A device that stops answering is no longer read as 0 or as "everything is fine"**: no false 0.0°, a cycle or an energy count is suspended, and the agenda names the calendar that did not answer.
+- **Curves**: a short peak stays visible, and a hole in the data stays a hole.
+- **Energy**: 120 V homes are no longer in alert, off-peak hours that cross midnight or follow each other are handled, W / kW / Wh / kWh and prices in cents are converted, and your own currency is shown.
+- **Energy report**: today, which is not over, is left out of the comparison with the period before.
+- Upkeep: a date without a time is no longer one day off in some countries.
+- Dates and times follow the 12 h / 24 h and number format of your user profile.
+- Automatic dashboard: an excluded area is excluded everywhere, every leak sensor is listed, and the dashboard opens even when the energy settings do not answer.
+- Phone view: two rooms without a name no longer open the same page.
 
 ## [1.37.0] - 2026-12-21
 **Easier for newcomers: cards that fill themselves in from your real sensors, plain-language editors, bigger text and bigger buttons.**

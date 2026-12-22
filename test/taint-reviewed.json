@@ -1127,7 +1127,27 @@
    "benignSuite": true
   },
   {
+   "key": "25-wallpanel.js|x.dataset.act#1",
+   "ctx": "text",
+   "benignSuite": false
+  },
+  {
+   "key": "25-wallpanel.js|x.dataset.e || \"\"#1",
+   "ctx": "text",
+   "benignSuite": false
+  },
+  {
    "key": "25-wallpanel.js|this.esc(el.dataset.confirm)#1",
+   "ctx": "text",
+   "benignSuite": true
+  },
+  {
+   "key": "25-wallpanel.js|el.dataset.act#1",
+   "ctx": "text",
+   "benignSuite": true
+  },
+  {
+   "key": "25-wallpanel.js|el.dataset.e || \"\"#1",
    "ctx": "text",
    "benignSuite": true
   },
@@ -2948,6 +2968,21 @@
   },
   {
    "key": "29j-report.js|M.hl.length ? `<div class=\"hl\"><span class=\"lbl\">${this.esc(this.t(\"report.hl_title\"))}</span>${M.hl.map((x) => `<span>${this.esc(x)}</span>`).join(\"\")}</div>` : \"\"#1",
+   "ctx": "text",
+   "benignSuite": true
+  },
+  {
+   "key": "29j-report.js|SF_C.amber#6",
+   "ctx": "style-attr",
+   "benignSuite": false
+  },
+  {
+   "key": "29j-report.js|this.esc(this.t(\"report.missing\", { n: M.lost.map((id) => this.entityName(id, id)).join(\", \") }))#1",
+   "ctx": "text",
+   "benignSuite": false
+  },
+  {
+   "key": "29j-report.js|M.lost.length ? `<div class=\"none\" role=\"note\" style=\"padding:12px 0 0;color:${SF_C.amber}\">${this.esc(this.t(\"report.missing\", { n: M.lost.map((id) => this.entityName(id, id)).join(\", \") }))}</div>` : \"\"#1",
    "ctx": "text",
    "benignSuite": true
   },

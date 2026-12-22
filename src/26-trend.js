@@ -19,6 +19,7 @@ const SF_TREND_MAX_SERIES = 8, SF_TREND_POINTS = 240;
 // more than a slice; the last value before it is held until the hole starts.
 function sfTrendReduce(pts, t0, t1, n = SF_TREND_POINTS) {
   const span = t1 - t0; if (!(span > 0) || !pts.length) return [];
+  n = Math.max(1, Math.floor(n / 2));   // two points (lowest, highest) are kept per slice: `n` stays the maximum number of points
   const out = [], slice = span / n; let cur = -1, lo = null, hi = null, last = null;
   const flush = () => { if (!lo) return; if (lo === hi) out.push(lo); else out.push(...(lo[0] < hi[0] ? [lo, hi] : [hi, lo])); lo = hi = null; };
   for (let k = 0; k < pts.length; k++) {
