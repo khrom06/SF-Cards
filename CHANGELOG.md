@@ -31,6 +31,7 @@ If you have several electricity meters, check the prices of the energy report.
 - **Climate**: a room without `target` shows and sets the thermostat's own temperature. An unavailable thermostat says so.
 - 120 V homes are no longer in alert. Off-peak hours that cross midnight, or follow each other, are right. W, kW, Wh, kWh and prices in cents are converted, and your own currency is shown.
 - A solar sensor that does not exist shows "—", not 0 W.
+- Button panel: a lock or a door shows "locked", "open"… instead of on / off.
 - Alert card and banner: a leak or door sensor written with a `name` shows that name.
 - Home battery card: with nothing set, it says what is missing. It used to be invisible.
 - **Curves**: a short peak stays visible, and a period without data is a hole.

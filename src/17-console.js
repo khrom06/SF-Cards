@@ -61,7 +61,7 @@ class SfConsoleCard extends SfBase {
         // "christmas": the same toggle, with fairy lights blinking around the tile while it is on (visual only, nothing extra is sent to the device).
         const xmas = x.kind === "christmas" && on && !dead;
         return `<div class="it ${this.esc((on ? "on" : "") + (xmas ? " xmas" : ""))} ${this.esc(dead ? "dead" : "")}" style="${this.esc(x.color ? `--ac:${x.color}` : "")}" ${this.tapAttr(x, this.toggleCall(x.entity))} ${this.holdAttr(x)}>
-          ${ic(x.kind === "christmas" ? "mdi:string-lights" : "mdi:toggle-switch")}<span class="nm">${this.esc(x.label)}</span><span class="sv">${dead ? this.t("common.no_data") : on ? this.t("console.on") : this.t("console.off")}</span></div>`;
+          ${ic(x.kind === "christmas" ? "mdi:string-lights" : "mdi:toggle-switch")}<span class="nm">${this.esc(x.label)}</span><span class="sv">${dead ? this.t("common.no_data") : /^(lock|cover|valve)\./.test(x.entity) ? this.esc(this.stateText(x.entity, { locked: "common.locked", unlocked: "common.unlocked", open: "common.open_2", closed: "common.closed_2" })) : on ? this.t("console.on") : this.t("console.off")}</span></div>`;
       }
       case "action":
         return `<div class="it ${this.esc(dead ? "dead" : "")}" style="${this.esc(x.color ? `--ac:${x.color}` : "")}" ${this.call(x.service, x.data, this._ask(x.service, x.data, x.confirm))}>

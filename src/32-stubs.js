@@ -40,9 +40,9 @@ function sfStubRate(states, id) {
 const sfPrefsCache = new WeakMap();
 function sfStubPrefs(hass) {
   const k = hass.callWS, now = Date.now(), c = sfPrefsCache.get(k);
-  if (c && now - c.at < 60000) return c.p;
+  if (c && now - c.at < (c.failed ? 5000 : 60000)) return c.p;
   const p = Promise.race([Promise.resolve().then(() => hass.callWS({ type: "energy/get_prefs" })), new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 3000))]).catch(() => null);
-  sfPrefsCache.set(k, { at: now, p });
+  const e = { at: now, p }; sfPrefsCache.set(k, e); p.then((x) => { if (!x) e.failed = true; });   // a failure (Home Assistant is starting) is asked again 5 seconds later
   return p;
 }
 async function sfPrefPowers(hass, states, name) {

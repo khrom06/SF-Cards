@@ -384,7 +384,8 @@ test("trend over a week: a long hole in the statistics is a hole", async () => {
 });
 test("upkeep: the question about a reset date survives an update of the card", async () => {
   const st = { "input_datetime.d": S("2020-01-01", { has_date: true, has_time: false }) }, { h, calls } = spy(st), el = await mount("sf-upkeep-card", { items: [{ name: "Descale", entity: "input_datetime.d", every_days: 30, reset: "input_datetime.d" }] }, h), b = () => sr(el).querySelector("[data-confirm]");
-  if (!b()) return fail("test setup: no reset button"); b().click(); await wait(1300); el._lastHtml = null; el.hass = h; el._schedule(); await wait(60); b().click(); await wait(30); eq("one reset sent", calls.length, 1); el.remove();
+  if (!b()) return fail("test setup: no reset button"); const now = Date.now, start = now(), off = 59000 - (start % 60000); Date.now = () => now() + off; el._lastHtml = null; el._schedule(); await wait(60);   // the minute changes between the two presses
+  b().click(); await wait(1300); el._lastHtml = null; el.hass = h; el._schedule(); await wait(60); b().click(); await wait(30); Date.now = now; eq("one reset sent", calls.length, 1); el.remove();
 });
 test("robots: the focus is not taken from another button of the same card when the robot answers", async () => {
   const mk = (s) => spy({ "vacuum.a": S(s, { supported_features: 8192 | 4 | 16 | 8 }), "vacuum.b": S("docked", { supported_features: 8192 | 4 | 16 | 8 }) }).h, el = await mount("sf-robots-card", { robots: [{ entity: "vacuum.a" }, { entity: "vacuum.b" }] }, mk("cleaning")), b = sr(el).querySelector("[data-rb]");
@@ -405,6 +406,18 @@ test("report: a battery charged from the grid does not make solar", async () => 
 test("report: the monthly fee starts with the first month that has data", async () => {
   const el = await mount("sf-report-card", { grid: "sensor.hc", price: 0.2, monthly_fee: 20, period: "year", currency: "€" }, { ...HASS(EN, "en"), callWS: async (m) => { const now = new Date(), r = {}; for (const id of m.statistic_ids || []) r[id] = [2, 1, 0].map((k) => { const s = new Date(now.getFullYear(), now.getMonth() - k, 1), e = new Date(now.getFullYear(), now.getMonth() - k + 1, 1); return { start: +s, end: +e, change: 100 }; }); return r; } }); await wait(150);
   if (!/120\.00 €|120 €/.test(text(el))) fail("3 months x (100 x 0.2 + 20) = 120 €: " + text(el).slice(0, 300)); el.remove();
+});
+test("button panel: a lock and a door say what they are, not on / off", async () => {
+  const el = await mount("sf-controls-card", { groups: [{ items: [{ kind: "toggle", entity: "lock.a", label: "A" }, { kind: "toggle", entity: "cover.b", label: "B" }, { kind: "toggle", entity: "lock.c", label: "C" }, { kind: "toggle", entity: "light.d", label: "D" }] }] }, HASS({ "lock.a": S("locked"), "cover.b": S("open"), "lock.c": S("<b>odd</b>"), "light.d": S("on") }, "en"));
+  eq("states", [...sr(el).querySelectorAll(".sv")].map((n) => n.textContent.toLowerCase()), ["locked", "open", "<b>odd</b>", "on"]); el.remove();
+});
+test("report: the monthly fee also counts for the days when the house buys nothing from the grid", async () => {
+  const el = await mount("sf-report-card", { grid: "sensor.g", solar: "sensor.s", battery_in: "sensor.i", battery_out: "sensor.o", price: 0.2, monthly_fee: 30.4375, currency: "€" }, { ...HASS({ "sensor.g": U(1, "kWh"), "sensor.s": U(1, "kWh"), "sensor.i": U(1, "kWh"), "sensor.o": U(1, "kWh") }, "en"), callWS: async (m) => { const r = {}; for (const id of m.statistic_ids || []) { r[id] = []; for (let d = new Date(Date.parse(m.start_time)), i = 0; d < Date.now() && i < 40; i++) { const nx = new Date(d); nx.setDate(nx.getDate() + 1); r[id].push({ start: +d, end: +nx, change: { "sensor.g": i < 11 ? 0 : 2, "sensor.s": 10, "sensor.i": 3, "sensor.o": 3 }[id] }); d = nx; } } return r; } }); await wait(150);
+  if (!/8\.20 €/.test(text(el))) fail("7 days x 1 € + 6 kWh x 0.2 = 8.20 €: " + text(el).slice(0, 260)); el.remove();
+});
+test("Energy settings: a failed reading is asked again a few seconds later, not a minute later", async () => {
+  const { sfStubPrefs } = window.__SF; if (!sfStubPrefs) return fail("not exposed");
+  let n = 0; const h = { callWS: async () => { n++; if (n === 1) throw new Error("starting"); return { energy_sources: [] }; } }, now = Date.now; const a = await sfStubPrefs(h); Date.now = () => now() + 6000; const b = await sfStubPrefs(h); Date.now = () => now() + 12000; await sfStubPrefs(h); Date.now = now; eq("calls", [a, !!b, n], [null, true, 2]);
 });
 test("alert and banner: a sensor written with a name keeps it, on the card and in the editor; an unreadable entry does not blank the card", async () => {
   const lk = [{ entity: "binary_sensor.l", name: "Kitchen sink" }], h = HASS({ "binary_sensor.l": S("on", { device_class: "moisture" }) }, "en");

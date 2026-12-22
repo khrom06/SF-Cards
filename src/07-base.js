@@ -150,7 +150,7 @@ class SfBase extends HTMLElement {
       if (this.afterRender) this.afterRender();
       this._a11y(this.shadowRoot); sfSvgVars(this.shadowRoot);
       if (this._armed && Date.now() < this._armed.until) {   // the HTML was rewritten: re-arm the same button
-        const el = [...this.shadowRoot.querySelectorAll("[data-confirm]")].find((e) => `${e.dataset.call}|${e.dataset.d || ""}` === this._armed.key);
+        const el = [...this.shadowRoot.querySelectorAll("[data-confirm]")].find((e) => this._armKey(e) === this._armed.key);
         if (el && !el.classList.contains("armed")) this._arm(el, this._armed.until - Date.now(), true);
       }
       sfFocusBack(this.shadowRoot, mark);
@@ -212,6 +212,8 @@ class SfBase extends HTMLElement {
    */
   // "Armed" button (first press of a heavy action): the state survives card refreshes (a moving power value
   // redraws the HTML every few seconds) during the 4 s of the confirmation.
+  // What the question is about. The time of a "done today" button changes every minute: it does not make another question.
+  _armKey(el) { return `${el.dataset.call}|${(el.dataset.d || "").replace(/(timestamp\W{1,12})\d+/, "$1")}`; }
   _arm(el, ms, again) {
     el.classList.add("armed");
     el.dataset.label = el.innerHTML; el.dataset.aria = el.getAttribute("aria-label") || "";
@@ -237,7 +239,7 @@ class SfBase extends HTMLElement {
   _onCall(el) {
     if (el.dataset.confirm && !el.classList.contains("armed")) {
       this.shadowRoot.querySelectorAll("[data-confirm].armed").forEach((o) => { o.classList.remove("armed"); o.innerHTML = o.dataset.label; o.setAttribute("aria-label", o.dataset.aria || ""); });
-      this._armed = { key: `${el.dataset.call}|${el.dataset.d || ""}`, until: Date.now() + 4000 };
+      this._armed = { key: this._armKey(el), until: Date.now() + 4000 };
       this._arm(el, 4000);
       return;
     }
