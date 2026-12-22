@@ -1,6 +1,6 @@
 # Card reference
 
-Every SF card has a **visual editor**: you never have to write YAML. The YAML on this page is for reference (and for copying a configuration); optional entities that you leave out are simply not displayed, and every entity id is a placeholder to replace with yours. New to Home Assistant? Start with [Which card do I need?](../README.md#which-card-do-i-need) and the [glossary](glossary.md) (entity, area, helper…).
+Every SF card has a **visual editor**: you can do almost everything by clicking (the few options that need YAML say so). The YAML on this page is for reference (and for copying a configuration); optional entities that you leave out are simply not displayed, and every entity id is a placeholder to replace with yours. New to Home Assistant? Start with [Which card do I need?](../README.md#which-card-do-i-need) and the [glossary](glossary.md) (entity, area, helper…).
 
 ## Which sensors does a card need?
 
@@ -12,9 +12,9 @@ Home Assistant keeps two different kinds of energy data, and mixing them up is t
 | Example | the grid draws 850 W | 12.4 kWh used today |
 | Used by | [`sf-energy-flow-card`](#sf-energy-flow-card), [`sf-vehicles-card`](#sf-vehicles-card), [`sf-battery-card`](#sf-battery-card), [`sf-cycles-card`](#sf-cycles-card), [`sf-host-card`](#sf-host-card), [`sf-ns-card`](#sf-ns-card) | [`sf-report-card`](#sf-report-card), [`sf-ledger-card`](#sf-ledger-card) |
 
-**The Energy dashboard of Home Assistant (Settings → Dashboards → Energy) stores energy counters (kWh), not power (W).** Setting it up is useful for the energy report and for the [automatic dashboard](#automatic-dashboard) (they read it), but it does **not** give the live cards the power sensors they need: you choose those sensors yourself.
+**The Energy dashboard of Home Assistant (Settings → Dashboards → Energy) is built on energy counters (kWh).** Since Home Assistant 2025.12 it can also hold the **power** sensor (W) of your grid, solar panels, battery and devices. If you filled those in, the [automatic dashboard](#automatic-dashboard) and the energy flow card added from the card picker use them. If not, or on an older version, you choose the power sensors yourself.
 
-**How to find your power sensors.** Open **Developer tools → States** (in the sidebar for administrators; if you do not see it, turn on **Advanced mode** in your user profile), type `power` in the *Filter entities* box and look at the unit in the attributes: a sensor in **W** (or kW) is a power sensor, a sensor in kWh or Wh is an energy counter. **Settings → Devices & services → Entities** (search `power`, open one to see its unit) shows the same list. Typical sources: your solar inverter's *AC power*, your electricity meter or clamp's *power* (for the energy flow card the grid value is positive when you import and negative when you export), a smart plug's *power*.
+**How to find your power sensors.** Open **Tools → States** (called **Developer tools** in older versions; administrators only), type `power` in the *Filter entities* box and look at the unit in the attributes: a sensor in **W** (or kW) is a power sensor, a sensor in kWh or Wh is an energy counter. **Settings → Devices & services → Entities** (search `power`, open one to see its unit) shows the same list. Typical sources: your solar inverter's *AC power*, your electricity meter or clamp's *power* (for the energy flow card the grid value is positive when you import and negative when you export), a smart plug's *power*.
 
 **Cards that arrive filled.** Added from the card picker, these cards already contain entities found in your home: room, welcome banner, weather, agenda, media, climate, controls, air, alert, camera, timeline, trend, radiators, assistant, robots and the energy report. The others (energy flow, vehicles, battery, ledger, target temperatures, device tiles, launcher, upkeep, appliance cycles, server monitor, health, wall tablet) need you to choose the sensors in the visual editor; until you do, the card says **Card to complete** and lists what is missing (see [It doesn't work?](../README.md#it-doesnt-work)).
 
@@ -102,14 +102,15 @@ strategy:
   type: custom:sf-home
 ```
 
-Home Assistant then asks SF Cards for the dashboard every time it is opened, so it always matches the house:
+Home Assistant then asks SF Cards for the dashboard every time it is opened, so it always matches the house. The main options below can also be set by clicking: open the dashboard, then **✎ Edit**.
+
 
 | View | What it shows | Built from |
 |---|---|---|
 | **Home** | Welcome banner, one tile per room (tap = the room in a popup), weather and clock, agenda, media, water leaks | areas, `person`, `weather`, `calendar`, `media_player`, moisture sensors |
 | **Rooms** | Every room in full: temperature, presence, lights, covers, scenes | each area |
 | **Climate** | Thermostats and the "should I open the windows?" verdict | `climate` entities, rooms with temperature + humidity |
-| **Energy** | The energy report (and the live flow if you give the powers) | your **Energy dashboard** settings |
+| **Energy** | The energy report and the live flow | your **Energy dashboard** settings; the live flow needs its power sensors (Home Assistant 2025.12), or yours given in `energy:` |
 | **Security** | Cameras and the log of doors, windows, locks and alarm | `camera`, opening sensors, `lock`, `alarm_control_panel` |
 | **System** | Sensor batteries and the health of your automations | found automatically |
 
@@ -147,7 +148,8 @@ strategy:
   theme: auto                                # dark | light | auto — passed to every card
   look: calm                                 # see "Look and accent"
   accent: amber
-  energy: { grid: sensor.grid_power, solar: sensor.solar_power }     # live powers (W) → adds the energy flow card
+  motion: "off"                              # no animation
+  energy: { grid: sensor.grid_power, solar: sensor.solar_power }     # live powers (W) of the energy flow card. Default: the power sensors of your Energy dashboard; `energy: false` = no live flow
   report: { grid: sensor.grid_kwh, solar: sensor.solar_kwh, export: sensor.export_kwh, cost: sensor.grid_cost }   # default: Energy dashboard settings
   home_cards:                                # your own cards, added to the home view
     - type: custom:sf-vehicles-card
@@ -229,7 +231,7 @@ weather: weather.home
 # clock: true
 # forecast: both        # both | hourly | daily | none
 # hours: 8              days: 5
-# frost_below: 0        # °C: "Frost expected" when the next 14 hours go down to this (0 by default)
+# frost_below: 0        # always in °C, even if your home uses °F: "Frost expected" when the next 14 hours go down to this (0 by default)
 ```
 
 **Feels like** is the value your weather entity gives; when it gives none, the card computes it (Steadman apparent temperature) from the temperature, humidity and wind. **Winter line:** *Frost expected* (amber) when the next 14 hours reach `frost_below`, and *Risk of black ice* when it is 1 °C or less now and raining or sleeting.
@@ -273,8 +275,11 @@ solar: sensor.solar_production_energy    # kWh counter: solar production…
 export: sensor.grid_export_energy        # …minus what went back to the grid = solar used by the home
 # (if you have a "self-consumed solar" counter, give it as `solar` and leave `export` out)
 cost: sensor.grid_import_cost            # money counter (optional)…
-# price: 0.21                            # …or a price per kWh (number or entity; an estimate: one price for the whole period)
-# Several meters: write them in a list, and their prices in the same order:   grid: [sensor.offpeak, sensor.peak]   price: [0.14, 0.17]
+# price: 0.21                            # …or one price per kWh (number or entity). One meter but two prices? Use a cost counter (`cost:`) instead
+# monthly_fee: 12.50                     # the fixed part of your bill, per month: added to the cost, day by day
+# battery_in: sensor.battery_charged     # home battery: kWh counters of what it was charged with…
+# battery_out: sensor.battery_given_back # …and of what it gave back. Give both: the consumption of the home is then right
+# Two meters (for example one for the cheap hours, one for the rest)? List both, and their prices in the same order:   grid: [sensor.meter_cheap, sensor.meter_normal]   price: [0.14, 0.17]
 # A meter that only has statistics ("tibber:energy_consumption") works too. When a meter has no statistics, the card names it and shows no cost.
 # currency: "€"
 # period: week                           # week | month | year (the buttons switch)
@@ -394,7 +399,7 @@ checks:                                    # optional extra checks, up to 60 —
 
 **Live power of solar, grid, battery and devices.**
 
-> **What it needs: power sensors in W, not the Energy dashboard.** This card shows what is happening *now*, so it reads **power** sensors (unit **W** or kW). The Energy dashboard of Home Assistant stores **energy** counters in kWh, which this card cannot use: adding the card does not fill it in, you pick your sensors yourself (at least one of solar, grid, battery or a device). Not sure which sensors are yours? See [How to find your power sensors](#which-sensors-does-a-card-need). Want the *week* or *month* instead? That is the [energy report](#sf-report-card).
+> **What it needs: power sensors in W, not the Energy dashboard.** This card shows what is happening *now*, so it reads **power** sensors (unit **W** or kW). An **energy** counter in kWh does not work here. Added from the card picker, the card fills itself with the power sensors of your Energy dashboard if you gave some there (Home Assistant 2025.12 and later); otherwise you pick your sensors yourself (at least one of solar, grid, battery or a device). Not sure which sensors are yours? See [How to find your power sensors](#which-sensors-does-a-card-need). Want the *week* or *month* instead? That is the [energy report](#sf-report-card).
 
 ```yaml
 type: custom:sf-energy-flow-card
@@ -425,7 +430,7 @@ The layout adapts to the number of visible devices and to the width: up to three
 ```yaml
 type: custom:sf-climate-card
 mode: input_select.house_mode              # optional house-mode selector
-min: 15                                    # dial range (defaults 15 – 30 °C)
+min: 15                                    # dial range, in your own unit (default 15 – 30 °C, or 60 – 86 °F)
 max: 30
 rooms:
   - name: Living room
@@ -772,6 +777,11 @@ items:
     every_days: 30                           # …the next one is due 30 days later
   - name: CO detector
     entity: binary_sensor.co_detector_end_of_life   # "on" = due now
+  - name: Water softener salt
+    entity: sensor.softener_salt             # % left
+    warn: 30                                 # orange at or below this % left (default 20)
+    crit: 15                                 # red at or below this % left (default 10)
+    replace_at: 10                           # due when the level reaches 10, not 0 (default 0)
 ```
 
 ### sf-air-card
@@ -852,6 +862,7 @@ check_entities: true           # look for unavailable / missing entities (admin 
 type: custom:sf-cycles-card
 title: Appliances
 price: sensor.electricity_price      # €/kWh: an entity or a number (optional)
+currency: "€"                        # optional: the currency shown (default: the one of the price, then of Home Assistant)
 days: 7                              # history used (cycles, typical duration)
 appliances:
   - name: Washing machine
@@ -1162,7 +1173,13 @@ energy:
   home: sensor.home_power
   grid: sensor.grid_power                 # + = import, − = export
   ev: sensor.charger_power
+  ev_connected: binary_sensor.charger_plugged   # optional: "plugged in" / "free"
+  ev_current: sensor.charger_current      # optional, A
+  ev_day: sensor.charger_energy_today     # optional, kWh charged today
+  ev_solar: sensor.charger_from_solar     # optional, W or kW: with ev_grid, the solar share of the charge
+  ev_grid: sensor.charger_from_grid
   price: sensor.electricity_price
+  currency: "€"                           # optional: the currency shown (default: the one of the price, then of Home Assistant)
   hc_below: 0.15                          # a price below this is shown as off‑peak
   devices:                                # the two biggest are shown on the "home" tile
     - { name: Heat pump, entity: sensor.heat_pump_power, icon: mdi:heat-pump }
@@ -1184,7 +1201,7 @@ layout:
   jour: [energy_stats, energy_dec, energy_orb, fridge]   # was: energy_orb, energy_stats, energy_dec, fridge
 ```
 
-Block names: `matin: [weather, cars, rooms, shortcuts]` · `jour: [energy_orb, energy_stats, energy_dec, fridge]` (only with `energy.solar` set) · `soir: [tiles, day, cars]` · `nuit: [sentinel, rooms]`. You only need to list the ones you want to move — anything you leave out keeps its place, nothing can disappear by a typo or an outdated list. Morning and Day keep a fixed 2×2 grid (reordering changes which of the 4 cells a block lands in — a block moved out of its usual, bigger cell gets the smaller one instead, the same way a real dashboard would resize it); Evening and Night size each row to what is actually in it, in the order you chose, so an unused block never leaves an empty gap.
+The four screens have French names here: `matin` = morning, `jour` = day, `soir` = evening, `nuit` = night. Block names: `matin: [weather, cars, rooms, shortcuts]` · `jour: [energy_orb, energy_stats, energy_dec, fridge]` (only with `energy.solar` set) · `soir: [tiles, day, cars]` · `nuit: [sentinel, rooms]`. You only need to list the ones you want to move — anything you leave out keeps its place, nothing can disappear by a typo or an outdated list. Morning and Day keep a fixed 2×2 grid (reordering changes which of the 4 cells a block lands in — a block moved out of its usual, bigger cell gets the smaller one instead, the same way a real dashboard would resize it); Evening and Night size each row to what is actually in it, in the order you chose, so an unused block never leaves an empty gap.
 
 **One combination to avoid:** on the Day screen, `energy_stats` (the three stacked Home / Charger / Grid tiles) is designed for the tall cell. Move `energy_orb` or `fridge` into the small cell instead — both were checked there and stay readable; `energy_stats` wasn't, and its text can run into itself if forced into the small cell.
 

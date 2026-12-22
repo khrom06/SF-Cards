@@ -42,6 +42,24 @@ function sfPickerText(key, english) {
     return sfTr(lang, key);
   } catch (e) { return english; }
 }
+// "Suggested cards" of the card picker (Home Assistant 2026.6): the card made for the entity the user picked, ready to use. Only clear matches: a suggestion for everything is noise.
+const SF_SUGGEST_SENSOR = ["temperature", "humidity", "power", "carbon_dioxide", "pm25"];
+const SF_SUGGEST = {
+  "sf-climate-card": { climate: (id, n) => ({ rooms: [{ name: n, climate: id }] }) },
+  "sf-robots-card": { vacuum: (id) => ({ robots: [{ entity: id }] }), lawn_mower: (id) => ({ robots: [{ entity: id }] }) },
+  "sf-media-card": { media_player: (id) => ({ entities: [id] }) },
+  "sf-camera-card": { camera: (id, n) => ({ cameras: [{ entity: id, name: n }] }) },
+  "sf-weather-card": { weather: (id) => ({ weather: id }) },
+  "sf-agenda-card": { calendar: (id) => ({ calendars: [id] }) },
+  "sf-trend-card": { sensor: (id, n, s) => (SF_SUGGEST_SENSOR.includes((s.attributes || {}).device_class) ? { series: [{ entity: id }] } : null) },
+};
+function sfSuggest(tag, hass, id) {
+  try {
+    const s = hass && hass.states && typeof id === "string" && SF_EID.test(id) && Object.prototype.hasOwnProperty.call(hass.states, id) ? hass.states[id] : null, f = s && SF_SUGGEST[tag][id.split(".")[0]];
+    const c = f ? f(id, sfEntityName(hass, id, id.split(".")[1].replace(/_/g, " ")), s) : null;
+    return c ? { config: { type: `custom:${tag}`, ...c } } : null;
+  } catch (e) { return null; }   // a suggestion must never break the picker
+}
 window.customCards = window.customCards || [];
 for (const [tag, cls, name, description] of SF_DEFS) {
   if (!customElements.get(tag)) customElements.define(tag, cls);
@@ -53,6 +71,7 @@ for (const [tag, cls, name, description] of SF_DEFS) {
     // name and description are read when the picker opens: in the language of the user's profile once its texts are loaded (the English text below until then)
     Object.defineProperty(entry, "name", { enumerable: true, get: () => sfPickerText(key + "_name", name) });
     Object.defineProperty(entry, "description", { enumerable: true, get: () => sfPickerText(key + "_desc", description) });
+    if (SF_SUGGEST[tag]) entry.getEntitySuggestion = (hass, id) => sfSuggest(tag, hass, id);
     window.customCards.push(entry);
   }
 }

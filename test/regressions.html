@@ -290,6 +290,107 @@ test("editor: an object written where a list is expected neither crashes nor dis
   const c = (await edit("sf-vehicles-card", { type: "custom:sf-vehicles-card", cars: { charger: { power: "sensor.p" } } }, title)).cars; if (!JSON.stringify(c || "").includes("sensor.p")) fail("cars: {…} lost: " + JSON.stringify(c));
 });
 
+/* ---------------------------------------------------------------- lot 4: what was missing or silent */
+const EDT = async (tag, cfg, h) => { const e = document.createElement(`${tag}-editor`); e.hass = h || HASS({ ...base }, "en"); e.setConfig(cfg); document.body.appendChild(e); await wait(20); return e; };
+test("editor: an entity written as plain text in a mixed list is not lost", async () => {
+  const r = await edit("sf-trend-card", { type: "custom:sf-trend-card", series: ["sensor.a", { entity: "sensor.b", name: "B" }, null] }, title);
+  eq("mixed list", r.series, [{ entity: "sensor.a" }, { entity: "sensor.b", name: "B" }]);
+});
+test("camera: several motion sensors are valid, in the console and in the editor", async () => {
+  const cfg = { type: "custom:sf-camera-card", cameras: [{ entity: "camera.a", motion: ["binary_sensor.a", "binary_sensor.b"] }] };
+  const e = await EDT("sf-camera-card", cfg, HASS({ "camera.a": S("idle"), "binary_sensor.a": S("off"), "binary_sensor.b": S("off") }, "en")), w = e.shadowRoot.querySelector(".warnings");
+  if (!w.hidden) fail("a list of motion sensors is documented: " + w.textContent);
+  const f = [...e.shadowRoot.querySelectorAll("ha-form")].flatMap((x) => x.schema || []).find((x) => x.name === "motion" && x.selector && x.selector.entity); if (!f || !f.selector.entity.multiple) fail("the field shows the whole list"); e.remove();
+});
+test("battery card: with nothing set, it says what is missing instead of disappearing", async () => {
+  const el = await mount("sf-battery-card", {}, HASS({}, "en")); await wait(30);
+  if (getComputedStyle(el).display === "none" || !/Card to complete/i.test(text(el))) fail("an empty card is invisible: " + text(el)); el.remove();
+});
+test("energy flow: a solar sensor that does not exist is not 0 W; one that sleeps at night still is", async () => {
+  let el = await mount("sf-energy-flow-card", { solar: "sensor.nope", grid: "sensor.g" }, HASS({ "sensor.g": U(500, "W") }, "en")); await wait(30);
+  if (!/Solar—/.test(text(el)) || !/—HOME/i.test(text(el))) fail("unknown solar shown as a number: " + text(el)); el.remove();
+  el = await mount("sf-energy-flow-card", { solar: "sensor.s", grid: "sensor.g" }, HASS({ "sensor.g": U(500, "W"), "sensor.s": S("unavailable") }, "en")); await wait(30);
+  if (!/500 W/.test(text(el)) || !/Solar0 W/.test(text(el))) fail("inverter asleep: 0 W and the home still counted: " + text(el)); el.remove();
+});
+test("editor banner: the mistakes are told in the user's language", async () => {
+  const e = await EDT("sf-vehicles-card", { type: "custom:sf-vehicles-card", cars: [{ soc: "sensor.gone" }], distance_unit: "leagues", charger: { current_step: 400 } }, HASS({ "sensor.x": S("1") }, "fr")), t = e.shadowRoot.querySelector(".warnings").textContent;
+  if (/does not exist|is outside|is not one of/.test(t) || !/n'existe pas/.test(t) || !/hors limites/.test(t)) fail("banner in French expected: " + t); e.remove();
+});
+test("editor: documented options have a field (banner footer, wall tablet layout, charger name and mode)", async () => {
+  const names = async (tag) => { const e = await EDT(tag, { type: "custom:" + tag }), out = []; const walk = (l) => (l || []).forEach((f) => { out.push(f.name); walk(f.schema); }); e.shadowRoot.querySelectorAll("ha-form").forEach((f) => walk(f.schema)); e.remove(); return out; };
+  if (!(await names("sf-home-banner-card")).includes("footer")) fail("footer"); if (!(await names("sf-ns-card")).includes("layout")) fail("layout");
+  const v = await names("sf-vehicles-card"); if (!v.includes("name") || v.filter((x) => x === "mode").length < 2) fail("charger name / mode: " + v);
+});
+const DASH = async (cfg, prefs, states) => customElements.get("ll-strategy-dashboard-sf-home").generate(cfg, { ...HASS(states, "en"), areas: {}, entities: {}, devices: {}, callWS: async (m) => { if (m.type === "energy/get_prefs") return prefs; throw new Error("no"); } });
+const cardsOf = (V, type) => { const out = []; const walk = (x) => { if (!x || typeof x !== "object") return; if (x.type === type) out.push(x); Object.values(x).forEach(walk); }; walk(V); return out; };
+test("automatic dashboard: the live flow comes from the power sensors of the Energy settings (2025.12), unless refused", async () => {
+  const p = { energy_sources: [{ type: "grid", stat_energy_from: "sensor.hc", stat_rate: "sensor.gw" }, { type: "solar", stat_energy_from: "sensor.sun", stat_rate: "sensor.sw" }], device_consumption: [] }, st = { ...EN, "sensor.gw": S(100, { unit_of_measurement: "W", device_class: "power" }), "sensor.sw": S(200, { unit_of_measurement: "W", device_class: "power" }) };
+  const f = cardsOf(await DASH({}, p, st), "custom:sf-reactor-card"); eq("live flow", f.map((x) => [x.grid, x.solar]), [["sensor.gw", "sensor.sw"]]);
+  eq("energy: false", cardsOf(await DASH({ energy: false }, p, st), "custom:sf-reactor-card").length, 0);
+  eq("given by hand", cardsOf(await DASH({ energy: { grid: "sensor.mine" } }, p, st), "custom:sf-reactor-card").map((x) => [x.grid, x.solar]), [["sensor.mine", undefined]]);
+  const q = { energy_sources: [{ type: "grid", stat_energy_from: "sensor.hc" }], device_consumption: [] }; eq("no power sensor in the settings: nothing guessed", cardsOf(await DASH({}, q, st), "custom:sf-reactor-card").length, 0);
+});
+test("automatic dashboard: the family cards get the same look, accent and motion", async () => {
+  if (!customElements.get("sf-heartbeat-card")) customElements.define("sf-heartbeat-card", class extends HTMLElement {});
+  const c = cardsOf(await DASH({ family: true, look: "calm", accent: "amber", motion: "off", theme: "light" }, null, {}), "custom:sf-heartbeat-card")[0];
+  eq("family", c && [c.theme, c.look, c.accent, c.motion], ["light", "calm", "amber", "off"]);
+});
+test("automatic dashboard: its options have a visual editor, and an edit keeps the options it does not show", async () => {
+  const C = customElements.get("ll-strategy-dashboard-sf-home"); if (!C.getConfigElement) return fail("no editor");
+  const e = await C.getConfigElement(); let out = null; e.addEventListener("config-changed", (ev) => { out = ev.detail.config; }); e.hass = HASS({}, "en"); e.setConfig({ type: "custom:sf-home", extra_views: [{ title: "Garden" }], look: "calm" }); document.body.appendChild(e); await wait(20);
+  const f = e.shadowRoot.querySelector("ha-form"); if (!f) return fail("empty editor"); f.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...f.data, theme: "light", areas: ["kitchen"] } } })); await wait(10);
+  eq("strategy edit", out, { type: "custom:sf-home", extra_views: [{ title: "Garden" }], look: "calm", theme: "light", areas: ["kitchen"] }); e.remove();
+});
+test("energy report: a home battery is part of the balance, and the fixed fee part of the cost", async () => {
+  const st = { "sensor.g": U(1, "kWh"), "sensor.s": U(1, "kWh"), "sensor.x": U(1, "kWh"), "sensor.i": U(1, "kWh"), "sensor.o": U(1, "kWh") }, day = { "sensor.g": 2, "sensor.s": 10, "sensor.x": 3, "sensor.i": 4, "sensor.o": 3 };
+  const el = await mount("sf-report-card", { grid: "sensor.g", solar: "sensor.s", export: "sensor.x", battery_in: "sensor.i", battery_out: "sensor.o", price: 0.5, monthly_fee: 30.4375, currency: "€" }, { ...HASS(st, "en"), callWS: STATS(day) }); await wait(100);
+  const t = text(el); if (!/56 kWh/.test(t)) fail("7 x (2 + 10 - 3 - 4 + 3) = 56 kWh expected: " + t.slice(0, 300)); if (!/14\.00 €/.test(t)) fail("7 x (2 x 0.5 + 1) = 14.00 € expected: " + t.slice(0, 300)); if (!/subscription/i.test(t)) fail("the cost must say that the subscription is in it"); el.remove();
+  const g = await GEN([{ type: "grid", stat_energy_from: "sensor.hc" }, { type: "battery", stat_energy_from: "sensor.bo", stat_energy_to: "sensor.bi" }], EN); eq("from the Energy settings", g && [g.battery_in, g.battery_out], ["sensor.bi", "sensor.bo"]);
+});
+test("card picker (2026.6): the cards are suggested for the entities they are made for, and only those", async () => {
+  const h = HASS({ "climate.a": S("heat"), "vacuum.a": S("docked"), "media_player.a": S("off"), "sensor.t": S(20, { unit_of_measurement: "°C", device_class: "temperature" }), "light.a": S("on"), "sensor.txt": S("hello") }, "en");
+  const got = (id) => window.customCards.filter((c) => c.getEntitySuggestion).map((c) => c.getEntitySuggestion(h, id)).filter(Boolean).flat();
+  for (const [id, type] of [["climate.a", "custom:sf-climate-card"], ["vacuum.a", "custom:sf-robots-card"], ["media_player.a", "custom:sf-media-card"], ["sensor.t", "custom:sf-trend-card"]]) {
+    const g = got(id); if (!g.some((x) => x.config.type === type)) { fail(`${id}: ${type} expected, got ` + JSON.stringify(g)); continue; }
+    for (const s of g) { const { type: ty, ...c } = s.config, el = await mount(ty.replace("custom:", ""), c, h); await wait(20); if (/Card to complete/i.test(text(el))) fail(`${ty} suggested for ${id} is incomplete`); el.remove(); }
+  }
+  eq("nothing for a text sensor", got("sensor.txt").length, 0); eq("nothing for an unknown entity", got("sensor.zzz").length, 0);
+});
+test("energy report: a cost counter in cents is shown in the main currency", async () => {
+  const el = await mount("sf-report-card", { grid: "sensor.hc", cost: "sensor.c" }, { ...HASS({ ...EN, "sensor.c": U(1, "ct") }, "en"), callWS: STATS({ "sensor.hc": 2, "sensor.c": 250 }) }); await wait(100);
+  if (!/17\.50 €/.test(text(el))) fail("7 x 250 ct = 17.50 €: " + text(el).slice(0, 200)); el.remove();
+});
+test("motion: false (YAML reads off as false) reaches the automatic dashboard's cards and the phone tile", async () => {
+  const c = cardsOf(await DASH({ motion: false }, null, {}), "custom:sf-bridge-card")[0]; eq("strategy", c && c.motion, "off");
+});
+test("alert: once it is over, its text is no longer in the live region", async () => {
+  const cfg = { leaks: [{ entity: "binary_sensor.l", name: "Kitchen" }] }, el = await mount("sf-alert-card", cfg, HASS({ "binary_sensor.l": S("on") }, "en")); await wait(400);
+  if (!/WATER LEAK/i.test(el._liveEl && el._liveEl.textContent)) fail("test setup: the alert was not announced"); el.hass = HASS({ "binary_sensor.l": S("off") }, "en"); await wait(400);
+  if (el._liveEl.textContent) fail("still there: " + el._liveEl.textContent); el.remove();
+});
+test("banner: an off-peak period whose end cannot be read is ignored", async () => {
+  const el = await mount("sf-bridge-card", { hc_windows: [{ start: "12:00", end: "abc" }, { start: "22:00", end: "6h" }] }, HASS({}, "en")); if (el._isHC(new Date(2026, 5, 1, 23, 0)).hc) fail("23:00 taken for off-peak"); el.remove();
+});
+test("banner: a 12-hour clock stays on one line on a narrow card", async () => {
+  const el = document.createElement("sf-bridge-card"); el.style.cssText = "display:block;width:360px"; el.setConfig({}); el.hass = { ...HASS({}, "en"), locale: { language: "en", time_format: "12" } }; document.body.appendChild(el); await wait(80);
+  const c = sr(el).querySelector(".clock"); if (!/[AP]M/i.test(c.textContent)) fail("test setup: " + c.textContent); if (c.getBoundingClientRect().height > 60) fail("two lines: " + c.getBoundingClientRect().height); el.remove();
+});
+test("climate dial in °F: a single bound is completed in °F", async () => {
+  for (const [cfg, want] of [[{ min: 55 }, [55, 86]], [{ max: 80 }, [60, 80]], [{}, [60, 86]]]) { const el = await mount("sf-climate-card", { rooms: [{ climate: "climate.a" }], ...cfg }, { ...HASS({ "climate.a": S("heat", { temperature: 68 }) }, "en"), config: { unit_system: { temperature: "°F" } } }); eq(JSON.stringify(cfg), el._range(), want); el.remove(); }
+});
+test("trend over a week: a long hole in the statistics is a hole", async () => {
+  const H = 3600000, el = await mount("sf-trend-card", { hours: 168, series: [{ entity: "sensor.t" }] }, { ...HASS({ "sensor.t": U(20, "°C") }, "en"), callWS: async (m) => { if (m.type !== "recorder/statistics_during_period") throw new Error("no"); const t0 = Math.ceil(Date.parse(m.start_time) / H) * H, a = []; for (let i = 0; i < 160; i++) if (i < 40 || i > 100) a.push({ start: t0 + i * H, end: t0 + (i + 1) * H, mean: 20 + (i % 3), min: 19, max: 23 }); return { "sensor.t": a }; } }); await wait(120);
+  const p = el._data && el._data.pts["sensor.t"]; if (!p || !p.length) return fail("test setup: no data"); if (!p.some((x) => x[1] === null)) fail("60 hours without data drawn as a line"); if (p.filter((x) => x[1] === null).length > 1) fail("holes where there is data"); el.remove();
+});
+test("upkeep: the question about a reset date survives an update of the card", async () => {
+  const st = { "input_datetime.d": S("2020-01-01", { has_date: true, has_time: false }) }, { h, calls } = spy(st), el = await mount("sf-upkeep-card", { items: [{ name: "Descale", entity: "input_datetime.d", every_days: 30, reset: "input_datetime.d" }] }, h), b = () => sr(el).querySelector("[data-confirm]");
+  if (!b()) return fail("test setup: no reset button"); b().click(); await wait(1300); el._lastHtml = null; el.hass = h; el._schedule(); await wait(60); b().click(); await wait(30); eq("one reset sent", calls.length, 1); el.remove();
+});
+test("robots: after Pause, the keyboard focus comes back on the main button once the robot has answered", async () => {
+  const mk = (s) => spy({ "vacuum.a": S(s, { supported_features: 8192 | 4 | 16 | 8 }) }).h, el = await mount("sf-robots-card", { robots: [{ entity: "vacuum.a" }] }, mk("cleaning")), b = sr(el).querySelector("[data-rb]"); if (!b) return fail("test setup");
+  b.focus(); b.click(); await wait(30); el.hass = { ...mk("cleaning") }; await wait(40); el.hass = mk("paused"); await wait(60); const a = sr(el).activeElement; if (!a || !a.dataset.rb) fail("focus lost: " + (a && a.outerHTML)); el.remove();
+});
+
 (async () => { try {
   const only = decodeURIComponent(location.hash.slice(1));
   for (const [name, fn] of T) { if (only && !name.includes(only)) continue; const n = failures.length; try { await fn(); } catch (e) { fail(`crashed: ${e && e.stack || e}`); } for (let i = n; i < failures.length; i++) failures[i] = `[${name}] ${failures[i]}`; }

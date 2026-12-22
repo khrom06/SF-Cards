@@ -204,7 +204,7 @@ class SfUpkeepCard extends SfBase {
     const rows = ev.map(({ it, r }) => {
       const lv = r.level, segs = Array.from({ length: 20 }, (_, k) => `<i class="${lv !== null && k < Math.ceil(lv / 5) ? "on" : ""}"></i>`).join("");
       const eta = this._eta(r), rs = typeof it.reset === "string" && /^(button|input_button|script|input_datetime)\.[a-z0-9_]+$/i.test(it.reset) ? it.reset : "";
-      const call = !rs ? "" : rs.startsWith("input_datetime.") ? this.call("input_datetime.set_datetime", { entity_id: rs, timestamp: Math.floor(Date.now() / 1000) }, this.t("upkeep.confirm_reset"))
+      const call = !rs ? "" : rs.startsWith("input_datetime.") ? this.call("input_datetime.set_datetime", { entity_id: rs, timestamp: Math.floor(Date.now() / 60000) * 60 }, this.t("upkeep.confirm_reset"))
         : this.call(rs.startsWith("script.") ? "script.turn_on" : rs.startsWith("input_button.") ? "input_button.press" : "button.press", { entity_id: rs }, this.t("upkeep.confirm_reset"));
       const dash = lv === null ? 0 : (lv / 100) * 119.4;
       const ico = it.icon || (this.st(it.entity) && this.st(it.entity).attributes.icon) || "mdi:wrench-clock";

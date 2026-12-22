@@ -35,6 +35,8 @@ function sfNormConfig(tag, c) {
   }
   const keys = tag === "sf-setpoints-card" ? [...SF_LIST_KEYS, "columns", "times"] : SF_LIST_KEYS;
   for (const k of keys) if (k in c) { const v = c[k]; c[k] = Array.isArray(v) ? v.filter((x) => x !== null && x !== undefined && x !== "") : (v === null || v === undefined || v === "" ? [] : [v]); }
+  // The leak sensors of these two cards are entity ids; written `{ entity: … }` as in the wall tablet, they count too (a leak alert must not break on that).
+  if (tag === "sf-alert-card" || tag === "sf-bridge-card") for (const k of ["leaks", "doors"]) if (Array.isArray(c[k])) c[k] = c[k].map((x) => (x && typeof x === "object" && !Array.isArray(x) && typeof x.entity === "string" ? x.entity : x));
   for (const k of ["charger", "flows", "energy"]) if (k in c && (!c[k] || typeof c[k] !== "object" || Array.isArray(c[k]))) c[k] = {};
   for (const k of ["chargers", "cars", "batteries", "radiators", "people", "rooms", "devices", "tiles", "rows", "times", "groups", "cameras", "extras", "hc_windows", "fridge", "shortcuts"]) if (Array.isArray(c[k])) c[k] = c[k].filter((x) => x && typeof x === "object");
   if (tag === "sf-setpoints-card" && Array.isArray(c.rows)) for (const r of c.rows) r.entities = Array.isArray(r.entities) ? r.entities : r.entities ? [r.entities] : [];

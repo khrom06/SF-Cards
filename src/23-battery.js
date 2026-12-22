@@ -46,8 +46,7 @@ class SfBatteryCard extends SfBase {
   defaults() { return { invert: false }; }
   _has() { return sfBatAgg(this, this._config).n > 0; }
   css() {
-    const none = this._has() ? "" : ":host{display:none}";
-    return `${none}
+    return `
       .gauge { display:grid; grid-template-columns: 132px auto; gap:14px; align-items:center; justify-content:center; }
       @media (max-width: 380px) { .gauge { grid-template-columns: 1fr; justify-items:center; text-align:center; } }
       .ring { position:relative; width:132px; height:132px; }

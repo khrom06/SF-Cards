@@ -130,7 +130,7 @@ class SfBase extends HTMLElement {
       // HA calls `hass` on every state change of the whole house: the DOM is only
       // rewritten if the render really changed, otherwise the animations
       // (3D rotations, flows) would restart from zero several times per second.
-      const rq = SF_REQ[sfCanon(this.localName)], miss = rq && this.localName !== "sf-battery-card" ? sfReqTexts(this._hass, rq(this._config)) : [];
+      const rq = SF_REQ[sfCanon(this.localName)], miss = rq ? sfReqTexts(this._hass, rq(this._config)) : [];
       const body = miss.length ? this.frame(this.esc(this.t("common.card_to_complete")), "", `<div style="color:${SF_C.amber};line-height:1.6">${miss.map((m) => `• ${this.esc(this.t(m))}`).join("<br>")}</div>${miss.includes("common.hint_nopower") ? `<div style="margin-top:8px"><a href="${this.esc(SF_DOCS_SENSORS)}" target="_blank" rel="noopener noreferrer" style="color:${SF_C.cyan}">${this.esc(this.t("common.sensors_doc"))}</a></div>` : ""}`) : this.render();
       const html = `<style>${SF_CSS}${this.css ? this.css() : ""}</style>${body}${miss.length ? "" : this._missNote()}`;
       this.dir = this.lang === "ar" ? "rtl" : "ltr";

@@ -45,7 +45,7 @@ function sfStubPrefs(hass) {
   sfPrefsCache.set(k, { at: now, p });
   return p;
 }
-async function sfStubPowers(hass, states, name) {
+async function sfPrefPowers(hass, states, name) {
   const r = { grid: "", solar: "", battery_power: "", home: "", devices: [], fromPrefs: false };
   if (hass && typeof hass.callWS === "function") {
     try {
@@ -61,6 +61,10 @@ async function sfStubPowers(hass, states, name) {
       r.fromPrefs = !!(r.grid || r.solar || r.battery_power || r.devices.length);
     } catch (e) { /* no Energy settings, or no answer: the sensors of hass.states below */ }
   }
+  return r;
+}
+async function sfStubPowers(hass, states, name) {
+  const r = await sfPrefPowers(hass, states, name);
   const list = sfPowerSensors(hass, states, name), taken = new Set([r.grid, r.solar, r.battery_power, ...r.devices.map((d) => d.entity)]);
   const find = (re, not) => { const f = list.filter((x) => !taken.has(x.id) && re.test(x.txt) && !(not && not.some((n) => n.test(x.txt)))); return f.length === 1 ? f[0].id : ""; };   // several candidates: none, the user picks
   if (!r.battery_power) r.battery_power = find(SF_POWER_BAT);

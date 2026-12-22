@@ -49,7 +49,7 @@ class SfEditorBase extends HTMLElement {
     let w = root.querySelector(".warnings");
     if (!w) { w = document.createElement("div"); w.className = "warnings"; const wr = root.querySelector("div"); if (wr) wr.prepend(w); }
     const dep = sfDeprecation(this.localName.replace(/-editor$/, ""));
-    const lines = (dep ? [dep] : []).concat(warns.slice(0, 6).map((x) => `${x.path}: ${x.msg}`));
+    const lines = (dep ? [dep] : []).concat(warns.slice(0, 6).map((x) => `${x.path}: ${sfFill(this._t(x.k), x.a)}`));
     w.hidden = !lines.length;
     w.textContent = lines.join(" · ");
   }
@@ -78,7 +78,7 @@ class SfEditorBase extends HTMLElement {
     const themeField = sfS("theme", [["dark", "Sombre"], ["light", "Clair"], ["auto", "Automatique (selon le thème de HA)"]]);
     // Look and accent (see SfBase._applyLook). The radiators card already has its own `accent` field.
     const lookField = sfS("look", [["neon", "Néon (lueur, coins, balayage)"], ["calm", "Calme (sans lueur)"]]);
-    const motionField = sfS("motion", [["on", "Animations actives"], ["off", "Aucune animation"]]);
+    const motionField = sfS("motion", [["on", "editor.motion_on"], ["off", "editor.motion_off"]]);
     const more = this.localName === "sf-radiators-card-editor" ? [themeField, sfG(lookField, motionField)] : [themeField, sfG(lookField, motionField), sfT("accent")];
     // `phone: tile` (src/22a-phone-tile.js): one configuration, the full card on a wide screen and a tile that opens it on a phone
     const tag = sfCanon(this.localName.replace(/-editor$/, ""));
@@ -197,7 +197,7 @@ class SfEditorBase extends HTMLElement {
       if (Array.isArray(val)) { if (val.some(blank)) parent[ls.key] = val.filter((x) => !blank(x)); }
       else if (typeof val === "object" && val.entity) parent[ls.key] = [val];
     } else if (!Array.isArray(val)) parent[ls.key] = sfOneItem(val) ? [val] : [];
-    else if (val.some((x) => !x || typeof x !== "object")) parent[ls.key] = val.filter((x) => x && typeof x === "object");   // a YAML typo (null, number) must not blank the editor
+    else if (val.some((x) => !x || typeof x !== "object")) parent[ls.key] = val.map((x) => (typeof x === "string" && SF_EID.test(x) ? { entity: x } : x)).filter((x) => x && typeof x === "object");   // an entity written as plain text is kept; a YAML typo (null, number) must not blank the editor
     const arr = Array.isArray(parent[ls.key]) ? parent[ls.key] : [parent[ls.key]], box = document.createElement("div");
     const changed = () => { parent[ls.key] = arr; onChange(); };
     const h = document.createElement("h3"); h.textContent = this._t(ls.title); box.appendChild(h);

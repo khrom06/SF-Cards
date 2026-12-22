@@ -263,7 +263,8 @@ const autoRender = async () => { const Strat = customElements.get("ll-strategy-d
   for (const which of ["lights", "covers"]) { try { const d = await Strat.generate({ views: [which], theme: theme === "light" ? "light" : "" }, autoHass()), c = d.views[0] && d.views[0].sections[0].cards[0]; if (!c) continue;
     const { type, grid_options, ...cfg } = c; let el = autoEls[which]; if (!el) { el = autoEls[which] = document.createElement("sf-controls-card"); document.getElementById("autoview").appendChild(el); }
     el.setConfig(cfg); el.hass = autoHass(); } catch (e) { /* the demo must never break */ } } };
-const apply = () => { document.documentElement.dir = sel.value === "ar" ? "rtl" : "ltr"; tick();
+const apply = () => { document.getElementById("gallery").lang = sel.value;   // the cards are in the chosen language, the page is in English
+  document.documentElement.dir = sel.value === "ar" ? "rtl" : "ltr"; tick();
   els.forEach(([el, cfg]) => { try { el.setConfig({ ...cfg, theme: theme === "light" ? "light" : undefined }); } catch (e) {} el.hass = HASS2(base, sel.value); }); autoRender(); };
 sel.onchange = apply; document.getElementById("theme").onclick = () => { theme = theme === "dark" ? "light" : "dark"; document.body.style.background = theme === "light" ? "#e9f0f6" : ""; apply(); };
 apply(); setInterval(() => { tick(); els.forEach(([el]) => { el.hass = HASS2(base, sel.value); }); }, 2500);

@@ -25,49 +25,52 @@ function sfNearKey(k, known) {
   for (const c of known) { const dist = sfEditDistance(k.toLowerCase(), c.toLowerCase()); if (dist < bd) { bd = dist; best = c; } }
   return best;
 }
+// A finding: the English text (console), and the id and values that let the editor say it in the user's language.
+const sfFill = (t, a) => Object.entries(a || {}).reduce((x, [k, v]) => x.split(`{${k}}`).join(String(v)), t);
+const sfBad = (path, k, a) => ({ path, k, a, msg: sfFill(sfTr("en", k), a) });
 let sfValidateRefs = null;   // while the card looks for the entities it cannot find: { seen, miss } sets of entity ids
 function sfCheckValue(path, v, f, out) {
   if (v === undefined || v === null || v === "") return;
-  const sel = f.selector || {}, bad = (msg) => out.push({ path, msg });
+  const sel = f.selector || {}, bad = (k, a) => out.push(sfBad(path, k, a));
   // tap_action / hold_action also take Home Assistant's own object format, `{ action: more-info | navigate | toggle | perform-action | none … }`, and the short
   // "toggle" / "none" (YAML only: the editor lists the first choices). The card itself says in the console what it cannot do. A long press supports only
   // more-info, navigate and none: the others would do nothing, which is worth saying here.
   if (f.name === "tap_action" || f.name === "hold_action") {
     const act = v && typeof v === "object" && !Array.isArray(v) && typeof v.action === "string" ? v.action : typeof v === "string" ? v : "";
-    if (act && f.name === "hold_action" && !["more-info", "navigate", "none"].includes(act)) { bad(`'${act.slice(0, 30)}' is not supported for a long press (more-info, navigate or none); it does nothing`); return; }
+    if (act && f.name === "hold_action" && !["more-info", "navigate", "none"].includes(act)) { bad("val.hold", { v: act.slice(0, 30) }); return; }
     if (act && (v === "toggle" || v === "none" || typeof v === "object")) return;
   }
   if (sel.entity) {
     // Only the id format is checked: the domain filter of a selector is a hint for the picker, cards accept other domains (e.g. any numeric entity).
     for (const x of sel.entity.multiple ? (Array.isArray(v) ? v : [v]) : [v]) {
-      if (typeof x !== "string" || !SF_ENTITY_RE.test(x)) bad(`'${String(x).slice(0, 40)}' is not an entity id (expected domain.object_id)`);
+      if (typeof x !== "string" || !SF_ENTITY_RE.test(x)) bad("val.not_id", { v: String(x).slice(0, 40) });
       else if (sfValidateStates) {
         const here = Object.prototype.hasOwnProperty.call(sfValidateStates, x);
         if (sfValidateRefs) { sfValidateRefs.seen.add(x); if (!here) sfValidateRefs.miss.add(x); }
-        if (!here) bad(sfValidateReg && Object.prototype.hasOwnProperty.call(sfValidateReg, x) ? `'${x.slice(0, 60)}' is disabled in Home Assistant, or its integration is not loaded` : `'${x.slice(0, 60)}' does not exist in Home Assistant (renamed or removed?)`);
+        if (!here) bad(sfValidateReg && Object.prototype.hasOwnProperty.call(sfValidateReg, x) ? "val.disabled" : "val.missing", { v: x.slice(0, 60) });
       }
     }
   } else if (sel.number) {
     const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
-    if (!isFinite(n)) bad(`expected a number, got ${typeof v}`);
-    else if ((sel.number.min !== undefined && n < sel.number.min) || (sel.number.max !== undefined && n > sel.number.max)) bad(`${n} is outside ${sel.number.min ?? "−∞"}…${sel.number.max ?? "+∞"}`);
+    if (!isFinite(n)) bad("val.number", { v: typeof v });
+    else if ((sel.number.min !== undefined && n < sel.number.min) || (sel.number.max !== undefined && n > sel.number.max)) bad("val.range", { v: n, a: sel.number.min ?? "−∞", b: sel.number.max ?? "+∞" });
   } else if (sel.boolean) {
-    if (typeof v !== "boolean" && v !== "true" && v !== "false") bad("expected true or false");
+    if (typeof v !== "boolean" && v !== "true" && v !== "false") bad("val.bool");
   } else if (sel.select) {
     const vals = (sel.select.options || []).map((o) => String(o.value));
     if (f.name === "summary" && v === "text") return;   // the documented English word for "texte"
-    if (!vals.includes(String(v))) bad(`'${String(v).slice(0, 30)}' is not one of: ${vals.join(", ")}`);
+    if (!vals.includes(String(v))) bad("val.choice", { v: String(v).slice(0, 30), n: vals.join(", ") });
   } else if (sel.text) {
-    if (sel.text.multiple ? !(Array.isArray(v) ? v : [v]).every((x) => ["string", "number"].includes(typeof x)) : !["string", "number"].includes(typeof v)) bad("expected text");
+    if (sel.text.multiple ? !(Array.isArray(v) ? v : [v]).every((x) => ["string", "number"].includes(typeof x)) : !["string", "number"].includes(typeof v)) bad("val.text");
   } else if (sel.icon) {
-    if (typeof v !== "string") bad("expected an icon name such as mdi:thermostat");
+    if (typeof v !== "string") bad("val.icon");
   } else if (sel.object) {
-    if (typeof v !== "object") bad("expected an object (YAML mapping)");
+    if (typeof v !== "object") bad("val.object");
   }
 }
 function sfCheckObject(obj, schema, extraKeys, path, out) {
   const known = sfFlatSchema(schema), all = new Set([...Object.keys(known), ...extraKeys, ...SF_COMMON_KEYS]);
-  for (const k of Object.keys(obj)) { if (all.has(k) || k[0] === "_") continue; const near = sfNearKey(k, [...all].filter((x) => !SF_COMMON_KEYS.includes(x) || x === "title")); if (near) out.push({ path: path + k, msg: `unknown option '${k}' — did you mean '${near}'?` }); }
+  for (const k of Object.keys(obj)) { if (all.has(k) || k[0] === "_") continue; const near = sfNearKey(k, [...all].filter((x) => !SF_COMMON_KEYS.includes(x) || x === "title")); if (near) out.push(sfBad(path + k, "val.unknown_opt", { v: k, n: near })); }
   for (const [k, f] of Object.entries(known)) sfCheckValue(path + k, obj[k], f, out);
 }
 function sfCheckLists(spec, obj, path, out, depth = 0) {
@@ -114,16 +117,16 @@ function sfValidate(tag, cfg, states, registry) {
   if (!spec || !cfg || typeof cfg !== "object" || Array.isArray(cfg)) return out;
   sfValidateStates = states && typeof states === "object" && Object.keys(states).length ? states : null;
   sfValidateReg = registry && typeof registry === "object" ? registry : null;
-  if (SF_PHONE_NO.has(tag) && cfg.phone !== undefined) out.push({ path: "phone", msg: "not available on this card (it is never folded into a tile)" });
+  if (SF_PHONE_NO.has(tag) && cfg.phone !== undefined) out.push(sfBad("phone", "val.phone"));
   try {
     let top = []; try { top = (spec.fields ? spec.fields(cfg) : []).slice(); } catch (e) { /* fields may depend on data */ }
     for (const o of spec.objects || []) { if (cfg[o.key] && typeof cfg[o.key] === "object") { try { sfCheckObject(cfg[o.key], o.schema(cfg[o.key]), [], o.key + ".", out); } catch (e) { /* skip */ } } }
     sfCheckObject(cfg, top, (spec.lists || []).map((l) => l.key).concat((spec.objects || []).map((o) => o.key), ["themes"]), "", out);
     sfCheckLists(spec, cfg, "", out);
     if (tag === "sf-robots-card") {
-      const r = cfg.rain; if (r !== undefined && r !== null && r !== "" && !(typeof r === "string" && /^(weather|binary_sensor)\.[a-z0-9_]+$/i.test(r))) out.push({ path: "rain", msg: "must be a weather.* or binary_sensor.* entity, otherwise the rain lock does not work (the mower is NOT protected)" });
-      (Array.isArray(cfg.robots) ? cfg.robots : []).forEach((x, n) => { if (x && typeof x === "object" && x.map !== undefined && x.map !== null && x.map !== "" && !sfRbMapOk(x.map)) out.push({ path: "robots." + n + ".map", msg: "must be a camera.* or image.* entity, otherwise no map is shown" }); });
-      const ro = cfg.read_only; if (ro !== undefined && ro !== true && ro !== false) out.push({ path: "read_only", msg: "use true or false; any other value except false, no, off and 0 turns the card read-only" });
+      const r = cfg.rain; if (r !== undefined && r !== null && r !== "" && !(typeof r === "string" && /^(weather|binary_sensor)\.[a-z0-9_]+$/i.test(r))) out.push(sfBad("rain", "val.rain"));
+      (Array.isArray(cfg.robots) ? cfg.robots : []).forEach((x, n) => { if (x && typeof x === "object" && x.map !== undefined && x.map !== null && x.map !== "" && !sfRbMapOk(x.map)) out.push(sfBad("robots." + n + ".map", "val.map")); });
+      const ro = cfg.read_only; if (ro !== undefined && ro !== true && ro !== false) out.push(sfBad("read_only", "val.readonly"));
     }
   } catch (e) { /* validation must never break a card */ } finally { sfValidateStates = null; sfValidateReg = null; }
   return out.slice(0, 20);

@@ -69,6 +69,7 @@ class SfAlertCard extends SfBase {
         `<div class="big">${title}</div><div>${what}</div>${img}`, "alert");
     }
 
+    if (this._said) { clearTimeout(this._sayT); if (this._liveEl) this._liveEl.textContent = ""; }   // over: nothing left to read
     this._said = "";
     const alarmTxt = !alarmS ? "—" : (Object.assign(Object.create(null), { disarmed: this.t("alert.disarmed"), armed_away: this.t("alert.armed_away"),
       armed_home: this.t("alert.armed_home"), armed_night: this.t("alert.armed_night"), arming: this.t("alert.arming") })[alarmS.state] || this.esc(this.stateText(c.alarm)));

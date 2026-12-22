@@ -87,6 +87,7 @@ class SfBridgeCard extends SfBase {
       @media (max-width: 900px) { .top, .top.nost { grid-template-columns: minmax(0,1fr); gap:14px; } .top.nost .meta { justify-self:start; } }
       .clock { font-family:Orbitron,sans-serif; font-weight:700; font-size:54px; line-height:1; color:var(--sf-strong);
         text-shadow: 0 0 18px rgb(var(--sf-cyan-rgb) / .75), 0 0 2px var(--sf-strong); letter-spacing:.04em; }
+      .clock.h12 { font-size:38px; white-space:nowrap; }   /* "11:34 AM" is twice as long */
       .clock .s { font-size:22px; color:${SF_C.cyan}; margin-left:4px; }
       .date { margin-top:6px; letter-spacing:.144em; text-transform:uppercase; font-size:12px; color:${SF_C.dim}; }
       .status { text-align:center; }
@@ -112,7 +113,7 @@ class SfBridgeCard extends SfBase {
   _isHC(now) {
     const c = this._config, toMin = (x) => { const [h, m] = String(x).split(":").map(Number); return h * 60 + m; };
     const raw = c.hc_windows && c.hc_windows.length ? c.hc_windows : (c.hc_start && c.hc_end ? [{ start: c.hc_start, end: c.hc_end }] : []);
-    const wins = raw.filter((w) => w && w.start && w.end).map((w) => [toMin(w.start) % 1440, toMin(w.end) % 1440 || 1440]).filter(([a, b]) => !isNaN(a) && !isNaN(b));
+    const wins = raw.filter((w) => w && w.start && w.end).map((w) => [toMin(w.start) % 1440, toMin(w.end)]).filter(([a, b]) => !isNaN(a) && !isNaN(b)).map(([a, b]) => [a, b % 1440 || 1440]);
     const inWin = (t) => wins.some(([a, b]) => (a > b ? (t >= a || t < b) : (t >= a && t < b)));
     const t = now.getHours() * 60 + now.getMinutes();
     const price = this.num(c.price), hcp = this.num(c.hc_price);
@@ -295,7 +296,7 @@ class SfBridgeCard extends SfBase {
     return `<div class="hud fill bridge"><div class="floor"></div><div class="horizon"></div>
       <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
       <div class="top ${this.esc(this.layoutKey(this.width))}${status ? "" : " nost"}">
-        <div><div class="clock">${this.esc(this.clock(now))}<span class="s"></span></div>
+        <div><div class="clock${this.h12 ? " h12" : ""}">${this.esc(this.clock(now))}<span class="s"></span></div>
           <div class="date">${this.esc(date)}</div></div>
         ${status ? `<div class="status">${status}</div>` : ""}
         <div class="meta">

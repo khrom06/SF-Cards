@@ -93,6 +93,9 @@ async function sfHomeEnergyReport(hass, states, name) {
     const cost = from.map((m) => id(m.stat_cost) || (states[`${m.stat_energy_from}_cost`] ? `${m.stat_energy_from}_cost` : "")), price = from.map((m) => id(m.entity_energy_price) || (typeof m.number_energy_price === "number" ? m.number_energy_price : null));
     if (from.length && cost.every(Boolean)) rep.cost = one(cost); else if (from.length && price.every((x) => x !== null)) rep.price = one(price);
     const dv = (p && Array.isArray(p.device_consumption) ? p.device_consumption : []).filter((x) => x && SF_EID.test(String(x.stat_consumption || ""))).slice(0, 12);
+    // a home battery (`stat_energy_to`: what it was charged with, `stat_energy_from`: what it gave back), next to a meter or solar panels
+    const bat = src.filter((x) => x.type === "battery"), bi = bat.map((x) => id(x.stat_energy_to)).filter(Boolean), bo = bat.map((x) => id(x.stat_energy_from)).filter(Boolean);
+    if ((from.length || sun.length) && bi.length && bo.length) { rep.battery_in = one(bi); rep.battery_out = one(bo); }
     if (dv.length) rep.devices = dv.map((x) => ({ entity: x.stat_consumption, name: String(x.name || name(x.stat_consumption)) }));
     return rep;
   } catch (err) { return null; }   // Energy dashboard not configured
@@ -105,11 +108,12 @@ async function sfHomeBuild(c, hass) {
   if (c.family === true && typeof customElements !== "undefined") await Promise.race([Promise.all(FAM.map((t) => customElements.whenDefined(t).catch(() => {}))), later(1500)]);
   const tr = (k) => sfTr(sfLang(hass), k), { states, ents, ex, G, LC, reg, want, areas, name } = sfHomeScan(c, hass);
   const common = {}; for (const k of ["theme", "look", "accent", "motion"]) if (typeof c[k] === "string" && c[k]) common[k] = c[k];
+  if (c.motion === false) common.motion = "off";   // YAML reads `off` as false
   const sf = (tag, cfg, grid) => ({ type: `custom:${tag}`, ...common, ...cfg, ...(grid ? { grid_options: grid } : {}) });
   // With `family: true`, the cards of the other SF repositories (SF Heartbeat, Trace, Horizon, Controls, Copilot) are added where they fit,
   // only when they are installed: their tag is looked up, nothing is imported or requested. Off by default, so an existing automatic
   // dashboard never changes on its own when one of them gets installed.
-  const fam = (tag, cfg) => (c.family === true && typeof customElements !== "undefined" && customElements.get(tag) ? { type: "custom:" + tag, ...(common.theme ? { theme: common.theme } : {}), ...cfg } : null);
+  const fam = (tag, cfg) => (c.family === true && typeof customElements !== "undefined" && customElements.get(tag) ? { type: "custom:" + tag, ...common, ...cfg } : null);
   const shown = (dom) => Object.keys(states).filter((id) => id.startsWith(dom + ".") && SF_EID.test(id) && !ex.has(id) && !(ents[id] && (ents[id].hidden || ents[id].entity_category))).sort();
   const head = (text, icon) => ({ type: "heading", heading: text, heading_style: "title", icon });
   const full = { columns: "full" }, roomEx = ex.size ? { exclude: [...ex].filter((x) => SF_EID.test(x)) } : {};
@@ -173,6 +177,8 @@ async function sfHomeBuild(c, hass) {
   {
     const s = [], e = c.energy && typeof c.energy === "object" ? c.energy : {}, flow = {};
     for (const k of ["grid", "solar", "battery_soc", "battery_power"]) if (typeof e[k] === "string" && SF_EID.test(e[k])) flow[k] = e[k];
+    // Nothing given: the power sensors the user chose in the Energy settings (Home Assistant 2025.12 and later), never a guess. `energy: false` = no live flow.
+    if (!Object.keys(flow).length && c.energy !== false) { const p = await sfPrefPowers(hass, states, name); if (p.grid || p.solar) for (const k of ["grid", "solar", "battery_power", "devices"]) if (p[k] && p[k].length) flow[k] = p[k]; }
     if (Object.keys(flow).length) s.push(sec([sf("sf-reactor-card", flow)]));
     let rep = c.report && typeof c.report === "object" ? { ...c.report } : null;
     if (!rep) rep = await sfHomeEnergyReport(hass, states, name);
@@ -205,6 +211,7 @@ async function sfHomeBuild(c, hass) {
   return { ...(typeof c.title === "string" && c.title ? { title: c.title } : {}), views: views.length ? views : [{ title: "SF", cards: [] }] };
 }
 class SfHomeStrategy extends HTMLElement {
+  static async getConfigElement() { return document.createElement("sf-home-editor"); }   // src/45-editor-register.js
   static async generate(config, hass) {
     try { return await sfHomeBuild(config && typeof config === "object" ? config : {}, hass); }
     catch (e) { return { views: [{ title: "SF", cards: [{ type: "markdown", content: `SF Cards, automatic dashboard: ${String((e && e.message) || e).replace(/[<>]/g, "")}` }] }] }; }

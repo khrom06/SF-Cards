@@ -360,6 +360,7 @@ class SfRobotsCard extends SfBase {
     const sent = this._sent || (this._sent = new Map()), tm = this._sentT || (this._sentT = new Map());
     clearTimeout(tm.get(id)); sent.set(id, { st: String(s.state), el, svc: el.dataset.call });
     const row = el.closest(".rb-row");
+    if (this.shadowRoot.activeElement === el) this._refocus = id;   // a disabled button loses the keyboard focus: given back when the robot has answered
     el.disabled = true;   // the pressed button is greyed at once; the state text stays, "Sending…" is a small suffix
     if (row) { row.classList.add("wait"); const sv = row.querySelector(".sv"); if (sv && !sv.querySelector(".snd")) { const x = document.createElement("span"); x.className = "snd"; x.textContent = " · " + this.t("robots.sending"); sv.appendChild(x); } }
     tm.set(id, setTimeout(() => {
@@ -375,6 +376,10 @@ class SfRobotsCard extends SfBase {
     // a held key must never confirm a start: the repeat of Enter on a button would click it again and again
     root.querySelectorAll("[data-confirm]").forEach((el) => el.addEventListener("keydown", (ev) => { if (ev.repeat) ev.preventDefault(); }));
     if (!this._escOn) { this._escOn = true; root.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && this._armed) this._rbDisarm(); }); }   // Escape cancels a pending confirmation
+    if (this._refocus && !(this._sent && this._sent.has(this._refocus))) {
+      const b = root.querySelector(`[data-rb="${CSS.escape(this._refocus)}"]`), free = !document.activeElement || document.activeElement === document.body || document.activeElement === this;
+      this._refocus = null; if (b && free && !root.activeElement) queueMicrotask(() => b.focus({ preventScroll: true }));
+    }
     queueMicrotask(() => this._rbArmUI());   // after the base class re-armed the button
     root.querySelectorAll("[data-r]").forEach((el) => el.addEventListener("click", () => { this._sel = el.dataset.r; this._selUser = true; this._lastHtml = null; this._schedule(); }));
     root.querySelectorAll("[data-tg]").forEach((el) => el.addEventListener("click", () => {

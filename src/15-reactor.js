@@ -71,13 +71,14 @@ class SfReactorCard extends SfBase {
   render() {
     const c = this._config;
     const hasSolar = !!c.solar;
-    const solar = Math.max(0, this.watts(c.solar) ?? 0);
+    // An inverter that is unavailable at night produces 0 W; a sensor that does not exist in Home Assistant is unknown, not 0.
+    const lost = hasSolar && !this.st(c.solar), solar = lost ? null : Math.max(0, this.watts(c.solar) ?? 0);
     const grid = this.watts(c.grid);
     // Optional battery: `battery_power` (W, positive = discharging, `battery_invert: true` for the opposite), `battery_soc` (%).
     // Several batteries: `batteries: [{ soc, power, capacity_kwh }]` → a single node (weighted level, summed power).
     const bat = sfBatAgg(this, { batteries: c.batteries, soc: c.battery_soc, power: c.battery_power, invert: c.battery_invert });
     const hasBat = bat.n > 0, bsoc = bat.soc, bw = bat.power;
-    const home = grid === null ? null : solar + grid + (bw || 0);
+    const home = grid === null || lost ? null : solar + grid + (bw || 0);
     const exporting = grid !== null && grid < -20;
     // Where the battery's charge comes from (measured `battery_from_grid`, or estimated from the grid import / solar production).
     const bsrc = hasBat && bw !== null && bw <= -20 ? sfBatSource(-bw, hasSolar ? solar : null, grid, c.battery_from_grid ? this.watts(c.battery_from_grid) : null) : null;

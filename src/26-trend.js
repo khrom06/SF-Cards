@@ -96,7 +96,8 @@ class SfTrendCard extends SfBase {
         const num = (v) => (v === null || v === undefined ? NaN : Number(v));
         for (const id of ids) {
           const q = (r && Array.isArray(r[id]) ? r[id] : []).map((x) => ({ t: typeof x.start === "number" ? x.start : Date.parse(x.start), v: num(x.mean), lo: num(x.min), hi: num(x.max) })).filter((x) => isFinite(x.t) && isFinite(x.v));
-          out[id] = q.map((x) => [x.t, x.v]); stat[id] = q.length > 0;
+          q.sort((a, b) => a.t - b.t);   // a missing period is a hole, not a straight line (1.6: a day can last 25 hours)
+          const step = hrs > 336 ? 86400000 : 3600000; out[id] = q.flatMap((x, k) => (k && x.t - q[k - 1].t > 1.6 * step ? [[q[k - 1].t + step, null], [x.t, x.v]] : [[x.t, x.v]])); stat[id] = q.length > 0;
           if (q.length) { let lo = Infinity, hi = -Infinity; for (const x of q) { lo = Math.min(lo, isFinite(x.lo) ? x.lo : x.v); hi = Math.max(hi, isFinite(x.hi) ? x.hi : x.v); } ext[id] = [lo, hi]; }   // the curve is the mean, the legend gives the true extremes
         }
       } catch (e) { /* fall back to the history below */ }

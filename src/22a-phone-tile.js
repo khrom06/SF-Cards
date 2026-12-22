@@ -12,7 +12,7 @@
  * Back button, #hash link). The popup gets the card's own configuration without the phone_* keys. Not offered on the cards where a tile
  * would hide what must be seen at once (the full-frame alert) or which are already a launcher / a full screen.
  */
-const SF_PHONE_NO = new Set(["sf-launcher-card", "sf-ns-card", "sf-alert-card"]);
+const SF_PHONE_NO = new Set(["sf-launcher-card", "sf-ns-card", "sf-alert-card", "sf-home"]);
 const SF_PHONE_KEYS = ["phone", "phone_name", "phone_icon"];
 const SF_PHONE_MQ = "(max-width: 767px)";
 // Card -> the launcher summary that reads its configuration, and the tile's icon.
@@ -61,6 +61,7 @@ function sfPhoneTile(card) {
     hash: "sf-" + tag.replace(/^sf-|-card$/g, "") + "-" + (own ? (h >>> 0).toString(36).slice(0, 5) : (h >>> 0).toString(36).slice(-5)), card: inner };
   const L = { tiles: [tile], columns: 1 };
   for (const k of ["theme", "look", "accent", "motion"]) if (typeof c[k] === "string" && c[k]) L[k] = c[k];
+  if (c.motion === false) L.motion = "off";   // YAML reads `off` as false
   return L;
 }
 // Draws the tile in place of the card (called by SfBase._schedule when sfPhoneOn is true).

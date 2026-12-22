@@ -22,7 +22,7 @@
 >
 > ⭐ **Like it? A star on GitHub is the easiest way to help other Home Assistant users find SF Cards.**
 
-> **Too flashy?** Add `look: calm` to a card (in the visual editor: the **Style** field) for the same layout without the glow, scan lines and corner brackets; `sf-look: calm` in your Home Assistant theme does it for every card at once. [Details and accent colours](docs/customization.md#look-and-accent).
+> **Too flashy?** In the visual editor of a card, set **Style** to *Calm*: same layout, without the glow, scan lines and corner brackets. **Movement bothers you, or your wall tablet gets hot?** Set **Animations** to *Off*. [Details, accent colours, and how to set it once for every card](docs/customization.md#look-and-accent).
 
 ## Installation
 
@@ -30,8 +30,8 @@ You need Home Assistant **2024.11 or later** and about two minutes. Home Assista
 
 **With the Marketplace (Home Assistant 2026.11 and later)** — nothing to add by hand, SF Cards is in the default catalogue:
 
-1. Open **Marketplace** in the Home Assistant sidebar.
-2. Search for **SF Cards** and click **Download**.
+1. Open **Settings → Marketplace** and search for **SF Cards**.
+2. Open it and press **Install**.
 3. **Reload your browser** (a hard refresh: Ctrl + Shift + R, or Cmd + Shift + R on a Mac). In the phone app, close and reopen it; if an old version still shows after an update, use **Settings → Companion app → Debugging → Reset frontend cache** (iOS) or the same menu under **Troubleshooting** (Android; the label varies with the app version).
 4. Show something: **Settings → Dashboards → Add dashboard → SF · Home (automatic)** builds a whole dashboard from your areas (its *Lights* and *Covers* views are not in the default list: they are added only on request, [see how](docs/cards.md#automatic-dashboard)); or edit any dashboard, press **Add card** and type **SF** to pick a card ([which one?](#which-card-do-i-need)).
 
@@ -40,9 +40,16 @@ You need Home Assistant **2024.11 or later** and about two minutes. Home Assista
 Updates then show up like any other update in **Settings**.
 
 <details>
+<summary><b>It is not in the list?</b></summary>
+
+In the Marketplace, choose **Add from link** and paste `https://github.com/khrom06/SF-Cards`, category **Dashboard**. The Marketplace may ask you to connect a (free) GitHub account first.
+
+</details>
+
+<details>
 <summary><b>Older Home Assistant: install with HACS</b></summary>
 
-Before 2026.11 there is no Marketplace: install **HACS** first (see [hacs.xyz](https://hacs.xyz)), then follow the same steps, with **HACS** instead of *Marketplace* and *Install* instead of *Download*. If your dashboards are in YAML mode, add the resource yourself (the exact URL is in **Settings → Dashboards → ⋮ → Resources** once installed):
+Before 2026.11 there is no Marketplace: install **HACS** first (see [hacs.xyz](https://hacs.xyz)), then search for **SF Cards** there, press **Download**, and continue at step 3. If your dashboards are in YAML mode, add the resource yourself (the exact URL is in **Settings → Dashboards → ⋮ → Resources** once installed):
 
 ```yaml
 resources:
@@ -55,10 +62,9 @@ resources:
 <details>
 <summary><b>Manual install (no Marketplace, no HACS)</b></summary>
 
-1. **Turn on Advanced mode**: click your name at the bottom of the sidebar, then switch on **Advanced mode**. Without it the **Resources** page of step 3 is hidden.
-2. Download `sf-cards.js` **and the nine `sf-cards-i18n-*.js` files** from the [latest release](https://github.com/khrom06/SF-Cards/releases/latest) (or from [`dist/`](dist)) and put them all in the **`/config/www/`** folder (use the File editor, Samba or SSH add-on). **If `www` does not exist, create it, then restart Home Assistant once**: the folder is only served after a restart. Everything in `/config/www/` is available at the address `/local/…`. The language files are small and only loaded by the people who use that language; without them the cards show English (French and English are inside `sf-cards.js`).
-3. **Settings → Dashboards → ⋮ → Resources → Add resource**: URL `/local/sf-cards.js`, type **JavaScript module**.
-4. Reload your browser (Ctrl + Shift + R), then edit a dashboard → **Add card** → type **SF**.
+1. Download `sf-cards.js` **and the nine `sf-cards-i18n-*.js` files** from the [latest release](https://github.com/khrom06/SF-Cards/releases/latest) (or from [`dist/`](dist)) and put them all in the **`/config/www/`** folder (use the File editor, Samba or SSH add-on). **If `www` does not exist, create it, then restart Home Assistant once**: the folder is only served after a restart. Everything in `/config/www/` is available at the address `/local/…`. The language files are small and only loaded by the people who use that language; without them the cards show English (French and English are inside `sf-cards.js`).
+2. **Settings → Dashboards → ⋮ → Resources → Add resource**: URL `/local/sf-cards.js`, type **JavaScript module**.
+3. Reload your browser (Ctrl + Shift + R), then edit a dashboard → **Add card** → type **SF**.
 
 </details>
 
@@ -67,15 +73,15 @@ resources:
 Most problems come from one of these.
 
 - **A red box says `Custom element doesn't exist: sf-room-card`** (or another `sf-…-card`). The browser has not loaded the card file. Check, in this order:
-  1. **The resource exists.** Open **Settings → Dashboards → ⋮ → Resources** (hidden unless **Advanced mode** is on in your user profile). A line ending in `sf-cards.js` must be there, with the type **JavaScript module** (not *Stylesheet*). Marketplace / HACS installs add it for you (`/hacsfiles/SF-Cards/sf-cards.js`); a manual install needs `/local/sf-cards.js` added by hand. If it is missing, add it.
+  1. **The resource exists.** Open **Settings → Dashboards → ⋮ → Resources**. A line ending in `sf-cards.js` must be there, with the type **JavaScript module** (not *Stylesheet*). Marketplace / HACS installs add it for you (`/hacsfiles/SF-Cards/sf-cards.js`); a manual install needs `/local/sf-cards.js` added by hand. If it is missing, add it.
   2. **The file really is served.** Type the address of the resource after your Home Assistant address (for example `http://homeassistant.local:8123/local/sf-cards.js`) in a new browser tab: you should see JavaScript, not `404: Not Found`. A 404 on a manual install means the file is not in `/config/www/` (see the manual install above).
   3. **Force a reload.** Hard refresh with Ctrl + Shift + R (Cmd + Shift + R on a Mac). The phone app keeps its own cache: **Settings → Companion app → Debugging → Reset frontend cache** (iOS; **Troubleshooting** on Android), or close and reopen the app.
   4. **No `.gz` next to the `.js`.** Home Assistant can serve a `sf-cards.js.gz` found beside `sf-cards.js` instead of the `.js`, so an old compressed copy hides the new version. Delete every `sf-cards*.js.gz` in `/config/www/` (or `/config/www/community/SF-Cards/`) and reload.
 - **The card shows "—" or "no data" everywhere.** The card works, but Home Assistant gave it no value: the examples in this documentation use made-up names such as `sensor.solar_power`, and **your entities have other names**. Pick yours in the visual editor (a name that does not exist is flagged in a banner at the top of the editor). To see the real names: **Settings → Devices & services → Entities**, search, and read the **Entity ID** column. Also check that the entity is not *unavailable* (a device that is offline), and that its state is a real number: a card that needs a number shows "no data" for a date, a time such as `12:30` or a text such as `3 days` (a number followed by a short unit such as `21.5 °C` or `62 %` is fine).
 - **A camera says "offline" or "frozen".** *Offline*: the picture could not be loaded (the camera or its integration is down). *Frozen for N min*: the camera answers but sends no new picture. Check the camera in Home Assistant itself first.
-- **A tile asks "Confirm?" before it switches.** That is intended for locks, alarm panels, valves, garage doors, gates and doors: press it a second time.
+- **A tile asks "Confirm?" before it switches.** That is intended for locks, valves, garage doors, gates and doors: press again within 4 seconds. An alarm panel, or a lock with a code, opens a window where you type the code instead.
 - **A line under a card says "1 entity not found: sensor.x".** The card is set up with an entity that Home Assistant does not have: a typo, an entity that was renamed or deleted, or an example name copied from this documentation. Check the name in **Settings → Devices & services → Entities**, or pick the entity again in the visual editor. The line shows when *every* entity of the card is missing, or, while you edit the dashboard, when only some are; on a card that works it never appears.
-- **The energy flow card is empty.** It needs **power** sensors in **W**, not the Energy dashboard (which stores kWh): see [Which sensors does a card need?](docs/cards.md#which-sensors-does-a-card-need).
+- **The energy flow card is empty.** It needs **power** sensors in **W**, not kWh counters: see [Which sensors does a card need?](docs/cards.md#which-sensors-does-a-card-need).
 - **The card says "Card to complete".** Nothing useful is set up yet. The list under the title says what is missing (for example "at least one room with its thermostat"); open the visual editor (the pencil, then the card) and fill the fields marked with a red bar.
 - **Still stuck?** Ask in [Q&A](https://github.com/khrom06/SF-Cards/discussions/categories/q-a), or open an [issue](https://github.com/khrom06/SF-Cards/issues/new/choose) with your Home Assistant version, your browser and the messages of the browser console (F12 → Console).
 
@@ -96,12 +102,12 @@ Start from what you want to see. Cards added from the card picker **arrive fille
 | See **timers, reminders and the calendar** | <a id="sf-agenda-card"></a>[`sf-agenda-card`](docs/cards.md#sf-agenda-card) — *SF · Agenda* | A calendar or a timer |
 | See **what is playing** and control it | <a id="sf-media-card"></a>[`sf-media-card`](docs/cards.md#sf-media-card) — *SF · Media* | A media player |
 | See a **graph** of temperatures, power or any sensor | <a id="sf-trend-card"></a>[`sf-trend-card`](docs/cards.md#sf-trend-card) — *SF · Trend graph* | Sensors that keep a history |
-| Set the **heating by room** | <a id="sf-climate-card"></a>[`sf-climate-card`](docs/cards.md#sf-climate-card) — *SF · Climate* | Thermostats or air conditioners (`climate`); the ± buttons need one *Number helper* per room |
+| Set the **heating by room** | <a id="sf-climate-card"></a>[`sf-climate-card`](docs/cards.md#sf-climate-card) — *SF · Climate* | Thermostats or air conditioners (`climate`). The ± buttons work right away; a *Number helper* per room is optional |
 | Control **radiators with presets** (eco, comfort…) | <a id="sf-radiators-card"></a>[`sf-radiators-card`](docs/cards.md#sf-radiators-card) — *SF · Radiators* | Heaters with presets, often without a temperature probe |
 | Edit **day / night target temperatures** in one table | <a id="sf-setpoints-card"></a>[`sf-setpoints-card`](docs/cards.md#sf-setpoints-card) — *SF · Target temperatures table* | Advanced: one *Number helper* per temperature |
 | Know **if I should open the windows** | <a id="sf-air-card"></a>[`sf-air-card`](docs/cards.md#sf-air-card) — *SF · Fresh air* | Indoor temperature and humidity sensors, and the outdoor temperature or a `weather` entity |
 | Switch **lights, shutters, scripts, the vacuum** with buttons you group yourself | <a id="sf-controls-card"></a>[`sf-controls-card`](docs/cards.md#sf-controls-card) — the *button panel* card, labelled *SF · Button panel* in the card picker (not the separate [SF Controls](https://github.com/khrom06/SF-Controls) repository) | The entities you want to switch |
-| Watch **solar, grid and home power** live | <a id="sf-energy-flow-card"></a>[`sf-energy-flow-card`](docs/cards.md#sf-energy-flow-card) — *SF · Energy flow* | **Power sensors in W** (solar, grid…). *Not* the Energy dashboard, which stores kWh: [how to find yours](docs/cards.md#which-sensors-does-a-card-need) |
+| Watch **solar, grid and home power** live | <a id="sf-energy-flow-card"></a>[`sf-energy-flow-card`](docs/cards.md#sf-energy-flow-card) — *SF · Energy flow* | **Power sensors in W** (solar, grid…). *Not* kWh counters: [how to find yours](docs/cards.md#which-sensors-does-a-card-need) |
 | Read the **week, month or year** of energy, cost and solar | <a id="sf-report-card"></a>[`sf-report-card`](docs/cards.md#sf-report-card) — *SF · Energy report* | **Energy counters in kWh** — filled in from the Energy dashboard when it is set up (**Settings → Dashboards → Energy**) |
 | Know **which device uses the most** | <a id="sf-ledger-card"></a>[`sf-ledger-card`](docs/cards.md#sf-ledger-card) — *SF · Energy by device* | Per device: an energy sensor (kWh) and a cost sensor; one *Dropdown helper* for the period |
 | See my **solar storage battery** | <a id="sf-battery-card"></a>[`sf-battery-card`](docs/cards.md#sf-battery-card) — *SF · Home battery* | The battery level (%) or power (W) sensor |
@@ -147,6 +153,12 @@ Separate repositories in the same look, each installed on its own from the Marke
 | [SF Controls](https://github.com/khrom06/SF-Controls) | A fan card, a bar gauge card and a to-do card. *Not* the button panel of SF Cards (the [button panel card](docs/cards.md#sf-controls-card), which is inside SF Cards). |
 | [SF Flux](https://github.com/khrom06/SF-Flux) | A blueprint that runs your big loads on your solar surplus (priorities, hysteresis, fail-safe). |
 
+
+## Uninstall
+
+1. Delete the SF cards from your dashboards (and the *SF · Home* dashboard if you added it): a card left behind shows a red box.
+2. **Settings → Marketplace → SF Cards → ⋮ → Remove** (or the same in HACS). If you installed the files by hand, delete `sf-cards.js` and the `sf-cards-i18n-*.js` files from `/config/www/`, and remove the line in **Settings → Dashboards → ⋮ → Resources**.
+3. Reload the browser. The cards keep nothing in Home Assistant; helpers you created for them (**Settings → Devices & services → Helpers**) stay until you delete them.
 
 ## Requirements
 

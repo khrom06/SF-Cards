@@ -58,9 +58,9 @@ __SF.SF_HOOK.tr = (lang, key) => {
     if (/solar/i.test(text(el))) fail(`${tag}: shows solar although no solar entity is configured`);
     el.remove();
   }
-  // 4. Battery card without entity: it must hide itself.
+  // 4. Battery card without entity: it says what is missing (it used to hide itself: an empty card nobody could find).
   { const el = mount("sf-battery-card", {}, "en"); await wait(40);
-    if (getComputedStyle(el).display !== "none") fail("sf-battery-card without entity: should be hidden"); el.remove(); }
+    if (getComputedStyle(el).display === "none" || !/Card to complete/i.test(sr(el).textContent)) fail("sf-battery-card without entity: must say what is missing"); el.remove(); }
   // 5. Launcher: a standard HA card opens through the "card helpers".
   window.loadCardHelpers = async () => ({ createCardElement: (c) => { const d = document.createElement("div"); d.className = "std-" + c.type; d.textContent = "STD " + c.type; return d; } });
   { const el = mount("sf-launcher-card", { tiles: [{ name: "Std", hash: "std", card: { type: "vertical-stack", cards: [] } }] }, "en");
@@ -1615,7 +1615,7 @@ __SF.SF_HOOK.tr = (lang, key) => {
     if (!v1.shadowRoot.querySelector(".hud")) fail("validation: a card with warnings must still render"); v1.remove(); v2.remove();
     // editor banner
     const ed = document.createElement("sf-health-card-editor"); ed.hass = HASS(base, "fr"); ed.setConfig({ title: "x", checkz: [] }); document.body.appendChild(ed); await wait(30);
-    const wb = ed.shadowRoot.querySelector(".warnings"); if (!wb || wb.hidden || !/did you mean 'checks'/.test(wb.textContent)) fail("validation: the editor must show a warning banner for a probable typo"); ed.remove(); }
+    const wb = ed.shadowRoot.querySelector(".warnings"); if (!wb || wb.hidden || !/« checks »/.test(wb.textContent)) fail("validation: the editor must show a warning banner for a probable typo"); ed.remove(); }
   // 5p. Theme tokens in SVG: a var() in a presentation attribute is copied into the inline style (works in every engine) after each render.
   { const el = mount("sf-battery-card", { soc: "sensor.bat_soc", power: "sensor.bat_p" }, "en"); await wait(50);
     const circles = [...el.shadowRoot.querySelectorAll("[stroke],[fill]")].filter((x) => /var\(/.test(x.getAttribute("stroke") || "") || /var\(/.test(x.getAttribute("fill") || ""));
@@ -2000,7 +2000,7 @@ __SF.SF_HOOK.tr = (lang, key) => {
         const fn = got("sf-fan-card").map((x) => x.entity); if (fn.join() !== "fan.ceiling") fail(`family: one fan card per visible fan: ${fn}`);
         if (got("sf-todo-card").map((x) => x.entity).join() !== "todo.shopping") fail("family: to-do card on the home view");
         const off = await Strat.generate({ family: false }, hF); if (collect(off, (x) => typeof x.type === "string" && tags.includes(x.type.slice(7))).length) fail("family: family: false leaves them out");
-        const th = await Strat.generate({ family: true, theme: "light", look: "calm" }, hF), hb = collect(th, (x) => x.type === "custom:sf-heartbeat-card")[0]; if (!hb || hb.theme !== "light" || "look" in hb) fail("family: only the theme is passed on");
+        const th = await Strat.generate({ family: true, theme: "light", look: "calm" }, hF), hb = collect(th, (x) => x.type === "custom:sf-heartbeat-card")[0]; if (!hb || hb.theme !== "light" || hb.look !== "calm") fail("family: the theme and the look are passed on");
       }
       for (const bad of [[null, null], [undefined, {}], ["x", { states: {} }], [{ areas: 5, views: 7, energy: "x", report: [] }, { states: { "light.a": { state: "on", attributes: {} } }, callWS: async () => { throw new Error("no energy"); } }], [{}, { states: null, areas: null }]]) {
         try { const r = await Strat.generate(bad[0], bad[1]); if (!r || !Array.isArray(r.views) || !r.views.length) fail("strategy: must always return at least one view"); } catch (err) { fail("strategy: generate() threw: " + err.message); } }

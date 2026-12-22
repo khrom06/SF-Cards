@@ -74,7 +74,9 @@ class SfClimateCard extends SfBase {
   // The dial's range: `min` / `max` as written; otherwise 15-30 °C, or 60-86 °F in a house in °F.
   _range() {
     const c = this._config, raw = this._sfRaw || {}, set = (k) => raw[k] !== undefined && raw[k] !== null && raw[k] !== "";
-    return this.homeF && !set("min") && !set("max") ? [60, 86] : [c.min, c.max];
+    if (!this.homeF) return [c.min, c.max];
+    const lo = set("min") && Number(raw.min) < 86 ? Number(raw.min) : 60, hi = set("max") && Number(raw.max) > lo ? Number(raw.max) : Math.max(86, lo + 10);
+    return set("min") && set("max") ? [c.min, c.max] : [lo, hi];
   }
   // The setpoint of a room: { v, txt, id, dec, inc }. `target` (an input_number, or a number entity) when there is one; otherwise the thermostat's own temperature.
   _setpoint(r, cl, dead) {
