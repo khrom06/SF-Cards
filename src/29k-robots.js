@@ -375,10 +375,11 @@ class SfRobotsCard extends SfBase {
     const root = this.shadowRoot;
     // a held key must never confirm a start: the repeat of Enter on a button would click it again and again
     root.querySelectorAll("[data-confirm]").forEach((el) => el.addEventListener("keydown", (ev) => { if (ev.repeat) ev.preventDefault(); }));
+    if (!this._escOn) root.addEventListener("focusin", (ev) => { if (this._refocus && ev.target.dataset.rb !== this._refocus) this._refocus = null; });   // the user went to another button: the focus is theirs
     if (!this._escOn) { this._escOn = true; root.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && this._armed) this._rbDisarm(); }); }   // Escape cancels a pending confirmation
     if (this._refocus && !(this._sent && this._sent.has(this._refocus))) {
       const b = root.querySelector(`[data-rb="${CSS.escape(this._refocus)}"]`), free = !document.activeElement || document.activeElement === document.body || document.activeElement === this;
-      this._refocus = null; if (b && free) queueMicrotask(() => { if (!root.activeElement) b.focus({ preventScroll: true }); });   // after the base class gave the focus back to the button the user moved to
+      const id = this._refocus; queueMicrotask(() => { if (this._refocus !== id) return; this._refocus = null; if (b && free && !root.activeElement) b.focus({ preventScroll: true }); });   // after the base class gave the focus back to the button the user moved to
     }
     queueMicrotask(() => this._rbArmUI());   // after the base class re-armed the button
     root.querySelectorAll("[data-r]").forEach((el) => el.addEventListener("click", () => { this._sel = el.dataset.r; this._selUser = true; this._lastHtml = null; this._schedule(); }));
