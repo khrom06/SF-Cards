@@ -26,5 +26,5 @@ const SF_HOME_SPEC = {
   objects: [{ key: "energy", title: "home.ed_energy", schema: () => [sfE("grid", "sensor"), sfE("solar", "sensor")] }],
 };
 if (!customElements.get("sf-home-editor")) customElements.define("sf-home-editor", class extends SfEditorBase {
-  get spec() { return this._config && this._config.energy === false ? { ...SF_HOME_SPEC, objects: [] } : SF_HOME_SPEC; }   // `energy: false` (no live flow) stays as written
+  get spec() { return this._config && sfNoFlow(this._config.energy) ? { ...SF_HOME_SPEC, objects: [] } : SF_HOME_SPEC; }   // `energy: false` (no live flow) stays as written
 });

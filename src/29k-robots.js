@@ -378,7 +378,7 @@ class SfRobotsCard extends SfBase {
     if (!this._escOn) { this._escOn = true; root.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && this._armed) this._rbDisarm(); }); }   // Escape cancels a pending confirmation
     if (this._refocus && !(this._sent && this._sent.has(this._refocus))) {
       const b = root.querySelector(`[data-rb="${CSS.escape(this._refocus)}"]`), free = !document.activeElement || document.activeElement === document.body || document.activeElement === this;
-      this._refocus = null; if (b && free && !root.activeElement) queueMicrotask(() => b.focus({ preventScroll: true }));
+      this._refocus = null; if (b && free) queueMicrotask(() => { if (!root.activeElement) b.focus({ preventScroll: true }); });   // after the base class gave the focus back to the button the user moved to
     }
     queueMicrotask(() => this._rbArmUI());   // after the base class re-armed the button
     root.querySelectorAll("[data-r]").forEach((el) => el.addEventListener("click", () => { this._sel = el.dataset.r; this._selUser = true; this._lastHtml = null; this._schedule(); }));

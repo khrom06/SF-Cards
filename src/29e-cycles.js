@@ -142,6 +142,7 @@ class SfCyclesCard extends SfBase {
       .wv .wl { fill:none; stroke-width:1.4; vector-effect:non-scaling-stroke; stroke-linejoin:round; }
       .wv .wa { stroke:none; opacity:.16; }
       .wk { grid-column:1 / -1; display:flex; justify-content:space-between; gap:8px; font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:${SF_C.dim}; padding-top:8px; border-top:1px dashed rgb(from currentColor r g b / .2); }
+      .wk b, .big, .big i.sb { direction:ltr; unicode-bidi:isolate; } :host([dir="rtl"]) .big { text-align:right; }
       .wk b { font-family:Orbitron,sans-serif; letter-spacing:.02em; text-transform:none; color:var(--sf-text); font-weight:500; }
       .empty { color:${SF_C.dim}; font-size:12px; }`;
   }

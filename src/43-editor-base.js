@@ -124,7 +124,9 @@ class SfEditorBase extends HTMLElement {
     // The original objects are kept for good: "__yaml" is only ever what the drop-down shows, it is never written into the configuration (choosing it again after another
     // choice gives the object back).
     const orig = {}; for (const k of ["tap_action", "hold_action"]) if (data[k] && typeof data[k] === "object" && !Array.isArray(data[k])) orig[k] = data[k];
-    const shown = () => { const o = { ...data }; for (const k of Object.keys(orig)) if (data[k] && typeof data[k] === "object") o[k] = "__yaml"; return Object.keys(orig).length ? o : data; };
+    // Leak and door sensors written as `{ entity, name }`: the picker shows the entities, and each object is given back with its name as long as its entity is in the list.
+    const named = (x) => !!x && typeof x === "object" && typeof x.entity === "string", withNames = ["leaks", "doors"].filter((k) => Array.isArray(data[k]) && data[k].some(named)), kept = {}; for (const k of withNames) kept[k] = data[k].filter(named);
+    const shown = () => { const o = { ...data }; for (const k of Object.keys(orig)) if (data[k] && typeof data[k] === "object") o[k] = "__yaml"; return Object.keys(orig).length || withNames.length ? (withNames.forEach((k) => { if (Array.isArray(o[k])) o[k] = o[k].map((x) => (named(x) ? x.entity : x)); }), o) : data; };
     f.data = shown();
     f.schema = this._trSchema(schemaFn(data));
     f.computeLabel = (s) => this._t(labels[s.name] ?? s.name);
@@ -135,6 +137,7 @@ class SfEditorBase extends HTMLElement {
       ev.stopPropagation();
       const v = { ...(ev.detail.value || {}) };
       for (const k of ["tap_action", "hold_action"]) if (v[k] === "__yaml") { if (orig[k]) v[k] = orig[k]; else delete v[k]; }
+      for (const k of withNames) if (Array.isArray(v[k])) v[k] = v[k].map((x) => kept[k].find((y) => y.entity === x) || x);
       for (const k of Object.keys(data)) if (!(k in v)) delete data[k];
       Object.assign(data, v);
       if (data._device) {   // "Fill from a device" field: we fill the empty fields, then forget the choice

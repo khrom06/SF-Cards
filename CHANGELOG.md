@@ -12,7 +12,7 @@ If you have several electricity meters, check the prices of the energy report.
 
 ### Added
 - **No animation**: a new choice in the visual editor of every card (**Animations** → *Off*), for a wall tablet that heats up, or if movement bothers you.
-- **The automatic dashboard has a visual editor**: rooms, pages, style and colours, without YAML. It also shows the live energy flow by itself when your Energy dashboard has power sensors (Home Assistant 2025.12 and later). You do not want it? Write `energy: false`.
+- **The automatic dashboard has a visual editor**: rooms, pages, style and colours, without YAML. It also shows the live energy flow by itself when your Energy dashboard has power sensors (Home Assistant 2025.12 and later) and a single meter, solar system and battery. You do not want it? Write `energy: false`.
 - **Energy report**: a home battery is part of the balance (`battery_in`, `battery_out`), and you can add your monthly subscription to the cost (`monthly_fee`).
 - **Suggested cards** (Home Assistant 2026.6 and later): pick a thermostat, a robot, a camera or a temperature in the card picker, and the SF card made for it is proposed.
 - The editor tells mistakes in your language, and has fields for options that only existed in YAML: text of the banner, order of the wall tablet's blocks, name and mode of the charger.
@@ -31,6 +31,7 @@ If you have several electricity meters, check the prices of the energy report.
 - **Climate**: a room without `target` shows and sets the thermostat's own temperature. An unavailable thermostat says so.
 - 120 V homes are no longer in alert. Off-peak hours that cross midnight, or follow each other, are right. W, kW, Wh, kWh and prices in cents are converted, and your own currency is shown.
 - A solar sensor that does not exist shows "—", not 0 W.
+- Alert card and banner: a leak or door sensor written with a `name` shows that name.
 - Home battery card: with nothing set, it says what is missing. It used to be invisible.
 - **Curves**: a short peak stays visible, and a period without data is a hole.
 
@@ -42,7 +43,7 @@ If you have several electricity meters, check the prices of the energy report.
 - Dates and times follow the 12 h / 24 h and number format of your user profile.
 - Automatic dashboard: an excluded area is excluded everywhere, every leak sensor is listed, and the dashboard opens even when the Energy settings do not answer.
 - What does not answer is easier to read, enlarged text no longer overlaps on the energy card, and the close button of a popup is bigger.
-- Agenda: the calendar that does not answer is named. Upkeep: a date without a time is no longer one day off in some countries. Phone view: two rooms without a name no longer open the same page. Arabic: minus signs and durations.
+- Agenda: the calendar that does not answer is named. Upkeep: a date without a time is no longer one day off in some countries. Phone view: two rooms without a name no longer open the same page. Arabic: minus signs, durations and units. Wall tablet: shorter labels where the button was too narrow (German, Polish, Russian).
 
 ## [1.37.0] - 2026-12-21
 **Easier for newcomers: cards that fill themselves in from your real sensors, plain-language editors, bigger text and bigger buttons.**

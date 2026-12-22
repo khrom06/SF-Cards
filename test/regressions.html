@@ -386,6 +386,37 @@ test("upkeep: the question about a reset date survives an update of the card", a
   const st = { "input_datetime.d": S("2020-01-01", { has_date: true, has_time: false }) }, { h, calls } = spy(st), el = await mount("sf-upkeep-card", { items: [{ name: "Descale", entity: "input_datetime.d", every_days: 30, reset: "input_datetime.d" }] }, h), b = () => sr(el).querySelector("[data-confirm]");
   if (!b()) return fail("test setup: no reset button"); b().click(); await wait(1300); el._lastHtml = null; el.hass = h; el._schedule(); await wait(60); b().click(); await wait(30); eq("one reset sent", calls.length, 1); el.remove();
 });
+test("robots: the focus is not taken from another button of the same card when the robot answers", async () => {
+  const mk = (s) => spy({ "vacuum.a": S(s, { supported_features: 8192 | 4 | 16 | 8 }), "vacuum.b": S("docked", { supported_features: 8192 | 4 | 16 | 8 }) }).h, el = await mount("sf-robots-card", { robots: [{ entity: "vacuum.a" }, { entity: "vacuum.b" }] }, mk("cleaning")), b = sr(el).querySelector("[data-rb]");
+  b.focus(); b.click(); await wait(60); const other = [...sr(el).querySelectorAll("button,[role=button],[tabindex='0']")].filter((n) => !n.dataset.rb).pop(); if (!other) return fail("test setup"); other.focus(); const k = sr(el).activeElement && sr(el).activeElement.outerHTML.slice(0, 60);
+  el.hass = mk("paused"); await wait(300); const f = sr(el).activeElement; if (!f || f.dataset.rb || f.outerHTML.slice(0, 60) !== k) fail("the focus moved to " + (f && f.outerHTML.slice(0, 90)) + " from " + k); el.remove();
+});
+test("automatic dashboard: no live flow rather than a wrong one when a source is missing or doubled", async () => {
+  const P = (v) => S(v, { device_class: "power", unit_of_measurement: "W" }), st = { "sensor.p1": P("100"), "sensor.p2": P("700"), "sensor.s1": P("1000"), "sensor.s2": P("3000") };
+  for (const [why, src, want] of [["one of each", [{ type: "grid", stat_rate: "sensor.p1" }, { type: "solar", stat_rate: "sensor.s1" }], 1], ["two meters", [{ type: "grid", stat_rate: "sensor.p1" }, { type: "grid", stat_rate: "sensor.p2" }], 0], ["two solar", [{ type: "grid", stat_rate: "sensor.p1" }, { type: "solar", stat_rate: "sensor.s1" }, { type: "solar", stat_rate: "sensor.s2" }], 0], ["solar without power", [{ type: "grid", stat_rate: "sensor.p1" }, { type: "solar", stat_energy_from: "sensor.x" }], 0]])
+    eq(why, cardsOf(await DASH({}, { energy_sources: src, device_consumption: [] }, st), "custom:sf-reactor-card").length, want);
+  eq("energy: \"off\"", cardsOf(await DASH({ energy: "off" }, { energy_sources: [{ type: "grid", stat_rate: "sensor.p1" }], device_consumption: [] }, st), "custom:sf-reactor-card").length, 0);
+  const g = await GEN([{ type: "grid", stat_energy_from: "sensor.hc", stat_energy_to: "sensor.s" }, { type: "battery", stat_energy_from: "sensor.bo", stat_energy_to: "sensor.bi" }], EN); eq("battery without solar: what is sold is known", g && g.export, "sensor.s");
+});
+test("report: a battery charged from the grid does not make solar", async () => {
+  const el = await mount("sf-report-card", { grid: "sensor.g", solar: "sensor.s", battery_in: "sensor.i", battery_out: "sensor.o" }, { ...HASS({ "sensor.g": U(1, "kWh"), "sensor.s": U(0, "kWh"), "sensor.i": U(1, "kWh"), "sensor.o": U(1, "kWh") }, "en"), callWS: async (m) => { const r = {}, a = Date.parse(m.start_time); for (const id of m.statistic_ids || []) { r[id] = []; for (let d = new Date(a), i = 0; d < Date.now() && i < 40; i++) { const nx = new Date(d); nx.setDate(nx.getDate() + 1); r[id].push({ start: +d, end: +nx, change: { "sensor.g": i % 2 ? 10 : 20, "sensor.s": 0, "sensor.i": i % 2 ? 0 : 10, "sensor.o": i % 2 ? 9 : 0 }[id] }); d = nx; } } return r; } }); await wait(150);
+  if (!/Self-sufficiency\s*0\s?%/i.test(text(el)) && !/\b0\s?%\s*Self-sufficiency/i.test(text(el))) fail("self-sufficiency should be 0 %: " + text(el).slice(0, 300)); el.remove();
+});
+test("report: the monthly fee starts with the first month that has data", async () => {
+  const el = await mount("sf-report-card", { grid: "sensor.hc", price: 0.2, monthly_fee: 20, period: "year", currency: "€" }, { ...HASS(EN, "en"), callWS: async (m) => { const now = new Date(), r = {}; for (const id of m.statistic_ids || []) r[id] = [2, 1, 0].map((k) => { const s = new Date(now.getFullYear(), now.getMonth() - k, 1), e = new Date(now.getFullYear(), now.getMonth() - k + 1, 1); return { start: +s, end: +e, change: 100 }; }); return r; } }); await wait(150);
+  if (!/120\.00 €|120 €/.test(text(el))) fail("3 months x (100 x 0.2 + 20) = 120 €: " + text(el).slice(0, 300)); el.remove();
+});
+test("alert and banner: a sensor written with a name keeps it, on the card and in the editor; an unreadable entry does not blank the card", async () => {
+  const lk = [{ entity: "binary_sensor.l", name: "Kitchen sink" }], h = HASS({ "binary_sensor.l": S("on", { device_class: "moisture" }) }, "en");
+  let el = await mount("sf-alert-card", { leaks: lk }, h); await wait(100); if (!/Kitchen sink/i.test(text(el))) fail("name lost: " + text(el).slice(0, 120)); el.remove();
+  el = await mount("sf-alert-card", { leaks: [{ name: "x" }, "binary_sensor.l"] }, h); await wait(100); if (!/leak/i.test(text(el))) fail("blank card"); el.remove();
+  for (const tag of ["sf-alert-card", "sf-bridge-card"]) { const ed = document.createElement(tag + "-editor"); document.body.appendChild(ed); ed.hass = h; ed.setConfig({ type: "custom:" + tag, leaks: lk }); await wait(80); const f = [...(ed.shadowRoot || ed).querySelectorAll("ha-form")].find((x) => x.data && x.data.leaks);
+    eq(tag + " picker", f && f.data.leaks, ["binary_sensor.l"]); if (/object Object/.test((ed.shadowRoot || ed).textContent)) fail(tag + ": [object Object] in the editor"); let out = null; ed.addEventListener("config-changed", (e) => { out = e.detail.config; });
+    if (f) f.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...f.data, leaks: ["binary_sensor.l", "binary_sensor.m"] } } })); await wait(400); eq(tag + " saved", out && out.leaks, [lk[0], "binary_sensor.m"]); ed.remove(); }
+});
+test("climate in °F: a minimum above 86 (a spa) is followed", async () => {
+  const el = document.createElement("sf-climate-card"); el.setConfig({ min: 90, rooms: [{ name: "Spa", climate: "climate.s" }] }); el.hass = { ...HASS({ "climate.s": S("heat", { current_temperature: 100, temperature: 102 }) }, "en"), config: { unit_system: { temperature: "°F" } } }; document.body.appendChild(el); await wait(60); eq("range", el._range(), [90, 100]); el.remove();
+});
 test("robots: after Pause, the keyboard focus comes back on the main button once the robot has answered", async () => {
   const mk = (s) => spy({ "vacuum.a": S(s, { supported_features: 8192 | 4 | 16 | 8 }) }).h, el = await mount("sf-robots-card", { robots: [{ entity: "vacuum.a" }] }, mk("cleaning")), b = sr(el).querySelector("[data-rb]"); if (!b) return fail("test setup");
   b.focus(); b.click(); await wait(30); el.hass = { ...mk("cleaning") }; await wait(40); el.hass = mk("paused"); await wait(60); const a = sr(el).activeElement; if (!a || !a.dataset.rb) fail("focus lost: " + (a && a.outerHTML)); el.remove();

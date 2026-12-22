@@ -73,11 +73,12 @@ function sfHomeScan(c, hass) {
   const name = (id) => sfEntityName(hass, id, id.split(".")[1].replace(/_/g, " "));
   return { states, ents, ex, G, LC, reg, want, areas, name };
 }
+const sfNoFlow = (e) => e === false || (typeof e === "string" && ["off", "false", "no", "none"].includes(e.trim().toLowerCase()));   // `energy: false`, or "off" in quotes: no live flow
 // The energy counters of the Energy dashboard settings, in the sf-report-card shape (null when the Energy dashboard is not configured).
 async function sfHomeEnergyReport(hass, states, name) {
   if (!hass || !hass.callWS) return null;
   try {
-    const p = await Promise.race([hass.callWS({ type: "energy/get_prefs" }), new Promise((r, no) => setTimeout(() => no(new Error("no answer")), 4000))]), src = (p && Array.isArray(p.energy_sources) ? p.energy_sources : []).filter((x) => x && typeof x === "object");
+    const p = await sfStubPrefs(hass), src = (p && Array.isArray(p.energy_sources) ? p.energy_sources : []).filter((x) => x && typeof x === "object");
     const L = (x) => (Array.isArray(x) ? x : []).filter((i) => i && typeof i === "object"), id = (x) => (typeof x === "string" && x ? x : ""), one = (a) => (a.length > 1 ? a : a[0]);
     // Home Assistant 2026.3 and later: one "grid" source per meter, its counters on the source itself. Before: a single "grid" source with the lists flow_from / flow_to.
     const from = [], to = [], sun = [];
@@ -88,7 +89,8 @@ async function sfHomeEnergyReport(hass, states, name) {
     for (const x of src) if (x.type === "solar" && id(x.stat_energy_from) && !sun.includes(x.stat_energy_from)) sun.push(x.stat_energy_from);
     const rep = {};
     if (from.length) rep.grid = one(from.map((m) => m.stat_energy_from));
-    if (sun.length) { rep.solar = one(sun); if (to.length) rep.export = one(to); }
+    if (sun.length) rep.solar = one(sun);
+    if (to.length && (sun.length || src.some((x) => x.type === "battery"))) rep.export = one(to);
     // with a price, Home Assistant keeps the cost in a counter named after the energy sensor. Every meter needs a cost (or every meter a price): a total that leaves one out would be wrong.
     const cost = from.map((m) => id(m.stat_cost) || (states[`${m.stat_energy_from}_cost`] ? `${m.stat_energy_from}_cost` : "")), price = from.map((m) => id(m.entity_energy_price) || (typeof m.number_energy_price === "number" ? m.number_energy_price : null));
     if (from.length && cost.every(Boolean)) rep.cost = one(cost); else if (from.length && price.every((x) => x !== null)) rep.price = one(price);
@@ -178,7 +180,7 @@ async function sfHomeBuild(c, hass) {
     const s = [], e = c.energy && typeof c.energy === "object" ? c.energy : {}, flow = {};
     for (const k of ["grid", "solar", "battery_soc", "battery_power"]) if (typeof e[k] === "string" && SF_EID.test(e[k])) flow[k] = e[k];
     // Nothing given: the power sensors the user chose in the Energy settings (Home Assistant 2025.12 and later), never a guess. `energy: false` = no live flow.
-    if (!Object.keys(flow).length && c.energy !== false) { const p = await sfPrefPowers(hass, states, name); if (p.grid || p.solar) for (const k of ["grid", "solar", "battery_power", "devices"]) if (p[k] && p[k].length) flow[k] = p[k]; }
+    if (!Object.keys(flow).length && !sfNoFlow(c.energy)) { const p = await sfPrefPowers(hass, states, name); if (p.whole && (p.grid || p.solar)) for (const k of ["grid", "solar", "battery_power", "devices"]) if (p[k] && p[k].length) flow[k] = p[k]; }
     if (Object.keys(flow).length) s.push(sec([sf("sf-reactor-card", flow)]));
     let rep = c.report && typeof c.report === "object" ? { ...c.report } : null;
     if (!rep) rep = await sfHomeEnergyReport(hass, states, name);

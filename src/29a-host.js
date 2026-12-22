@@ -78,11 +78,12 @@ class SfHostCard extends SfBase {
       .g .mid { position:absolute; inset:0; display:grid; place-content:center; text-align:center; pointer-events:none; }
       .g .mid b { font-family:Orbitron,sans-serif; font-weight:700; font-size:clamp(18px, 3.4vw, 26px); color:var(--sf-strong); text-shadow:0 0 10px var(--sf-halo); }
       .g .mid b i { font-style:normal; font-size:.5em; opacity:.7; margin-left:1px; }
-      .g .mid span { font-size:12px; letter-spacing:.132em; color:${SF_C.dim}; text-transform:uppercase; margin-top:2px; }
+      .g .mid span { font-size:12px; letter-spacing:0; color:${SF_C.dim}; text-transform:uppercase; margin-top:2px; }
       .g .chips { display:flex; justify-content:center; flex-wrap:wrap; gap:4px; margin-top:4px; min-height:18px; }
       .chip { font-size:12px; padding:1px 8px; border-radius:10px; border:1px solid currentColor; background:rgb(var(--sf-fg-rgb) / .03); }
       .bars { display:grid; gap:9px; margin-top:12px; }
       .bar .top { display:flex; justify-content:space-between; align-items:baseline; font-size:12px; letter-spacing:.084em; text-transform:uppercase; color:${SF_C.dim}; margin-bottom:4px; }
+      .bar .top b, .bar .top small, .net .rw b { unicode-bidi:isolate; } .bar .top b, .net .rw b { direction:ltr; }
       .bar .top b { font-family:Orbitron,sans-serif; font-weight:500; letter-spacing:.04em; font-size:12px; color:var(--sf-strong); text-transform:none; }
       .bar .top small { font-size:12px; letter-spacing:.04em; text-transform:none; margin-left:6px; color:${SF_C.dim}; }
       .bar .tr { height:7px; border-radius:4px; background:rgb(var(--sf-fg-rgb) / .08); overflow:hidden; }
@@ -131,7 +132,7 @@ class SfHostCard extends SfBase {
     const up = c.uptime ? this._up(c.uptime) : null, rx = off ? null : this._kbps(c.net_rx), tx = off ? null : this._kbps(c.net_tx);
     const bars = [
       c.gpu_vram && this._bar("VRAM", c.gpu_vram, "var(--sf-auto)", "", off),
-      c.disk && this._bar(this.t("host.disk"), c.disk, SF_C.cyan, c.disk_free && this.num(c.disk_free) !== null ? this.t("host.free", { v: `${this.nf(this.num(c.disk_free), 0)} ${this.unit(c.disk_free) || "GB"}` }) : "", off),
+      c.disk && this._bar(this.t("host.disk"), c.disk, SF_C.cyan, c.disk_free && this.num(c.disk_free) !== null ? this.t("host.free", { v: `\u2068${this.nf(this.num(c.disk_free), 0)} ${this.unit(c.disk_free) || "GB"}\u2069` }) : "", off),
       c.swap && this._bar("Swap", c.swap, SF_C.amber, "", off),
     ].filter(Boolean);
     let net = "";

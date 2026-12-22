@@ -75,7 +75,7 @@ class SfClimateCard extends SfBase {
   _range() {
     const c = this._config, raw = this._sfRaw || {}, set = (k) => raw[k] !== undefined && raw[k] !== null && raw[k] !== "";
     if (!this.homeF) return [c.min, c.max];
-    const lo = set("min") && Number(raw.min) < 86 ? Number(raw.min) : 60, hi = set("max") && Number(raw.max) > lo ? Number(raw.max) : Math.max(86, lo + 10);
+    const lo = set("min") && isFinite(Number(raw.min)) ? Number(raw.min) : 60, hi = set("max") && Number(raw.max) > lo ? Number(raw.max) : Math.max(86, lo + 10);
     return set("min") && set("max") ? [c.min, c.max] : [lo, hi];
   }
   // The setpoint of a room: { v, txt, id, dec, inc }. `target` (an input_number, or a number entity) when there is one; otherwise the thermostat's own temperature.

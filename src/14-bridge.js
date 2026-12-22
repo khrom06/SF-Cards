@@ -144,7 +144,7 @@ class SfBridgeCard extends SfBase {
   }
   // Text of an unrecognised state: "name · state: X".
   _odd(name, id) { return sfBridgeCap(name) + " · " + sfBridgeCap(this.t("common.state_s", { s: this.st(id).state })); }
-  _name(id) { return this.entityName(id); }
+  _name(id) { return (Object.prototype.hasOwnProperty.call(this._config._names || {}, id) && this._config._names[id]) || this.entityName(id); }
   /*
    * One entry of `checks`: null when it was evaluated and is normal, else [tone, text, entity]. The verdict is the shared engine's (sfCheckEval); the banner
    * only prepares the check for it (trimmed texts, YAML booleans, strict numbers) and never counts as OK what was not really compared: an entry without

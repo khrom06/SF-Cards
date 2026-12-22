@@ -250,6 +250,18 @@ const settle = () => wait(200);
       }
     }
 
+    // 7. Texts that did not fit, numbers in Arabic, and greys that were too pale to read.
+    { const left = (n, word) => { const t = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); for (let x; (x = t.nextNode());) { const i = x.data.indexOf(word); if (i >= 0) { const r = document.createRange(); r.setStart(x, i); r.setEnd(x, i + word.length); return r.getBoundingClientRect().left; } } return NaN; };
+      for (const lang of ["de", "ru", "fr", "pl"]) { const c = cell(480, 480), el = mount(c, "sf-ns-card", FULL["sf-ns-card"], lang); await settle(); el.shadowRoot.querySelector(".ns").style.setProperty("--u", "4.8px"); await wait(50); for (const n of el.shadowRoot.querySelectorAll(".btns .btn span")) if (n.scrollWidth > n.clientWidth + 1) lfail(`sf-ns-card ${lang}: the button "${n.textContent}" is cut (${n.scrollWidth} > ${n.clientWidth})`); c.remove(); }
+      for (const lang of ["de", "fr"]) { const c = cell(380), el = mount(c, "sf-host-card", { ...FULL["sf-host-card"], ram: "sensor.h_vram" }, lang); await settle(); for (const n of el.shadowRoot.querySelectorAll(".g .mid span")) { const w = n.getBoundingClientRect().width, d = n.closest(".dial").getBoundingClientRect().width; if (w > d * 0.66) lfail(`sf-host-card ${lang}: "${n.textContent}" is written over the ring (${Math.round(w)} of ${Math.round(d)} px)`); } c.remove(); }
+      states["sensor.rtl_pct"] = { state: "21", attributes: { unit_of_measurement: "%" } }; states["sensor.rtl_free"] = { state: "417", attributes: { unit_of_measurement: "GB" } };
+      { const c = cell(380), el = mount(c, "sf-host-card", { cpu: "sensor.rtl_pct", disk: "sensor.rtl_pct", disk_free: "sensor.rtl_free" }, "ar"); await settle(); const b = el.shadowRoot.querySelector(".bars .top"); if (!(left(b.querySelector("b"), "21") < left(b.querySelector("b"), "%"))) lfail("sf-host-card ar: 21 % is written backwards"); if (!(left(b.querySelector("small"), "417") < left(b.querySelector("small"), "GB"))) lfail("sf-host-card ar: 417 GB is written backwards"); c.remove(); }
+      { const c = cell(380), el = mount(c, "sf-cycles-card", FULL["sf-cycles-card"], "ar"); await settle(); const b = [...el.shadowRoot.querySelectorAll(".wk b")].find((n) => /kWh/.test(n.textContent)); if (!b || !(left(b, b.textContent.split(" ")[0]) < left(b, "kWh"))) lfail("sf-cycles-card ar: the energy is written backwards"); c.remove(); }
+      const lum = (v) => { const [r, g, b] = v.match(/[\d.]+/g).map(Number).map((x) => ((x /= 255) <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; }, probe = (el, col) => { const p = document.createElement("i"); p.style.color = col; el.shadowRoot.appendChild(p); const v = getComputedStyle(p).color; p.remove(); return v; };
+      states["assist_satellite.rest"] = { state: "idle", attributes: {} }; states["automation.sleeping"] = { state: "off", attributes: { id: "z", friendly_name: "Sleeping" } };
+      for (const [tag, cfg, sel] of [["sf-assistant-card", { state: "assist_satellite.rest" }, ".ph"], ["sf-automations-card", {}, ".ls .it .tg"]]) { const c = cell(380), el = mount(c, tag, cfg); await settle(); const bg = lum(probe(el, "var(--sf-bg1)"));
+        const n = [...el.shadowRoot.querySelectorAll(sel)].pop(), k = n ? (Math.max(lum(getComputedStyle(n).color), bg) + 0.05) / (Math.min(lum(getComputedStyle(n).color), bg) + 0.05) : 0; if (k < 4.5) lfail(`${tag}: "${n && n.firstChild.textContent}" is too pale (contrast ${k.toFixed(2)}, 4.5 needed)`); c.remove(); } }
+
     await stepperRows("mouse");
     for (const e of window.__errors) lfail(`JavaScript error: ${e}`);
   } catch (e) { lfail(`the test crashed: ${e && e.stack || e}`); }

@@ -40,7 +40,7 @@ class SfAlertCard extends SfBase {
         border-radius:6px; cursor:pointer; }
       .sim:hover { color:${SF_C.cyan}; border-color:${SF_C.cyan}; }`;
   }
-  _name(id) { return this.esc(this.entityName(id).slice(0, 120)); }
+  _name(id) { return this.esc(String((Object.prototype.hasOwnProperty.call(this._config._names || {}, id) && this._config._names[id]) || this.entityName(id)).slice(0, 120)); }
   render() {
     const c = this._config;
     const sim = this._simUntil && Date.now() < this._simUntil;

@@ -26,7 +26,7 @@ function sfNearKey(k, known) {
   return best;
 }
 // A finding: the English text (console), and the id and values that let the editor say it in the user's language.
-const sfFill = (t, a) => Object.entries(a || {}).reduce((x, [k, v]) => x.split(`{${k}}`).join(String(v)), t);
+const sfFill = (t, a) => String(t).replace(/\{(\w+)\}/g, (m, k) => (a && Object.prototype.hasOwnProperty.call(a, k) ? String(a[k]) : m));   // in one pass: a "{n}" typed by the user is not a variable
 const sfBad = (path, k, a) => ({ path, k, a, msg: sfFill(sfTr("en", k), a) });
 let sfValidateRefs = null;   // while the card looks for the entities it cannot find: { seen, miss } sets of entity ids
 function sfCheckValue(path, v, f, out) {
@@ -42,7 +42,7 @@ function sfCheckValue(path, v, f, out) {
   }
   if (sel.entity) {
     // Only the id format is checked: the domain filter of a selector is a hint for the picker, cards accept other domains (e.g. any numeric entity).
-    for (const x of sel.entity.multiple ? (Array.isArray(v) ? v : [v]) : [v]) {
+    for (const x of sel.entity.multiple ? (Array.isArray(v) ? v : [v]).map((y) => (y && typeof y === "object" && typeof y.entity === "string" && ["leaks", "doors"].includes(f.name) ? y.entity : y)) : [v]) {
       if (typeof x !== "string" || !SF_ENTITY_RE.test(x)) bad("val.not_id", { v: String(x).slice(0, 40) });
       else if (sfValidateStates) {
         const here = Object.prototype.hasOwnProperty.call(sfValidateStates, x);
