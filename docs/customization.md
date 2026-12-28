@@ -72,7 +72,7 @@ Every SF card has a **Colours and style** section at the top of its visual edito
 
 ### Change all your SF cards
 
-1. Do steps 1 to 3 above on any card.
+1. Edit any card and open **Colours and style**. Choose colours, a style (Glass, for example), or both.
 2. Press **Use this look for all my SF cards**, then press again to confirm.
 
 It works right away, on **all your dashboards and all your screens**, and it is already saved: closing the window does not cancel it. Cards with their own colours or style keep them.
@@ -83,13 +83,13 @@ In the **Colours and style** section of any SF card:
 
 - **Back to my previous look**: the colours and style you had for all your cards before the last change, even days later.
 - **Back to the original SF look**: the dark blue neon of the start.
-- **A card did not change?** It has its own colours or style. Edit it and choose **Same as my other SF cards** in both places, then **Save**.
+- **A card did not change?** It has its own colours or style. Edit it, choose **Same colours as my other SF cards** and **Same style as my other SF cards**, then **Save**.
 
 ### The choices
 
 | Choice | What you get |
 |---|---|
-| **Same as my other SF cards** | The colours chosen for all your cards. Without any: dark blue, the original look. |
+| **Same colours as my other SF cards** | The colours chosen for all your cards. Without any: dark blue, the original look. |
 | **Dark**, **Light** | The two SF looks. |
 | **Light or dark, follows Home Assistant** | One of these two, following Home Assistant. |
 | **Same colours as Home Assistant** | The background and the main colour of your Home Assistant theme. |
@@ -103,22 +103,26 @@ In the same section, under **Style**:
 
 | Style | What you get |
 |---|---|
-| **Neon** | The original look: glow, corner brackets, scan lines. |
+| **Neon** | The original look: glow, bright corners, fine lines. |
 | **Calm** | The same card without the glow. Best for a wall screen at night, or a slow tablet. |
 | **Glass** | The background of your dashboard shows through the card. You choose the **transparency**: low, medium or high. |
 
 <p align="center"><img src="../assets/anim/style-glass.gif" alt="In a card, choose the style Glass, then the transparency, then use it for all the cards" width="300"></p>
 
+<a id="glass"></a>
+
 **Glass looks best over a picture.** To add one to your dashboard:
 
 1. Press the pencil ✏️ at the top of your dashboard.
 2. Press the pencil next to the name of the view (the tab), then open **Background**.
-3. Choose a picture and press **Save**.
+3. Add a picture. It looks pale? Raise **Background opacity**.
+4. Press **Save**.
 
-- The text stays readable over any picture, light or dark. With high transparency, the colours are paler on a dark card and darker on a light one.
-- A card that shows an alert (a leak, for example) is never see-through.
-- If your device asks for less transparency, or its browser is too old, the card is simply opaque.
-- Blur asks more work from the device. If your tablet gets slow, choose **Calm** on its dashboard.
+- Plain text stays readable over any picture, light or dark. Coloured text can be harder to read over a very bright or very busy picture: choose a lower transparency. With high transparency, some colours change a little.
+- The **Alert card** is not see-through while it shows an alert.
+- If your device asks for less transparency, or its browser is too old, you do not see through the cards.
+- **Before you change all your cards**, reload your dashboards on every screen. A screen that still runs the previous version shows the old style, and changing colours from it removes the new style everywhere.
+- The blurry effect asks more work from the device. If your tablet gets slow, choose **Calm** on its dashboard.
 
 ### Good to know
 

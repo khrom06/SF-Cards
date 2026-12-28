@@ -38,7 +38,7 @@ const drag = (ed, k, v) => { const i = q(ed, k); i.value = v; i.dispatchEvent(ne
 
     // --- All the cards: two presses, then this card follows them; undo gives everything back.
     await press(ed, "all"); eq(srv.value, null, "one press changes nothing"); need(/right away/.test(text(ed)), "one press says what will happen"); eq(ed.shadowRoot.activeElement, q(ed, "all"), "the focus stays on the button");
-    await press(ed, "all"); eq(srv.value, { v: 1, theme: "custom", background: "#1b1030", accent: "#ff8a3d" }, "two presses: saved for all the cards"); eq(col(last(ed)), {}, "this card has no colours of its own any more"); need(/already saved/.test(text(ed)), "the message says that it is done"); eq(q(ed, "m").checked, true, "this card follows the others");
+    await press(ed, "all"); eq(srv.value, { v: 1, theme: "custom", background: "#1b1030", accent: "#ff8a3d" }, "two presses: saved for all the cards"); eq(col(last(ed)), {}, "this card has no colours of its own any more"); need(/Done and saved/.test(text(ed)), "the message says that it is done"); eq(q(ed, "m").checked, true, "this card follows the others");
     await press(ed, "undo"); eq(srv.value, null, "undo: all the cards"); eq(col(last(ed)), { theme: "custom", background: "#1b1030", accent: "#ff8a3d" }, "undo: this card"); need(!q(ed, "undo"), "undo: only once");
     await press(ed, "all"); await press(ed, "all"); ed.remove();
     // the day after, in another editor: everything can be put back

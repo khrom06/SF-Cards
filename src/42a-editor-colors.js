@@ -66,9 +66,9 @@ function sfColorBlock(ed) {
     else {
       // What this card does not choose stays as it is on all the cards.
       if (Object.keys(own()).length) all("colors.all", "all", () => { const n = { ...sfShared.value, ...own() }; if (n.theme !== "custom") delete n.background; if (n.look !== "glass") delete n.glass; return n; });
-      else foot.append(mk("div", "note", t("colors.hint")));
+      else if (!st.say) foot.append(mk("div", "note", t("colors.hint")));
       if (!undo && sfShared.prev && JSON.stringify(sfShared.prev) !== now) all("colors.back", "back", () => sfShared.prev);
-      if (sfShared.value) all("colors.reset", "reset", () => null);
+      if (sfShared.value && !undo) all("colors.reset", "reset", () => null);
     }
     const txt = armed ? t("colors.all_ask") : st.say ? t(st.say) : ""; if (say.textContent !== txt) say.textContent = txt;
     if (undo && !armed) tail.append(wide("colors.undo", "undo", async () => { try { await sfShared.save(ed._hass, undo.before, undo.prev); st.undo = null; for (const [k, v] of Object.entries(undo.mine)) if (v) c()[k] = v; else delete c()[k]; ed._emit(); st.say = "colors.undone"; } catch (e) { st.say = "colors.failed"; } draw("m"); }));
@@ -103,8 +103,8 @@ function sfColorBlock(ed) {
     if (!wall) {
       const pills = (cap, list, cur, put) => { const r = mk("div", "row"); r.setAttribute("role", "group"); r.setAttribute("aria-label", t(cap)); for (const [v, k, id] of list) { const b = mk("button", "none", t(k)); b.type = "button"; b.dataset.k = id; b.setAttribute("aria-pressed", String(v === cur)); b.addEventListener("click", () => write(put(v))); r.append(b); } body.append(mk("div", "cap", t(cap)), r); };
       const S2 = style(), lk = String(c().look || "").toLowerCase();
-      pills("look.style", [["", "colors.same", "s"], ["neon", "style.neon", "sneon"], ["calm", "style.calm", "scalm"], ["glass", "style.glass", "sglass"]], lk, (v) => ({ look: v, glass: "" }));
-      if (S2.look === "glass") { pills("style.level", SF_GLASS_LEVELS.map((l) => [l, "style." + l, "g" + l]), S2.glass, (v) => ({ look: "glass", glass: v })); body.append(mk("div", "note", t("style.note"))); }
+      pills("look.style", [["", "style.same", "s"], ["neon", "style.neon", "sneon"], ["calm", "style.calm", "scalm"], ["glass", "style.glass", "sglass"]], lk, (v) => ({ look: v, glass: "" }));
+      if (S2.look === "glass") { pills("style.level", SF_GLASS_LEVELS.map((l) => [l, "style." + l, "g" + l]), S2.glass, (v) => ({ look: "glass", glass: v })); if (S2.glass === "clear") body.append(mk("div", "note", t("style.clear_note"))); body.append(mk("div", "note", t("style.note"))); }
     }
     ends();
     if (key) { const f = box.querySelector(`[data-k="${key}"]`) || (focus && box.querySelector('[data-k="undo"], [data-k="m"], button')); if (f) f.focus({ preventScroll: true }); }

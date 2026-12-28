@@ -7,7 +7,8 @@ All notable changes to SF Cards. Versions follow [semantic versioning](https://s
 
 ### Added
 - **Style "Glass"**, next to Neon and Calm, with three levels of transparency: low, medium, high. It works with your colours, on one card or on all of them.
-- The text stays readable over any picture. Alerts are never see-through. If your device asks for less transparency, the card is opaque.
+- Plain text stays readable over any picture. The Alert card is not see-through while it shows an alert. If your device asks for less transparency, you do not see through the cards.
+- **Reload your dashboards on every screen** (computers, phones, tablets) before you choose a style for all the cards: a screen that still runs the previous version could remove it.
 - For YAML users: `look: glass`, `glass: frosted | balanced | clear`, and `sf-glass` in a theme file.
 
 ### Changed

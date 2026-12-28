@@ -36,12 +36,12 @@ need(sfPalette("#1b1030", "#ff8a3d").vars["--sf-cyan"] === "#ff8a3d" && !sfPalet
 need(sfPalette("#ffffff", "#ffff00").accentMoved, "yellow on white must be moved");
 for (const [i, o] of [["#ABC", "#aabbcc"], [" #A1b2C3 ", "#a1b2c3"], ["red;}", ""], ["#12", ""], ["#12345678", ""], [null, ""], [["#fff"], ""], [{}, ""], [123456, ""]]) need(sfHex(i) === o, `sfHex(${JSON.stringify(i)}) gave ${JSON.stringify(sfHex(i))}`);
 need(names(SF_VARS_DARK) === names(SF_VARS_LIGHT), "the two built-in palettes do not have the same names");
-// Glass: over a white picture, a black one and every grey between them, the texts keep 4.5:1 and the coloured values 3:1; the warning colours stay red, amber and green.
-let nGlass = 0;
-const glass = (look, tint, what) => { for (const lv of SF_GLASS_LEVELS) { const V = sfGlassVars(look, lv); nGlass++;
-  for (let p = 0; p <= 255; p += 15) { const on = sfGlassOver(tint, look.theme, lv, p);
+// Glass: over black, white, every grey, the pure colours and a set of vivid ones, the texts keep 4.5:1 and the coloured values 3:1; the warning colours stay red, amber and green.
+let nGlass = 0; const PICS = []; for (const r of [0, 85, 170, 255]) for (const g of [0, 85, 170, 255]) for (const b of [0, 85, 170, 255]) PICS.push([r, g, b]);
+const tint12 = tint, glass = (look, tint, what) => { for (const lv of SF_GLASS_LEVELS) { const V = sfGlassVars(look, lv); nGlass++;
+  for (const p of PICS) { const on = sfGlassOver(tint, look.theme, lv, p);
     for (const k of ["strong", "text", "dim", "grey-text"]) need(sfContrast(V["--sf-" + k], on) >= 4.5, `glass ${what} ${lv} over ${p}: ${k} ${sfContrast(V["--sf-" + k], on).toFixed(2)}`);
-    for (const k of ["red", "amber", "green", "cyan", "orange"]) need(sfContrast(V["--sf-" + k], on) >= 3, `glass ${what} ${lv} over ${p}: ${k} ${sfContrast(V["--sf-" + k], on).toFixed(2)}`); }
+    for (const k of ["red", "amber", "green", "cyan", "orange"]) need(sfContrast(V["--sf-" + k], on) >= 3 && (k === "orange" || sfContrast(V["--sf-" + k], tint12(V["--sf-" + k], on)) >= 2.95), `glass ${what} ${lv} over ${p}: ${k} ${sfContrast(V["--sf-" + k], on).toFixed(2)}`); }
   const [r, a, g] = ["red", "amber", "green"].map((k) => hue(V["--sf-" + k])); need(r !== null && a !== null && g !== null && apart(r, a) >= 25 && apart(a, g) >= 40, `glass ${what} ${lv}: warning colours too close (${r}, ${a}, ${g})`); } };
 for (const th of ["dark", "light"]) for (const ac of ["", "amber", "pink"]) glass({ theme: th, palette: null, hex: "", accent: ac }, new RegExp(`--sf-${th === "dark" ? "bg1" : "bg0"}:(#[0-9a-f]{6})`).exec(th === "dark" ? SF_VARS_DARK : SF_VARS_LIGHT)[1], th + ac);
 for (const bg of bgs) for (const ac of ["", "#ff8a3d", "#0000ff"]) { const P = sfPalette(bg, ac); glass({ theme: P.theme, palette: P, hex: "", accent: ac }, P.bg, `${bg}/${ac}`); }

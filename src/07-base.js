@@ -134,7 +134,7 @@ class SfBase extends HTMLElement {
       // (3D rotations, flows) would restart from zero several times per second.
       const rq = SF_REQ[sfCanon(this.localName)], miss = rq ? sfReqTexts(this._hass, rq(this._config)) : [];
       const body = miss.length ? this.frame(this.esc(this.t("common.card_to_complete")), "", `<div style="color:${SF_C.amber};line-height:1.6">${miss.map((m) => `• ${this.esc(this.t(m))}`).join("<br>")}</div>${miss.includes("common.hint_nopower") ? `<div style="margin-top:8px"><a href="${this.esc(SF_DOCS_SENSORS)}" target="_blank" rel="noopener noreferrer" style="color:${SF_C.cyan}">${this.esc(this.t("common.sensors_doc"))}</a></div>` : ""}`) : this.render();
-      const html = `<style>${SF_CSS}${this.css ? this.css() : ""}${this._style().look === "glass" ? SF_GLASS_CSS : ""}</style>${body}${miss.length ? "" : this._missNote()}`;
+      const html = `<style>${SF_CSS}${this._style().look === "glass" ? SF_GLASS_CSS : ""}${this.css ? this.css() : ""}</style>${body}${miss.length ? "" : this._missNote()}`;
       this.dir = this.lang === "ar" ? "rtl" : "ltr";
       const th = this._theme(); if (this.getAttribute("theme") !== th) this.setAttribute("theme", th);
       this._applyLook();

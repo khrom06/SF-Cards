@@ -22,7 +22,7 @@ Press the pencil ✏️ at the top of your dashboard, edit a card, open **Colour
   <img src="assets/anim/colors-everywhere.gif" alt="Open a card, choose your colours, pick a background and a colour, press twice: the four cards change together" width="300">
 </p>
 
-**New: the Glass style.** Your cards let the background picture of your dashboard show through. Three levels of transparency, and the text stays readable.
+**New: the Glass style.** Your cards let the background picture of your dashboard show through. Three levels of transparency, and the main text stays readable. [Add a background picture](docs/customization.md#glass)
 
 <p align="center">
   <img src="assets/anim/style-glass.gif" alt="In a card, choose the style Glass, then the transparency, then use it for all the cards" width="300">
