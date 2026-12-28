@@ -27,6 +27,11 @@
    "benignSuite": false
   },
   {
+   "key": "05a-palette.js|k#1",
+   "ctx": "text",
+   "benignSuite": false
+  },
+  {
    "key": "06-config-normalise.js|src.slice(0, 60)#1",
    "ctx": "text",
    "benignSuite": true
@@ -63,16 +68,6 @@
   },
   {
    "key": "07-base.js|this.esc(this.t(\"common.sensors_doc\"))#1",
-   "ctx": "text",
-   "benignSuite": true
-  },
-  {
-   "key": "07-base.js|e.dataset.call#1",
-   "ctx": "text",
-   "benignSuite": true
-  },
-  {
-   "key": "07-base.js|e.dataset.d || \"\"#1",
    "ctx": "text",
    "benignSuite": true
   },
@@ -3198,6 +3193,11 @@
   },
   {
    "key": "43-editor-base.js|SF_ED_CSS#1",
+   "ctx": "style-text",
+   "benignSuite": true
+  },
+  {
+   "key": "43-editor-base.js|SF_ED_COLORS_CSS#1",
    "ctx": "style-text",
    "benignSuite": true
   },

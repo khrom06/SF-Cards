@@ -20,7 +20,7 @@ const tags = () => Object.keys(FULL).filter((t) => customElements.get(t));
 let liveSubs = 0, subCalls = 0;
 // A Home Assistant connection whose subscribeMessage answers after `delay` ms, like a real WebSocket round trip.
 const hassWithConn = (states, delay) => { const h = HASS(states, "en");
-  h.connection = { subscribeMessage: (cb, msg) => { subCalls++; return new Promise((res) => setTimeout(() => { liveSubs++; let done = false; res(() => { if (!done) { done = true; liveSubs--; } }); }, delay)); } };
+  h.connection = { subscribeMessage: (cb, msg) => { if (msg.type === "frontend/subscribe_system_data") return Promise.resolve(() => {}); subCalls++; return new Promise((res) => setTimeout(() => { liveSubs++; let done = false; res(() => { if (!done) { done = true; liveSubs--; } }); }, delay)); } };
   return h; };
 
 (async () => {

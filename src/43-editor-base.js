@@ -13,8 +13,9 @@ class SfEditorBase extends HTMLElement {
     this._build();
   }
   set hass(h) {
-    const first = !this._hass;
-    this._hass = h;
+    const first = !this._hass, was = sfThemeKey(this._hass);
+    this._hass = h; if (this.isConnected) sfShared.hass(h);
+    if (this._colorsDraw && this.shadowRoot && (first || was !== sfThemeKey(h))) this._colorsDraw();
     if (first && this.shadowRoot && this._config) { try { this._banner(); } catch (e) { /* informative only */ } }   // the "does not exist" check needs the states
     if (this.shadowRoot) {
       this.shadowRoot.querySelectorAll("ha-form").forEach((f) => { f.hass = h; });
@@ -31,7 +32,8 @@ class SfEditorBase extends HTMLElement {
       return o ? { ...g, selector: { select: { ...f.selector.select, options: o.map((x) => ({ ...x, label: this._t(x.label) })) } } } : g;
     });
   }
-  connectedCallback() { sfLoadHaForm(); this._build(); }
+  connectedCallback() { sfLoadHaForm(); if (!this._shCard) this._shCard = { _sfShared: () => { if (this._colorsDraw) this._colorsDraw(); } }; sfShared.join(this._shCard); sfShared.hass(this._hass); this._build(); }
+  disconnectedCallback() { if (this._shCard) sfShared.leave(this._shCard); }
   // "Missing required fields" banner: updated on every change.
   _banner() {
     const root = this.shadowRoot; if (!root) return;
@@ -65,7 +67,7 @@ class SfEditorBase extends HTMLElement {
     const spec = this.spec, labels = { ...SF_LABELS, ...(spec.labels || {}) };
     this._lang = sfLang(this._hass);
     const root = this.shadowRoot;
-    root.innerHTML = `<style>${SF_ED_CSS}</style>`;
+    root.innerHTML = `<style>${SF_ED_CSS}${SF_ED_COLORS_CSS}</style>`;
     const wrap = document.createElement("div");
     root.appendChild(wrap);
     this._banner();
@@ -74,12 +76,12 @@ class SfEditorBase extends HTMLElement {
       const a = document.createElement("a"); a.className = "helplink"; a.href = sfHelpUrl(htag, this._lang); a.target = "_blank"; a.rel = "noopener noreferrer";
       a.title = this._t("help.open_tip"); a.textContent = (this._lang === "ar" ? "؟ " : "? ") + this._t("help.open"); wrap.prepend(a);
     }
+    wrap.appendChild(sfColorBlock(this));
     const emit = () => this._emit(), rebuild = () => this._build();
-    const themeField = sfS("theme", [["dark", "Sombre"], ["light", "Clair"], ["auto", "Automatique (selon le thème de HA)"]]);
-    // Look and accent (see SfBase._applyLook). The radiators card already has its own `accent` field.
+    // Style and animations (see SfBase._applyLook); the colours have their own section (src/42a-editor-colors.js).
     const lookField = sfS("look", [["neon", "Néon (lueur, coins, balayage)"], ["calm", "Calme (sans lueur)"]]);
     const motionField = sfS("motion", [["on", "editor.motion_on"], ["off", "editor.motion_off"]]);
-    const more = this.localName === "sf-radiators-card-editor" ? [themeField, sfG(lookField, motionField)] : [themeField, sfG(lookField, motionField), sfT("accent")];
+    const more = [sfG(lookField, motionField)];
     // `phone: tile` (src/22a-phone-tile.js): one configuration, the full card on a wide screen and a tile that opens it on a phone
     const tag = sfCanon(this.localName.replace(/-editor$/, ""));
     const phoneFields = (d) => SF_PHONE_NO.has(tag) ? [] : [sfS("phone", [["card", "Carte complète partout"], ["tile", "Tuile qui ouvre la carte (écran de moins de 768 px)"]]), ...(d.phone === "tile" ? [sfG(sfT("phone_name"), sfI("phone_icon"))] : [])];
@@ -136,6 +138,7 @@ class SfEditorBase extends HTMLElement {
     f.addEventListener("value-changed", (ev) => {
       ev.stopPropagation();
       const v = { ...(ev.detail.value || {}) };
+      if (data === this._config) for (const k of sfColorKeys(tag)) if (k in data) v[k] = data[k]; else delete v[k];   // written by the "Colours" section only: the form may still hold older ones
       for (const k of ["tap_action", "hold_action"]) if (v[k] === "__yaml") { if (orig[k]) v[k] = orig[k]; else delete v[k]; }
       for (const k of withNames) if (Array.isArray(v[k])) v[k] = v[k].map((x) => kept[k].find((y) => y.entity === x) || x);
       for (const k of Object.keys(data)) if (!(k in v)) delete data[k];
@@ -178,7 +181,7 @@ class SfEditorBase extends HTMLElement {
     });
     box.appendChild(sel);
     if (tag) {
-      const sub = document.createElement(`${tag}-editor`);
+      const sub = document.createElement(`${tag}-editor`); sub._nested = true;
       sub.hass = this._hass;
       sub.setConfig(item[key]);
       sub.addEventListener("config-changed", (ev) => {   // do not let it bubble up: HA would see the config of the whole card
