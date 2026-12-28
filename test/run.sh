@@ -9,6 +9,7 @@ CHROME="$(command -v google-chrome || command -v chromium || command -v chromium
 node scripts/build.mjs --check || exit 1
 node --check dist/sf-cards.js || { echo "FAIL: syntax of dist/sf-cards.js"; exit 1; }
 node test/snapshots.mjs || exit 1
+node test/palette.mjs || exit 1   # "my colours": readable whatever the two colours picked
 node test/lint.js || exit 1
 node test/layout.mjs || exit 1   # cards that adapt to the room they get: columns, equal heights, no overflow, no render loop (real time)
 # Headless-Chrome pages that write their verdict (JSON) into <pre id="result">: render test, then security test.
