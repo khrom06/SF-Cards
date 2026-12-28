@@ -3,6 +3,8 @@
 All notable changes to SF Cards. Versions follow [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [1.40.0] - 2026-12-28
 **A new style: Glass. The background of your dashboard shows through the cards.**
 
 ### Added
