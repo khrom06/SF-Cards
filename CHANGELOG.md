@@ -3,6 +3,8 @@
 All notable changes to SF Cards. Versions follow [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [1.39.0] - 2026-12-28
 **Your colours, on one card or on all of them, without typing anything.**
 
 ### Added
