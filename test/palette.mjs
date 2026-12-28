@@ -12,7 +12,7 @@ const tint = (f, b) => hex(ch(f).map((x, i) => x * 0.12 + ch(b)[i] * 0.88));
 const hue = (h) => { const [r, g, b] = ch(h), M = Math.max(r, g, b), d = M - Math.min(r, g, b); if (!d) return null; return (60 * (M === r ? ((g - b) / d + 6) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4)) % 360; };
 const apart = (a, b) => { const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d); };
 // a repeatable set: every hue and grey level, then the awkward ones
-const bgs = ["#000000", "#ffffff", "#808080", "#0d2440", "#ffff00", "#ff0000", "#0000ff", "#1b1030"];
+const bgs = ["#000000", "#ffffff", "#808080", "#0d2440", "#ffff00", "#ff0000", "#0000ff", "#1b1030", "#1a0308", "#4a0714", "#640a1c", "#ffd0d9", "#ffe1e7", "#ff9db0"];
 for (let i = 0; i < 192; i++) bgs.push(hex([(i * 67) % 256, (i * 149 + 40) % 256, (i * 211 + 90) % 256]));
 const accents = ["", "cyan", "amber", "green", "pink", "red", "#000000", "#ffffff", "#808080", "#ffff00", "#0000ff", "#ff8a3d", "#0d2440"];
 const TEXT = ["text", "dim", "strong", "cyan", "amber", "red", "green", "grey-text", "orange", "heat", "cool", "dry", "fan", "auto", "pink", "yellow"];
@@ -20,6 +20,9 @@ for (const bg of bgs) for (const ac of [...accents, bg]) {
   const P = sfPalette(bg, ac), v = P.vars, on = ["bg0", "bg1", "bg2", "sheet0"].map((k) => v["--sf-" + k]), id = `${bg} + ${ac || "default"}`;
   need(names(Object.keys(v).map((k) => k + ":").join(";")) === names(SF_VARS_DARK), `${id}: not the same names as the built-in palette`);
   for (const k of TEXT) { const c = Math.min(...on.map((b) => sfContrast(v["--sf-" + k], b))); need(c >= 4.5, `${id}: ${k} ${v["--sf-" + k]} has contrast ${c.toFixed(2)}`); }
+  const al = [0, 1, 2].map((i) => v["--sf-alert" + i]);   // the alert card and the message box
+  for (const k of ["strong", "text", "dim", "red", "amber"]) { const c = Math.min(...al.map((b) => sfContrast(v["--sf-" + k], b))); need(c >= 4.5, `${id}: ${k} on an alert has contrast ${c.toFixed(2)}`); }
+  const gap = Math.min(...al.slice(0, 2).map((x) => Math.hypot(...ch(x).map((y, i) => y - ch(P.bg)[i])))); need(gap >= 40, `${id}: an alert (${al[0]}, ${al[1]}) looks like the background ${P.bg} (gap ${gap.toFixed(0)})`);
   for (const k of ["cyan", "red", "amber", "green"]) { const x = v["--sf-" + k], c = Math.min(...on.map((b) => sfContrast(x, tint(x, b)))); need(c >= 4.5, `${id}: ${k} on its own tint has contrast ${c.toFixed(2)}`); }
   for (const k of ["cyan", "amber", "green", "red"]) need(sfContrast(v["--sf-on-accent"], v["--sf-" + k]) >= 4.5, `${id}: text on ${k} is not readable`);
   const base = P.theme === "dark" ? { red: "#ff4d6a", amber: "#ffb300", green: "#2bff88" } : { red: "#c8173d", amber: "#9a5700", green: "#08783f" };

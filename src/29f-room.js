@@ -298,7 +298,8 @@ class SfRoomCard extends SfBase {
     if (c.tap === "none" || !customElements.get("sf-launcher-card")) return;
     // The popup is the launcher's own (same sheet, same keyboard and history behaviour): it holds this room in its standard size.
     const l = this._lp || (this._lp = document.createElement("sf-launcher-card"));
-    l._config = { tiles: [], theme: this._theme() }; l._hass = this._hass; l._moreInfo = (id) => this._moreInfo(id);
+    l._config = { tiles: [] }; l._look = () => this._look();   // the popup has the colours of this card
+    l._hass = this._hass; l._moreInfo = (id) => this._moreInfo(id);
     const card = { ...c, type: "custom:sf-room-card", size: "standard", tap: "none" };
     for (const k of ["grid_options", "layout_options", "view_layout", "visibility", "navigate"]) delete card[k];
     l._open({ name: this._m().name, card }, false);

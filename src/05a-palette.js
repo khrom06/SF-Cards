@@ -17,7 +17,7 @@ function sfHsl(h) {
 function sfFromHsl(h, s, l) { const a = s * Math.min(l, 1 - l), f = (n) => { const k = (n + h / 30) % 12; return 255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))); }; return sfToHex([f(0), f(8), f(4)]); }
 // Limits of a background. Between them no red, amber or green is both readable and recognisable (measured on 300 backgrounds per level), so a background that falls there
 // goes to the nearest limit, with its hue.
-const SF_BG_DARK = 0.03, SF_BG_LIGHT = 0.5;
+const SF_ALERT_GAP = 40, SF_BG_DARK = 0.03, SF_BG_LIGHT = 0.5;
 function sfBgTo(bg, max, min) {
   const [h, s] = sfHsl(bg); let lo = 0, hi = 1;
   for (let i = 0; i < 20; i++) { const m = (lo + hi) / 2; if (sfLum(sfFromHsl(h, s, m)) <= (max ?? min)) lo = m; else hi = m; }
@@ -48,11 +48,16 @@ function sfPalette(bg, accent) {
     V.bg0 = user; V.bg1 = dn(0.035); V.bg2 = dn(0.07); V.sheet0 = user; V["bg-rgb"] = rgb(sfMix("#ffffff", user, 0.6)); V["scrim-rgb"] = rgb(sfFromHsl(h, cs, 0.86)); V["shade-rgb"] = rgb(sfFromHsl(h, cs, 0.3));
     V["fg-rgb"] = rgb(sfFromHsl(h, cs, 0.13));
   }
-  const on = [V.bg0, V.bg1, V.bg2, V.sheet0], fit = (c, min, tint) => sfFit(c, on, dark, min, tint);
-  V.strong = fit(dark ? "#ffffff" : sfFromHsl(h, cs, 0.05), 4.5);
-  V.text = fit(sfFromHsl(h, cs, dark ? 0.9 : 0.17), 7); V.dim = fit(sfFromHsl(h, cs * 0.6, dark ? 0.64 : 0.33), 5.2);
+  // The background of an alert must not look like the one picked (a burgundy or a pink card): when it is too close, the most different of two other reds is used.
+  const far = (a) => Math.min(...a.slice(0, 2).map((x) => { const p = sfRgb(x), q = sfRgb(user); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); }));
+  let al = [V.alert0, V.alert1, V.alert2];
+  if (far(al) < SF_ALERT_GAP) al = [al, ...(dark ? [["#8a0f2a", "#750c23", "#640a1e"], ["#0c0103", "#080002", "#040001"]] : [["#ff9db0", "#ff93a8", "#ff8aa0"], ["#ffffff", "#fff6f8", "#ffedf0"]])].sort((a, b) => far(b) - far(a))[0];
+  [V.alert0, V.alert1, V.alert2] = al;
+  const on = [V.bg0, V.bg1, V.bg2, V.sheet0], onAll = [...on, ...al], fit = (c, min, tint) => sfFit(c, on, dark, min, tint), fitAll = (c, min) => sfFit(c, onAll, dark, min);
+  V.strong = fitAll(dark ? "#ffffff" : sfFromHsl(h, cs, 0.05), 4.5);
+  V.text = fit(sfFromHsl(h, cs, dark ? 0.9 : 0.17), 7); V.text = fitAll(V.text, 4.5); V.dim = fitAll(fit(sfFromHsl(h, cs * 0.6, dark ? 0.64 : 0.33), 5.2), 4.5);
   V["grey-text"] = fit(sfFromHsl(h, cs * 0.4, dark ? 0.56 : 0.4), 4.6); V.grey = dark ? sfFit(sfFromHsl(h, cs * 0.4, 0.42), on, true, 2.9) : V["grey-text"];
-  for (const k of ["amber", "red", "green", "pink"]) { V[k] = fit(base[k], 4.5, true); V[k + "-rgb"] = rgb(V[k]); }
+  for (const k of ["amber", "red", "green", "pink"]) { V[k] = fit(base[k], 4.5, true); if (k === "red" || k === "amber") V[k] = fitAll(V[k], 4.5); V[k + "-rgb"] = rgb(V[k]); }
   for (const k of ["orange", "heat", "cool", "dry", "fan", "auto", "yellow"]) V[k] = fit(base[k], 4.5);
   const own = sfHex(accent), want = own || V[SF_ACCENTS.includes(accent) ? accent : "cyan"];
   V.cyan = fit(want, 4.5, true); V["cyan-rgb"] = rgb(V.cyan);
@@ -60,4 +65,11 @@ function sfPalette(bg, accent) {
   const P = { theme: dark ? "dark" : "light", bg: user, accent: V.cyan, bgMoved: user !== bg, accentMoved: !!own && V.cyan !== own, vars };
   if (sfPalCache.size > 60) sfPalCache.clear();   // a colour being dragged goes through many values
   sfPalCache.set(key, P); return P;
+}
+// A main colour made readable on the built-in dark or light card, or on the wall tablet (always dark, src/25-wallpanel.js: the lightest point of its screens).
+function sfAccentOn(hex, where) {
+  const key = hex + "@" + where, hit = sfPalCache.get(key); if (hit) return hit;
+  const css = where === "light" ? SF_VARS_LIGHT : SF_VARS_DARK, on = ["bg0", "bg1", "bg2", "sheet0"].map((k) => (css.match(new RegExp(`--sf-${k}:(#[0-9a-f]{6})`)) || [])[1]).filter(Boolean);
+  if (where === "wall") on.push("#3a2347", "#0e2f52", "#2b1650");
+  const x = sfFit(hex, on, where !== "light", 4.5, true); sfPalCache.set(key, x); return x;
 }
