@@ -119,8 +119,9 @@ class SfBase extends HTMLElement {
     this._schedule();
   }
   _schedule() {
-    if (this._raf || !this._hass || !this._config) return;
+    if (!this._hass || !this._config) return;
     if (this.isConnected) sfShared.hass(this._hass);
+    if (this._raf) return;
     this._raf = requestAnimationFrame(() => {
       this._raf = null;
       // `phone: tile` on a narrow screen: a launcher tile that opens this card (src/22a-phone-tile.js). Without that option: unchanged.

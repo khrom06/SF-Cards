@@ -58,16 +58,16 @@ Want another language, or a better translation? All the texts live in one table,
 Every SF card has a **Colours** section at the top of its visual editor. No code needed.
 
 <table><tr>
-<td align="center" valign="top"><img src="../assets/anim/colors-everywhere.gif" alt="Open a card, choose My colours, pick a background and a colour, press twice: the four cards change together" width="300"><br><sub><b>All your cards at once.</b></sub></td>
-<td align="center" valign="top"><img src="../assets/anim/colors-undo.gif" alt="Days later, one button in any card puts the original colours back everywhere" width="300"><br><sub><b>Changed your mind?</b> One button puts everything back.</sub></td>
+<td align="center" valign="top"><img src="../assets/anim/colors-everywhere.gif" alt="Open a card, choose your colours, pick a background and a colour, press twice: the four cards change together" width="300"><br><sub><b>All your cards at once.</b></sub></td>
+<td align="center" valign="top"><img src="../assets/anim/colors-undo.gif" alt="Days later, one button in any card brings the original colours back" width="300"><br><sub><b>Changed your mind?</b> One button brings the original colours back.</sub></td>
 <td align="center" valign="top"><img src="../assets/anim/colors-ha.gif" alt="SF cards take the colours of the Home Assistant theme and match the standard card next to them" width="300"><br><sub><b>Like the rest of your dashboard.</b></sub></td>
 </tr></table>
 
 ### Change the colours of one card
 
-1. Edit your dashboard, then edit the card.
-2. Unfold **Colours**.
-3. Choose **My colours**, then pick the **card background** and the **colour of titles and buttons**.
+1. Press the pencil ✏️ at the top of your dashboard, then **Edit** on the card.
+2. Open **Colours**.
+3. Choose **I choose my colours**, then pick the **card background** and the **colour of titles and buttons**.
 4. Press **Save**.
 
 ### Change all your SF cards
@@ -75,12 +75,15 @@ Every SF card has a **Colours** section at the top of its visual editor. No code
 1. Do steps 1 to 3 above on any card.
 2. Press **Use these colours for all my SF cards**, then press again to confirm.
 
-It works right away, on **all your dashboards and all your screens**, even if you close without saving. Cards with their own colours keep them.
+It works right away, on **all your dashboards and all your screens**, and it is already saved: closing the window does not cancel it. Cards with their own colours keep them.
 
 ### Go back
 
-- **All the cards:** open any SF card, unfold **Colours**, press **Put the original SF colours back everywhere**.
-- **One card:** choose **Same as my other SF cards**.
+In the **Colours** section of any SF card:
+
+- **Back to my previous colours**: the ones you had for all your cards before the last change, even days later.
+- **Back to the original SF colours**: the dark blue of the start.
+- **A card did not change?** It has its own colours. Edit it and choose **Same as my other SF cards**, then **Save**.
 
 ### The choices
 
@@ -88,16 +91,16 @@ It works right away, on **all your dashboards and all your screens**, even if yo
 |---|---|
 | **Same as my other SF cards** | The colours chosen for all your cards. Without any: dark blue, the original look. |
 | **Dark**, **Light** | The two SF looks. |
-| **Light or dark, like Home Assistant** | One of these two, following Home Assistant. |
-| **My Home Assistant colours** | The background and the main colour of your Home Assistant theme. |
-| **My colours** | The background you pick. |
+| **Light or dark, follows Home Assistant** | One of these two, following Home Assistant. |
+| **Same colours as Home Assistant** | The background and the main colour of your Home Assistant theme. |
+| **I choose my colours** | The background you pick. |
 
 The **colour of titles and buttons** can be changed with any of these choices.
 
 ### Good to know
 
-- **"The colour is not exactly the one I picked."** Medium colours are made a little darker or lighter, so the text stays readable. The editor then shows your choice next to the result.
-- **Red, orange and green alerts cannot be changed**: a leak or a fault must be easy to recognise in every home.
+- **"The colour is not exactly the one I picked."** Some colours are made a little darker or lighter, so the text stays readable. The editor then shows your choice next to the result.
+- **Alerts always keep their own colours** (red, orange, green), so a leak or a fault is always easy to recognise.
 - **Only an administrator** can change all the cards at once. Anyone who can edit a dashboard can change a card.
 - **All the cards at once needs Home Assistant 2025.12 or later.** One card at a time works with every version.
 - The **wall tablet screen** (`sf-ns-card`) always stays dark; only its main colour changes.

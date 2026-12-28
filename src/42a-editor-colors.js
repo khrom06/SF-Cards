@@ -29,7 +29,7 @@ function sfColorBlock(ed) {
   const look = () => { const p = document.createElement("sf-ledger-card"); p._config = { ...(c().theme ? { theme: c().theme, background: c().background } : {}), ...(c()[AC] ? { accent: c()[AC] } : {}) }; p._hass = ed._hass; p._cssOpt = (n) => { try { return getComputedStyle(ed).getPropertyValue(n).trim().replace(/['"]/g, "").toLowerCase(); } catch (e) { return ""; } }; return p._look(); };
   const shown = (L) => { const V = L.palette ? L.palette.vars : null, css = L.theme === "light" ? SF_VARS_LIGHT : SF_VARS_DARK, get = (k) => (V ? V["--sf-" + k] : (css.match(new RegExp(`--sf-${k}:([^;]+);`)) || [])[1]);
     return { bg: get(L.theme === "light" ? "bg0" : "bg1"), main: L.hex || (!V && SF_ACCENTS.includes(L.accent) ? get(L.accent) : get("cyan")), get }; };
-  const box = mk("details", "colors"), sum = mk("summary"), body = mk("div", "body"); box.append(sum, body); box.open = ed._open.has("_colors");
+  const box = mk("details", "colors"), sum = mk("summary"), body = mk("div", "body"), foot = mk("div"), say = mk("div", "say"), tail = mk("div"); say.setAttribute("role", "status"); box.append(sum, body, foot, say, tail); box.open = ed._open.has("_colors");
   box.addEventListener("toggle", () => { if (box.open) ed._open.add("_colors"); else ed._open.delete("_colors"); });
   const name = "sfcol" + (sfColorBlock.n = (sfColorBlock.n || 0) + 1);
   let armed = "", armT = null, raf = null; const st = ed._colors || (ed._colors = { say: "", undo: null });
@@ -49,25 +49,43 @@ function sfColorBlock(ed) {
     try { await act(); } catch (e) { st.say = e && e.code === "unauthorized" ? "colors.admin" : e && e.code === "unknown_command" ? "colors.old" : "colors.failed"; }
     draw(what);
   };
-  const swap = async (next, clean) => {   // gives `next` to all the cards; `clean`: this card then follows them. Everything can be undone.
-    const mine = {}; for (const k of sfColorKeys(tag)) mine[k] = c()[k];
-    const before = await sfShared.save(ed._hass, next); st.undo = { before, mine, clean };
-    if (clean) { for (const k of sfColorKeys(tag)) delete c()[k]; ed._emit(); }
+  const swap = async (next) => {   // gives `next` to all the cards; this card then follows them. Everything can be undone.
+    const mine = {}, prev = sfShared.prev; for (const k of sfColorKeys(tag)) mine[k] = c()[k];
+    const before = await sfShared.save(ed._hass, next); st.undo = { before, prev, mine, after: JSON.stringify(sfShared.value) };
+    if (Object.keys(own()).length) { for (const k of sfColorKeys(tag)) delete c()[k]; ed._emit(); }
+  };
+  // Below the choices: the buttons for all the cards, what just happened, the way back.
+  const ends = () => {
+    foot.textContent = tail.textContent = ""; if (ed._nested || wall) return;
+    const wide = (k, what, fn) => { const b = mk("button", "wide" + (armed === what ? " armed" : ""), armed === what ? t("colors.confirm") : t(k)); b.type = "button"; b.dataset.k = what; b.addEventListener("click", fn); return b; };
+    const all = (k, what, next) => foot.append(wide(k, what, () => press(what, async () => { await swap(next()); st.say = "colors.all_done"; })));
+    const now = JSON.stringify(sfShared.value), undo = st.undo && st.undo.after === now ? st.undo : null, admin = !(ed._hass && ed._hass.user && ed._hass.user.is_admin === false);   // someone else changed the colours since: nothing to undo here any more
+    if (sfShared.status === "old") foot.append(mk("div", "note", t("colors.old")));
+    else if (!admin) foot.append(mk("div", "note", t("colors.admin")));
+    else {
+      // What this card does not choose stays as it is on all the cards.
+      if (Object.keys(own()).length) all("colors.all", "all", () => { const n = { ...sfShared.value, ...own() }; if (n.theme !== "custom") delete n.background; return n; });
+      else foot.append(mk("div", "note", t("colors.hint")));
+      if (!undo && sfShared.prev && JSON.stringify(sfShared.prev) !== now) all("colors.back", "back", () => sfShared.prev);
+      if (sfShared.value) all("colors.reset", "reset", () => null);
+    }
+    const txt = armed ? t("colors.all_ask") : st.say ? t(st.say) : ""; if (say.textContent !== txt) say.textContent = txt;
+    if (undo && !armed) tail.append(wide("colors.undo", "undo", async () => { try { await sfShared.save(ed._hass, undo.before, undo.prev); st.undo = null; for (const [k, v] of Object.entries(undo.mine)) if (v) c()[k] = v; else delete c()[k]; ed._emit(); st.say = "colors.undone"; } catch (e) { st.say = "colors.failed"; } draw("m"); }));
   };
   const draw = (focus) => {
     const L = look(), S = shown(L), hadFocus = ed.shadowRoot && ed.shadowRoot.activeElement, key = focus || (hadFocus && box.contains(hadFocus) && hadFocus.dataset.k) || "";
-    sum.textContent = ""; sum.append(mk("span", "t", t("colors.title")), dot(S.bg), dot(S.main)); body.textContent = "";
+    sum.textContent = ""; sum.append(mk("span", "t", t("colors.title")), dot(S.bg), dot(S.main)); body.textContent = ""; let moved = () => {};
     if (wall) body.append(mk("div", "note", t("colors.wall")));
     else {
       const g = mk("div"); g.setAttribute("role", "radiogroup"); g.setAttribute("aria-label", t("colors.title")); body.append(g);
       const cur = c().theme ? (SF_MODES.includes(c().theme) ? c().theme : "dark") : "";
       for (const [v, k] of [["", "colors.same"], ["dark", "common.dark"], ["light", "common.light"], ["auto", "colors.auto"], ["ha", "colors.ha"], ["custom", "colors.custom"]]) {
-        const l = mk("label", "opt"), r = mk("input"); r.type = "radio"; r.name = name; r.checked = v === cur; r.dataset.k = "m" + v;
+        const l = mk("label", "opt"), r = mk("input"); r.type = "radio"; r.name = name; r.checked = v === cur && (v !== "" || !c()[AC]); r.dataset.k = "m" + v;
         r.addEventListener("change", () => write(v === "custom" ? { theme: v, background: S.bg } : v ? { theme: v, background: "" } : { theme: "", background: "", [AC]: "" })); l.append(r, mk("span", "", t(k))); g.append(l);
         if (v === "ha" && cur === "ha") { const n = mk("div", "note", t("colors.ha_note")); n.style.marginInlineStart = "26px"; g.append(n); }
         if (v === "custom" && cur === "custom") {
           const row = mk("div", "row in"), bg = sfHex(c().background) || S.bg, [mr, mv] = movedRow(), p = picker(bg, t("colors.background"), (x, soft) => write({ background: x }, soft)); p.dataset.k = "bg";
-          row.append(mk("span", "", t("colors.background")), p); g.append(row, mr); mv(bg, L.palette && L.palette.bg); live = () => { const N = look(); mv(sfHex(c().background), N.palette && N.palette.bg); main(N); };
+          row.append(mk("span", "", t("colors.background")), p); g.append(row, mr); mv(bg, L.palette && L.palette.bg); moved = (N) => mv(sfHex(c().background), N.palette && N.palette.bg);
         }
       }
     }
@@ -77,22 +95,12 @@ function sfColorBlock(ed) {
     for (const a of SF_ACCENTS) { const b = mk("button", "dotb"), n = t("colors." + a); b.type = "button"; b.dataset.k = "a" + a; b.title = n; b.setAttribute("aria-label", n); b.setAttribute("aria-pressed", String(cur === a)); b.append(dot(L.palette && a === "cyan" ? sfPalette(L.palette.bg, "cyan").accent : S.get(a) && a !== "cyan" ? S.get(a) : (( L.theme === "light" ? SF_VARS_LIGHT : SF_VARS_DARK).match(/--sf-cyan:([^;]+);/) || [])[1])); b.addEventListener("click", () => write({ [AC]: a })); row.append(b); }
     const lab = mk("label", "opt"), pk = picker(hexNow || sfHex(S.main) || sfHex(cur) || S.main, t("colors.other"), (x, soft) => write({ [AC]: x }, soft)); pk.dataset.k = "other"; lab.append(pk, mk("span", "", t("colors.other"))); row.append(lab);
     const main = (N) => { const h = sfHex(c()[AC]); mv2(h, h && N.palette ? N.palette.accent : h); sum.replaceChildren(sum.firstChild, dot(shown(N).bg), dot(shown(N).main)); };
-    { const h = hexNow; mv2(h, h && L.palette ? L.palette.accent : h); if (c().theme !== "custom" || wall) live = () => main(look()); }
+    { const h = hexNow; mv2(h, h && L.palette ? L.palette.accent : h); }
+    // A colour being dragged: the picker stays, everything that depends on it follows.
+    live = () => { const N = look(), a = String(c()[AC] || "").toLowerCase(); moved(N); main(N); no.setAttribute("aria-pressed", String(!a)); row.querySelectorAll(".dotb").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.k === "a" + a))); const same = body.querySelector('[data-k="m"]'); if (same) same.checked = !Object.keys(own()).length; ends(); };
     body.append(mk("div", "note", t("colors.alerts")));
-    if (!ed._nested && !wall) {
-      const mineSet = Object.keys(own()).length, say = mk("div", "say"); say.setAttribute("role", "status");
-      const wide = (k, what, fn) => { const b = mk("button", "wide" + (armed === what ? " armed" : ""), armed === what ? t("colors.confirm") : t(k)); b.type = "button"; b.dataset.k = what; b.addEventListener("click", fn); return b; };
-      const admin = !(ed._hass && ed._hass.user && ed._hass.user.is_admin === false);
-      if (sfShared.status === "old") body.append(mk("div", "note", t("colors.old")));
-      else if (!admin) body.append(mk("div", "note", t("colors.admin")));
-      else {
-        if (mineSet) body.append(wide("colors.all", "all", () => press("all", async () => { const o = own(); await swap({ ...(o.theme ? {} : sfShared.value || {}), ...o }, true); st.say = "colors.all_done"; })));
-        if (sfShared.value) body.append(wide("colors.reset", "reset", () => press("reset", async () => { await swap(null, false); st.say = "colors.all_done"; })));
-      }
-      say.textContent = armed ? t("colors.all_ask") : st.say ? t(st.say) : ""; body.append(say);
-      if (st.undo && !armed) { const b = wide("colors.undo", "undo", async () => { const u = st.undo; try { await sfShared.save(ed._hass, u.before); st.undo = null; for (const [k, v] of Object.entries(u.mine)) if (v) c()[k] = v; else delete c()[k]; ed._emit(); st.say = "colors.undone"; } catch (e) { st.say = "colors.failed"; } draw("m"); }); body.append(b); }
-    }
-    if (key) { const f = body.querySelector(`[data-k="${key}"]`) || (focus && body.querySelector('[data-k="undo"], [data-k="m"], button')); if (f) f.focus({ preventScroll: true }); }
+    ends();
+    if (key) { const f = box.querySelector(`[data-k="${key}"]`) || (focus && box.querySelector('[data-k="undo"], [data-k="m"], button')); if (f) f.focus({ preventScroll: true }); }
   };
   draw(); ed._colorsDraw = () => { if (!raf) draw(); };
   return box;

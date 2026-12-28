@@ -38,13 +38,21 @@ const drag = (ed, k, v) => { const i = q(ed, k); i.value = v; i.dispatchEvent(ne
 
     // --- All the cards: two presses, then this card follows them; undo gives everything back.
     await press(ed, "all"); eq(srv.value, null, "one press changes nothing"); need(/right away/.test(text(ed)), "one press says what will happen"); eq(ed.shadowRoot.activeElement, q(ed, "all"), "the focus stays on the button");
-    await press(ed, "all"); eq(srv.value, { v: 1, theme: "custom", background: "#1b1030", accent: "#ff8a3d" }, "two presses: saved for all the cards"); eq(col(last(ed)), {}, "this card has no colours of its own any more"); need(/even if you close without saving/.test(text(ed)), "the message says that it is done"); eq(q(ed, "m").checked, true, "this card follows the others");
+    await press(ed, "all"); eq(srv.value, { v: 1, theme: "custom", background: "#1b1030", accent: "#ff8a3d" }, "two presses: saved for all the cards"); eq(col(last(ed)), {}, "this card has no colours of its own any more"); need(/already saved/.test(text(ed)), "the message says that it is done"); eq(q(ed, "m").checked, true, "this card follows the others");
     await press(ed, "undo"); eq(srv.value, null, "undo: all the cards"); eq(col(last(ed)), { theme: "custom", background: "#1b1030", accent: "#ff8a3d" }, "undo: this card"); need(!q(ed, "undo"), "undo: only once");
     await press(ed, "all"); await press(ed, "all"); ed.remove();
     // the day after, in another editor: everything can be put back
-    ed = await mk("sf-ledger-card", {}); need(q(ed, "reset"), "a way back is always there"); await press(ed, "reset"); need(srv.value, "reset: one press changes nothing"); await press(ed, "reset"); eq(srv.value, null, "reset: original colours everywhere"); await press(ed, "undo"); eq(srv.value && srv.value.accent, "#ff8a3d", "reset can be undone");
+    ed = await mk("sf-ledger-card", {}); need(q(ed, "reset"), "a way back is always there"); await press(ed, "reset"); need(srv.value, "reset: one press changes nothing"); await press(ed, "reset"); eq([srv.value.theme, srv.value.accent, srv.value.prev.accent], [undefined, undefined, "#ff8a3d"], "reset: original colours, the previous ones are kept");
+    { const e2 = await mk("sf-robots-card", FULL["sf-robots-card"]); need(q(e2, "back") && !q(e2, "reset"), "days later: the previous colours can come back"); await press(e2, "back"); await press(e2, "back"); eq(srv.value.accent, "#ff8a3d", "back to the previous colours"); e2.remove(); srv.value = { v: 1, prev: srv.value }; srv.cbs.forEach((f) => f({ value: srv.value })); window.__sfTheme.set(srv.value); }
+    await press(ed, "undo"); eq(srv.value && srv.value.accent, "#ff8a3d", "reset can be undone");
     // the main colour alone keeps the background already chosen for all
-    await press(ed, "apink"); await press(ed, "all"); await press(ed, "all"); eq(srv.value, { v: 1, theme: "custom", background: "#1b1030", accent: "pink" }, "main colour alone for all the cards");
+    await press(ed, "apink"); await press(ed, "all"); await press(ed, "all"); eq(col(srv.value), { theme: "custom", background: "#1b1030", accent: "pink" }, "main colour alone for all the cards");
+    // the background alone keeps the main colour of all the cards
+    await pick(ed, "custom"); drag(ed, "bg", "#102a1c"); await wait(40); await press(ed, "all"); await press(ed, "all"); eq(col(srv.value), { theme: "custom", background: "#102a1c", accent: "pink" }, "background alone for all the cards");
+    // somebody else changes the colours of all the cards: undoing here would erase their choice
+    need(q(ed, "undo"), "undo offered"); window.__sfTheme.set({ v: 1, theme: "light", accent: "green" }); srv.value = { v: 1, theme: "light", accent: "green" }; await press(ed, "aamber"); need(!q(ed, "undo"), "undo no longer offered after someone else's change");
+    // a colour picked freely, alone: the button for all the cards appears, the marks follow, the way back works
+    { const e2 = await mk("sf-ledger-card", {}); need(/first choose colours here/.test(e2.box.textContent), "nothing chosen: says how to change all the cards"); drag(e2, "other", "#ff8a3d"); await wait(40); need(q(e2, "all"), "free colour alone: the button for all the cards is missing"); eq([q(e2, "a").getAttribute("aria-pressed"), q(e2, "m").checked], ["false", false], "free colour alone: marks"); await pick(e2, ""); eq(col(last(e2)), {}, "free colour alone: same as the other cards"); e2.remove(); }
     // a failure says so and changes nothing
     await press(ed, "aamber"); srv.err = { code: "timeout" }; const was = J(srv.value); await press(ed, "all"); await press(ed, "all"); need(/did not work/.test(text(ed)) && J(srv.value) === was && last(ed).accent === "amber", "failure: said, nothing lost"); srv.err = null; ed.remove();
     // --- Who may do it.

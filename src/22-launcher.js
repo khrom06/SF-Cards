@@ -211,7 +211,7 @@ class SfLauncherCard extends SfBase {
     // images and cameras included); non-SF cards keep their own rendering.
     const look = this._look(), th = look.theme; host.setAttribute("theme", th); if (look.palette || look.all) sfPaint(host, look, null);
     const type = String(t.card && t.card.type || ""), isSf = /^custom:sf-/.test(type);
-    const cfg = isSf && !t.card.theme ? { ...t.card, ...sfPopLook(this, look, type.slice(7)) } : t.card;
+    let cfg = t.card; if (isSf && !cfg.theme) { cfg = { ...cfg }; for (const k of ["theme", "background", "accent"]) if (k === "background" || !cfg[k]) delete cfg[k]; cfg = { ...sfPopLook(this, look, type.slice(7)), ...cfg }; }   // what is written on the card wins
     let card;
     if (/^custom:[a-z][a-z0-9]*(-[a-z0-9]+)+$/.test(type) && customElements.get(type.slice(7))) {
       card = document.createElement(type.slice(7));

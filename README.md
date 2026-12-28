@@ -16,10 +16,10 @@
 
 ### 🎨 Your colours, on one card or on all of them
 
-Open a card, unfold **Colours**, pick a background and a colour. One more button gives them to **all your SF cards**. Nothing to type, and you can put everything back at any time.
+Press the pencil ✏️ at the top of your dashboard, edit a card, open **Colours**, then pick a background and a colour. One more button gives them to **all your SF cards**. Nothing to type, and you can go back at any time.
 
 <p align="center">
-  <img src="assets/anim/colors-everywhere.gif" alt="Open a card, choose My colours, pick a background and a colour, press twice: the four cards change together" width="300">
+  <img src="assets/anim/colors-everywhere.gif" alt="Open a card, choose your colours, pick a background and a colour, press twice: the four cards change together" width="300">
 </p>
 
 [How it works, and how to match your Home Assistant theme](docs/customization.md#colours) · [Try it live](https://khrom06.github.io/SF-Cards/)
@@ -148,7 +148,7 @@ Start from what you want to see. Cards added from the card picker **arrive fille
 ## Learn more
 
 - **[Card reference](docs/cards.md)** — every card with screenshots, all options and YAML; the [automatic dashboard](docs/cards.md#automatic-dashboard).
-- **[Customization](docs/customization.md)** — the [visual editor](docs/customization.md#visual-editor), [languages](docs/customization.md#languages), [light theme](docs/customization.md#light-theme), [look and accent](docs/customization.md#look-and-accent), [layout](docs/customization.md#layout), [accessibility](docs/customization.md#accessibility), the optional [Home Assistant theme](docs/customization.md#optional-theme).
+- **[Customization](docs/customization.md)** — the [visual editor](docs/customization.md#visual-editor), [languages](docs/customization.md#languages), [colours](docs/customization.md#colours), [look and accent](docs/customization.md#look-and-accent), [layout](docs/customization.md#layout), [accessibility](docs/customization.md#accessibility), the optional [Home Assistant theme](docs/customization.md#optional-theme).
 - **[Glossary](docs/glossary.md)** — entity, area, helper, resource…
 - **11 languages**, picked from each person's Home Assistant profile. The translations other than French and English were written by Claude (an AI): native speakers are welcome to correct them.
 

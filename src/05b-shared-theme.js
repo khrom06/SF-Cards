@@ -14,8 +14,9 @@ function sfSharedMake() {
   const cards = new Set(), remember = (v) => { try { if (v) localStorage.setItem(SF_SHARED_KEY, JSON.stringify({ v: 1, ...v })); else localStorage.removeItem(SF_SHARED_KEY); } catch (e) { /* private window: no memory */ } };
   let conn = null, link = null, last = "";
   const S = {
-    api: 1, value: null, status: "wait",   // wait | ok | old (this Home Assistant does not know the command) | error
+    api: 1, value: null, prev: null, status: "wait",   // wait | ok | old (this Home Assistant does not know the command) | error
     set(raw) {
+      S.prev = sfSharedClean(raw && raw.prev);   // the colours before the last change, kept with the others: one can go back to them days later
       S.value = sfSharedClean(raw); const js = JSON.stringify(S.value); if (js === last) return;
       last = js; remember(S.value); cards.forEach((c) => { try { c._sfShared(); } catch (e) { /* one card never stops the others */ } });
     },
@@ -31,8 +32,8 @@ function sfSharedMake() {
         .catch((e) => { if (me.over) return; me._fcFail = true; S.status = e && e.code === "unknown_command" ? "old" : "error"; if (S.status === "old") S.set(null); });   // not asked again on this connection
     },
     // Writes the colours of all the cards (null: none) and gives back the previous ones. Refused by Home Assistant when the user is not an administrator.
-    async save(h, v) {
-      const before = S.value, raw = v ? { v: 1, ...v } : null, msg = { type: "frontend/set_system_data", key: SF_SHARED_KEY, value: raw };
+    async save(h, v, prev = S.value) {
+      const before = S.value, raw = v || prev ? { v: 1, ...v, ...(prev ? { prev: { v: 1, ...prev } } : {}) } : null, msg = { type: "frontend/set_system_data", key: SF_SHARED_KEY, value: raw };
       await (typeof h.callWS === "function" ? h.callWS(msg) : h.connection.sendMessagePromise(msg));
       S.status = "ok"; S.set(raw); return before;
     },

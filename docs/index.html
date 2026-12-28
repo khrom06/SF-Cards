@@ -50,8 +50,8 @@ customElements.define("ha-icon",FakeIcon);
 </div>
 <div class="bar" id="mycolors" role="group" aria-label="Try your colours">
 <b>🎨 Try your colours:</b>
-<label>Card background <input type="color" id="mybg" value="#1b1030"></label>
-<label>Titles and buttons <input type="color" id="mymain" value="#ff8a3d"></label>
+<label>Card background <input type="color" id="mybg" value="#06101d"></label>
+<label>Titles and buttons <input type="color" id="mymain" value="#00e5ff"></label>
 <button id="mydemo">Surprise me</button>
 <button id="myoff">Original colours</button>
 <span id="mysay" role="status"></span>
@@ -100,7 +100,7 @@ const FULL = {
   "sf-vehicles-card": { cars: [{ name: "Car", soc: "sensor.car_soc", range: "sensor.car_range", target: "sensor.car_target", charging: "binary_sensor.charging" }],
     charger: { connected: "binary_sensor.connected", charging: "binary_sensor.charging", power: "sensor.ev", current: "number.current" }, mode: "input_select.mode",
     flows: { solar: "sensor.solar", home: "sensor.pac", surplus: "sensor.grid" } },
-  "sf-machines-card": { title: "Device tiles", tiles: [{ label: "A", entity: "sensor.temp", kind: "value", warn: 30, spark: true }, { label: "B", entity: "switch.plug", kind: "toggle" }, { label: "C", entity: "binary_sensor.net", kind: "binary" }, { label: "D", entity: "weather.home", kind: "text" }] },
+  "sf-machines-card": { title: "Device tiles", tiles: [{ label: "A", entity: "sensor.temp", kind: "value", warn: 30, spark: 24 }, { label: "B", entity: "switch.plug", kind: "toggle" }, { label: "C", entity: "binary_sensor.net", kind: "binary" }, { label: "D", entity: "weather.home", kind: "text" }] },
   "sf-home-banner-card": { weather: "weather.home", outdoor: "sensor.out", price: "sensor.price", hc_price: "sensor.price", mode: "input_select.mode", solar_left: "sensor.solar_left",
     internet: "binary_sensor.net", leaks: ["binary_sensor.leak"], doors: ["binary_sensor.door"], people: [{ name: "Alice", entity: "person.alice" }] },
   "sf-energy-flow-card": { solar: "sensor.solar", grid: "sensor.grid", fossil: "sensor.fossil", price: "sensor.price", battery_soc: "sensor.bat_soc", battery_power: "sensor.bat_p",
@@ -279,11 +279,11 @@ const apply = () => { document.getElementById("gallery").lang = sel.value;   // 
   document.documentElement.dir = sel.value === "ar" ? "rtl" : "ltr"; tick();
   els.forEach(([el, cfg]) => { try { el.setConfig({ ...cfg, theme: theme === "light" ? "light" : undefined }); } catch (e) {} el.hass = HASS2(base, sel.value); }); autoRender(); };
 // Try your colours: every card changes at once; the calm amber room keeps its own colour, as a card with its own colours does.
-const my = (id) => document.getElementById(id), IDEAS = [["#1b1030", "#ff8a3d"], ["#10241a", "#8bc34a"], ["#f6efe2", "#8a4b12"], ["#1c1c1c", "#03a9f4"], ["#2a0f1c", "#ff7fb0"], ["#eaf2ee", "#0b6b4f"]]; let idea = 0;
+const my = (id) => document.getElementById(id), IDEAS = [["#1b1030", "#ff8a3d"], ["#10241a", "#8bc34a"], ["#f6efe2", "#8a4b12"], ["#1c1c1c", "#03a9f4"], ["#2a0f1c", "#ff7fb0"], ["#eaf2ee", "#0b6b4f"]]; let idea = -1;
 const tryColors = () => { if (theme === "light") { theme = "dark"; document.body.style.background = ""; apply(); } setColors({ v: 1, theme: "custom", background: my("mybg").value, accent: my("mymain").value }); my("mysay").textContent = "Text stays readable whatever you pick."; };
 my("mybg").oninput = my("mymain").oninput = tryColors;
 my("mydemo").onclick = () => { idea = (idea + 1) % IDEAS.length; [my("mybg").value, my("mymain").value] = IDEAS[idea]; tryColors(); };
-my("myoff").onclick = () => { setColors(null); my("mysay").textContent = ""; };
+my("myoff").onclick = () => { setColors(null); my("mybg").value = "#06101d"; my("mymain").value = "#00e5ff"; my("mysay").textContent = ""; };
 sel.onchange = apply; document.getElementById("theme").onclick = () => { theme = theme === "dark" ? "light" : "dark"; document.body.style.background = theme === "light" ? "#e9f0f6" : ""; apply(); };
 apply(); setInterval(() => { tick(); els.forEach(([el]) => { el.hass = HASS2(base, sel.value); }); }, 2500);
 </script>
