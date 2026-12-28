@@ -78,10 +78,9 @@ class SfEditorBase extends HTMLElement {
     }
     wrap.appendChild(sfColorBlock(this));
     const emit = () => this._emit(), rebuild = () => this._build();
-    // Style and animations (see SfBase._applyLook); the colours have their own section (src/42a-editor-colors.js).
-    const lookField = sfS("look", [["neon", "Néon (lueur, coins, balayage)"], ["calm", "Calme (sans lueur)"]]);
+    // Animations (see SfBase._applyLook); the colours and the style have their own section (src/42a-editor-colors.js).
     const motionField = sfS("motion", [["on", "editor.motion_on"], ["off", "editor.motion_off"]]);
-    const more = [sfG(lookField, motionField)];
+    const more = [motionField];
     // `phone: tile` (src/22a-phone-tile.js): one configuration, the full card on a wide screen and a tile that opens it on a phone
     const tag = sfCanon(this.localName.replace(/-editor$/, ""));
     const phoneFields = (d) => SF_PHONE_NO.has(tag) ? [] : [sfS("phone", [["card", "Carte complète partout"], ["tile", "Tuile qui ouvre la carte (écran de moins de 768 px)"]]), ...(d.phone === "tile" ? [sfG(sfT("phone_name"), sfI("phone_icon"))] : [])];

@@ -4,7 +4,7 @@ Everything that applies to every SF card: the visual editor, languages, light th
 
 ## Features
 
-- **30 cards, one look** (neon, or `look: calm`) — cyan / amber / red / green neon on a deep‑blue background, Orbitron + B612 Mono fonts, corner brackets, scan lines, glow.
+- **30 cards, one look** (neon, calm or glass) — cyan / amber / red / green neon on a deep‑blue background, Orbitron + B612 Mono fonts, corner brackets, scan lines, glow.
 - **Cards that arrive filled** — added from the card picker, a card already shows your own rooms, thermostats, lights, weather or Energy dashboard counters; the editor shows what was picked, and flags an entity that no longer exists.
 - **Visual editor for every card** — pick entities from drop‑downs, add / reorder / delete rooms, groups, tiles and devices with buttons. Advanced fields (service data, popup card…) stay editable as embedded YAML, and nothing you typed in YAML is ever lost by the editor.
 - **Made for phones** — `sf-launcher-card` turns any card into a summary tile that opens in a bottom‑sheet popup (the phone's Back button closes it, `#hash` deep links work) — [see it on a phone](cards.md#on-a-phone).
@@ -32,7 +32,7 @@ Edit a dashboard, open any SF card and switch to the **visual editor**. **Every 
 - rarely used fields (service data, shortcuts…) are YAML boxes inside the form;
 - the editor changes the configuration in place and never drops a field it doesn't know;
 - **Fill from a device** — in the vehicle, charger and battery editors, pick a Home Assistant *device* and the empty fields are filled with its entities, found from their type (`device_class`, unit, name): battery level, range, power, plug, current… It is a **cautious** best guess: a field is only filled when exactly one entity matches or one matches the expected name (several candidates and no clear winner = left empty); it skips hidden entities, 12 V batteries, odometers, connectivity sensors and *pause / lock / schedule* switches; the sign of a battery's power is not guessed (check `invert`). It **never overwrites** a field you already filled, and a Home Assistant notification tells you how many fields were filled — always check the result. Needs Home Assistant's entity registry (`hass.entities`, Home Assistant 2023.3 or newer);
-- every card has a **[Colours](#colours)** section, at the top;
+- every card has a **[Colours and style](#colours)** section, at the top;
 - an entity id that **does not exist** in Home Assistant (renamed or removed: the usual reason for a card showing "no data") is named in the banner at the top of the editor;
 - a card added from the card picker **arrives filled** with entities of your home (found from your areas, device classes and Energy dashboard settings, like the automatic dashboard), so you start from your house instead of an empty form.
 - **Mandatory fields** are marked with a red bar and a red asterisk (for example the thermostat of a room, the camera of a camera entry). An amber banner at the top of the editor lists what is still missing, and a card with nothing useful to show displays **Card to complete** with the same list instead of an empty frame. The rules are lenient: only a card that would display nothing is flagged.
@@ -55,7 +55,7 @@ Want another language, or a better translation? All the texts live in one table,
 
 ## Colours
 
-Every SF card has a **Colours** section at the top of its visual editor. No code needed.
+Every SF card has a **Colours and style** section at the top of its visual editor. No code needed.
 
 <table><tr>
 <td align="center" valign="top"><img src="../assets/anim/colors-everywhere.gif" alt="Open a card, choose your colours, pick a background and a colour, press twice: the four cards change together" width="300"><br><sub><b>All your cards at once.</b></sub></td>
@@ -66,36 +66,63 @@ Every SF card has a **Colours** section at the top of its visual editor. No code
 ### Change the colours of one card
 
 1. Press the pencil ✏️ at the top of your dashboard, then **Edit** on the card.
-2. Open **Colours**.
+2. Open **Colours and style**.
 3. Choose **I choose my colours**, then pick the **card background** and the **colour of titles and buttons**.
 4. Press **Save**.
 
 ### Change all your SF cards
 
-1. Do steps 1 to 3 above on any card.
-2. Press **Use these colours for all my SF cards**, then press again to confirm.
+1. Edit any card and open **Colours and style**. Choose colours, a style (Glass, for example), or both.
+2. Press **Use this look for all my SF cards**, then press again to confirm.
 
-It works right away, on **all your dashboards and all your screens**, and it is already saved: closing the window does not cancel it. Cards with their own colours keep them.
+It works right away, on **all your dashboards and all your screens**, and it is already saved: closing the window does not cancel it. Cards with their own colours or style keep them.
 
 ### Go back
 
-In the **Colours** section of any SF card:
+In the **Colours and style** section of any SF card:
 
-- **Back to my previous colours**: the ones you had for all your cards before the last change, even days later.
-- **Back to the original SF colours**: the dark blue of the start.
-- **A card did not change?** It has its own colours. Edit it and choose **Same as my other SF cards**, then **Save**.
+- **Back to my previous look**: the colours and style you had for all your cards before the last change, even days later.
+- **Back to the original SF look**: the dark blue neon of the start.
+- **A card did not change?** It has its own colours or style. Edit it, choose **Same colours as my other SF cards** and **Same style as my other SF cards**, then **Save**.
 
 ### The choices
 
 | Choice | What you get |
 |---|---|
-| **Same as my other SF cards** | The colours chosen for all your cards. Without any: dark blue, the original look. |
+| **Same colours as my other SF cards** | The colours chosen for all your cards. Without any: dark blue, the original look. |
 | **Dark**, **Light** | The two SF looks. |
 | **Light or dark, follows Home Assistant** | One of these two, following Home Assistant. |
 | **Same colours as Home Assistant** | The background and the main colour of your Home Assistant theme. |
 | **I choose my colours** | The background you pick. |
 
 The **colour of titles and buttons** can be changed with any of these choices.
+
+### Choose a style
+
+In the same section, under **Style**:
+
+| Style | What you get |
+|---|---|
+| **Neon** | The original look: glow, bright corners, fine lines. |
+| **Calm** | The same card without the glow. Best for a wall screen at night, or a slow tablet. |
+| **Glass** | The background of your dashboard shows through the card. You choose the **transparency**: low, medium or high. |
+
+<p align="center"><img src="../assets/anim/style-glass.gif" alt="In a card, choose the style Glass, then the transparency, then use it for all the cards" width="300"></p>
+
+<a id="glass"></a>
+
+**Glass looks best over a picture.** To add one to your dashboard:
+
+1. Press the pencil ✏️ at the top of your dashboard.
+2. Press the pencil next to the name of the view (the tab), then open **Background**.
+3. Add a picture. It looks pale? Raise **Background opacity**.
+4. Press **Save**.
+
+- Plain text stays readable over any picture, light or dark. Coloured text can be harder to read over a very bright or very busy picture: choose a lower transparency. With high transparency, some colours change a little.
+- The **Alert card** is not see-through while it shows an alert.
+- If your device asks for less transparency, or its browser is too old, you do not see through the cards.
+- **Before you change all your cards**, reload your dashboards on every screen. A screen that still runs the previous version shows the old style, and changing colours from it removes the new style everywhere.
+- The blurry effect asks more work from the device. If your tablet gets slow, choose **Calm** on its dashboard.
 
 ### Good to know
 
@@ -118,11 +145,12 @@ accent: "#ff8a3d"             # cyan | amber | green | pink | red | #rrggbb
 ```
 
 - `auto` is light or dark, like Home Assistant. `ha` takes the colours of the Home Assistant theme (`--ha-card-background`, else `--card-background-color`, else `--primary-background-color`; and `--primary-color`). A see-through background, a gradient or a picture is skipped.
+- `look: glass` with `glass: frosted | balanced | clear` (low, medium, high); `look: neon` for a card that must not follow the style of all the others.
 - `accent: cyan` is the original colour, for a card that must not follow the colour of all the others.
 - Order: the card, then the colours chosen for all the cards, then the Home Assistant theme file, then dark blue.
 - An `accent` written as `#rrggbb` on a dark or light card is used as is, even if it is hard to read.
 - `sf-radiators-card` already had an `accent` option (the colour of the radiators) and keeps it. The colour of its title and buttons is `theme_accent`.
-- In a Home Assistant theme file: `sf-theme`, `sf-background`, `sf-accent` ([example below](#look-and-accent)).
+- In a Home Assistant theme file: `sf-theme`, `sf-background`, `sf-accent`, `sf-look`, `sf-glass` ([example below](#look-and-accent)).
 
 </details>
 
@@ -136,7 +164,7 @@ These options work on **every** card, without changing its layout:
 
 ```yaml
 type: custom:sf-room-card     # any SF card
-look: calm                    # neon (default) | calm
+look: calm                    # neon (default) | calm | glass
 accent: amber                 # amber | green | pink | red | any #rrggbb colour
 motion: off                   # on (default) | off: no animation at all
 ```
@@ -153,7 +181,7 @@ motion: off                   # on (default) | off: no animation at all
     sf-accent: amber
     sf-motion: "off"       # with the quotes
   ```
-- They are in the visual editor of every card ("Style", "Animations" and "Colours").
+- They are in the visual editor of every card ("Animations", and "Colours and style").
 
 ## Layout
 

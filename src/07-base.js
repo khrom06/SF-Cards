@@ -134,7 +134,7 @@ class SfBase extends HTMLElement {
       // (3D rotations, flows) would restart from zero several times per second.
       const rq = SF_REQ[sfCanon(this.localName)], miss = rq ? sfReqTexts(this._hass, rq(this._config)) : [];
       const body = miss.length ? this.frame(this.esc(this.t("common.card_to_complete")), "", `<div style="color:${SF_C.amber};line-height:1.6">${miss.map((m) => `• ${this.esc(this.t(m))}`).join("<br>")}</div>${miss.includes("common.hint_nopower") ? `<div style="margin-top:8px"><a href="${this.esc(SF_DOCS_SENSORS)}" target="_blank" rel="noopener noreferrer" style="color:${SF_C.cyan}">${this.esc(this.t("common.sensors_doc"))}</a></div>` : ""}`) : this.render();
-      const html = `<style>${SF_CSS}${this.css ? this.css() : ""}</style>${body}${miss.length ? "" : this._missNote()}`;
+      const html = `<style>${SF_CSS}${this._style().look === "glass" ? SF_GLASS_CSS : ""}${this.css ? this.css() : ""}</style>${body}${miss.length ? "" : this._missNote()}`;
       this.dir = this.lang === "ar" ? "rtl" : "ltr";
       const th = this._theme(); if (this.getAttribute("theme") !== th) this.setAttribute("theme", th);
       this._applyLook();
@@ -519,6 +519,14 @@ class SfBase extends HTMLElement {
     let hex = sfHex(accent); if (hex && (all || moved)) hex = sfAccentOn(hex, wall ? "wall" : theme);
     return { source, mode, theme, palette: null, accent, hex, all: !!all };
   }
+  // The style, from the same places and in the same order: { look: "neon" | "calm" | "glass", glass: "" | "frosted" | "balanced" | "clear" }. The wall tablet has no glass: nothing is behind it.
+  _style() {
+    const c = this._config || {}, sh = sfShared.value || {}, low = (v) => String(v || "").trim().toLowerCase();
+    let look = low(c.look), glass = low(c.glass);
+    if (!look) { if (sh.look) { look = sh.look; glass = glass || sh.glass; } else { look = this._cssOpt("--sf-look"); if (look === "glass") glass = glass || this._cssOpt("--sf-glass"); } }
+    if (!SF_LOOKS.includes(look) || (look === "glass" && sfCanon(this.localName) === "sf-ns-card")) look = "neon";
+    return { look, glass: look !== "glass" ? "" : SF_GLASS_LEVELS.includes(glass) ? glass : "balanced" };
+  }
   // First of these theme variables that is a plain, opaque colour. A glass effect, a gradient or a picture is skipped: its real colour cannot be known.
   _haColor(names) { for (const n of names) { const h = sfCssHex(this._cssOpt(n)); if (h) return h; } return ""; }
   _sfShared() { this._lastHtml = null; this._key = null; this._schedule(); }   // the colours of all the cards have changed
@@ -538,19 +546,21 @@ class SfBase extends HTMLElement {
   }
   // Look and accent, as attributes / custom properties of the card itself (the markup does not change):
   //   look: calm            (or --sf-look in the HA theme)    no glow, brackets, scan lines
+  //   look: glass, glass: frosted | balanced | clear   (or --sf-glass)    see-through card (src/05ab-glass.js)
   //   accent: amber | green | pink | red | #rrggbb   (or --sf-accent)    main colour of the card
   //   motion: off           (or --sf-motion)    no animation at all (the "reduce motion" setting of the device is followed anyway)
   // sf-radiators-card keeps its own historical `accent` option (colour of the radiators): only the theme variable applies to it.
   _applyLook() {
     const c = this._config || {};
-    const lk = String(c.look || this._cssOpt("--sf-look") || "").toLowerCase() === "calm" ? "calm" : "";
+    const S = this._style(), lk = S.look === "neon" ? "" : S.look;
     if ((this.getAttribute("look") || "") !== lk) { if (lk) this.setAttribute("look", lk); else this.removeAttribute("look"); }
+    if ((this.getAttribute("glass") || "") !== S.glass) { if (S.glass) this.setAttribute("glass", S.glass); else this.removeAttribute("glass"); }
     const mo = c.motion === undefined || c.motion === null || c.motion === "" ? this._cssOpt("--sf-motion") : String(c.motion).toLowerCase(), still = ["off", "false", "none"].includes(String(mo)) ? "off" : "";
     if ((this.getAttribute("motion") || "") !== still) { if (still) this.setAttribute("motion", still); else this.removeAttribute("motion"); }
     const L = this._look(), pre = !L.palette && ["amber", "green", "pink", "red"].includes(L.accent) ? L.accent : "";
     if ((this.getAttribute("accent") || "") !== pre) { if (pre) this.setAttribute("accent", pre); else this.removeAttribute("accent"); }
     if (!!L.palette !== this.hasAttribute("colors")) this.toggleAttribute("colors", !!L.palette);
-    this._sfVars = sfPaint(this, L, this._sfVars);
+    this._sfVars = sfPaint(this, S.glass ? { vars: sfGlassVars(L, S.glass) } : L, this._sfVars);
   }
   // Language for numbers and dates: Latin digits everywhere, even with a language such as ar-SA.
   get locLatn() {

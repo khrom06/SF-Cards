@@ -191,7 +191,7 @@ class SfLauncherCard extends SfBase {
         <div class="top">${this.icon(t.icon || "mdi:open-in-new", 16)}${this.esc(t.name)}<span class="go">${this.icon("mdi:chevron-up", 16)}</span></div>
         <div class="main">${s.main}</div><div class="sub">${s.sub}</div></div>`;
     }).join("");
-    return `<div class="tiles" style="--cols:${this.esc(Number(this._config.columns) || 2)}">${tiles}</div>`;
+    return `<div class="tiles pads" style="--cols:${this.esc(Number(this._config.columns) || 2)}">${tiles}</div>`;
   }
   afterRender() {
     this.shadowRoot.querySelectorAll(".tile").forEach((el) => el.addEventListener("click", () => {
