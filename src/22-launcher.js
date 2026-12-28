@@ -20,8 +20,8 @@
  *     card: { type: custom:sf-climate-card, ... }   # any card: SF, standard HA (vertical-stack, history-graph…) or another custom card
  */
 // The colours a card opened in a popup receives when it has none of its own. A card that can read the colours chosen for all the cards by itself gets nothing: a value written here would
-// look like the user's own choice and win over them. The SF cards of the other repositories only know dark and light.
-const sfIsMine = (tag) => { const k = customElements.get(tag); return !!(k && k.prototype instanceof SfBase); };
+// look like the user's own choice and win over them. The older SF cards of the other repositories only know dark and light.
+const sfIsMine = (tag) => { const k = customElements.get(tag); return !!(k && (k.prototype instanceof SfBase || k.sfLook === 1)); };   // `sfLook`: a card of another SF repository that has src/01-look.js (scripts/family-look.mjs)
 function sfPopLook(from, look, tag) {
   if (!sfIsMine(tag)) return { theme: look.theme };
   if (look.source === "shared" && look.mode !== "ha") return {};
