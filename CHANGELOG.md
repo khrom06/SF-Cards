@@ -4,6 +4,8 @@ All notable changes to SF Cards. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+## [1.40.1] - 2026-12-29
+
 ### Fixed
 - **Glass style: the popups are glass too.** The panel that opens from a tile, a room or a card shown as a tile on a phone stayed opaque. The dashboard behind it is blurred, so that its text does not mix with the text of the popup.
 - A popup opened from a tile that has its own Glass style now gives this style to the card inside.
