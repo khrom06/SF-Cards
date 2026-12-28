@@ -467,7 +467,7 @@ const SF_T = {
   "colors.custom": ["Mes couleurs","My colours","Mis colores","Meine Farben","Mijn kleuren","I miei colori","As minhas cores","Moje kolory","Мои цвета","我的颜色","ألواني"],
   "colors.background": ["Fond de la carte","Card background","Fondo de la tarjeta","Hintergrund der Karte","Achtergrond van de kaart","Sfondo della scheda","Fundo do cartão","Tło karty","Фон карточки","卡片背景","خلفية البطاقة"],
   "colors.main": ["Couleur des titres et des boutons","Colour of titles and buttons","Color de los títulos y botones","Farbe der Titel und Knöpfe","Kleur van titels en knoppen","Colore di titoli e pulsanti","Cor dos títulos e botões","Kolor tytułów i przycisków","Цвет заголовков и кнопок","标题和按钮的颜色","لون العناوين والأزرار"],
-  "colors.follow": ["Pas de choix particulier","No special choice","Sin elección especial","Keine besondere Wahl","Geen speciale keuze","Nessuna scelta particolare","Sem escolha especial","Bez wyboru","Без особого выбора","不特别选择","بدون اختيار خاص"],
+  "colors.follow": ["Automatique","Automatic","Automático","Automatisch","Automatisch","Automatico","Automático","Automatycznie","Автоматически","自动","تلقائي"],
   "colors.cyan": ["Bleu SF","SF blue","Azul SF","SF-Blau","SF-blauw","Blu SF","Azul SF","Niebieski SF","Синий SF","SF 蓝","أزرق SF"],
   "colors.amber": ["Ambre","Amber","Ámbar","Bernstein","Amber","Ambra","Âmbar","Bursztynowy","Янтарный","琥珀色","كهرماني"],
   "colors.green": ["Vert","Green","Verde","Grün","Groen","Verde","Verde","Zielony","Зелёный","绿色","أخضر"],

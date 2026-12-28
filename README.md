@@ -14,17 +14,27 @@
   <img src="assets/auto-home.webp" alt="The automatic SF · Home dashboard on a demo house: welcome banner, one tile per room, weather and agenda" width="780">
 </p>
 
+### 🎨 Your colours, on one card or on all of them
+
+Open a card, unfold **Colours**, pick a background and a colour. One more button gives them to **all your SF cards**. Nothing to type, and you can put everything back at any time.
+
+<p align="center">
+  <img src="assets/anim/colors-everywhere.gif" alt="Open a card, choose My colours, pick a background and a colour, press twice: the four cards change together" width="300">
+</p>
+
+[How it works, and how to match your Home Assistant theme](docs/customization.md#colours) · [Try it live](https://khrom06.github.io/SF-Cards/)
+
 <p align="center">
   <img src="assets/auto-rooms.webp" alt="The rooms view of the automatic dashboard: rooms grouped by floor, with climate, lights and shutters" width="780">
 </p>
 
 <p align="center"><sub>Both views were built on their own from the areas of the Home Assistant demo house: no card placed by hand.</sub></p>
 
-> **▶ [Try every card live, with fake data](https://khrom06.github.io/SF-Cards/)** — no install, 11 languages, light / dark.
+> **▶ [Try every card live, with fake data](https://khrom06.github.io/SF-Cards/)** — no install, 11 languages, and your own colours.
 >
 > ⭐ **Like it? A star on GitHub is the easiest way to help other Home Assistant users find SF Cards.**
 
-> **Too flashy?** In the visual editor of a card, set **Style** to *Calm*: same layout, without the glow, scan lines and corner brackets. **Movement bothers you, or your wall tablet gets hot?** Set **Animations** to *Off*. [Details, accent colours, and how to set it once for every card](docs/customization.md#look-and-accent).
+> **Too flashy?** In the visual editor of a card, set **Style** to *Calm*: same layout, without the glow, scan lines and corner brackets. **Movement bothers you, or your wall tablet gets hot?** Set **Animations** to *Off*. [Details, and how to set it once for every card](docs/customization.md#look-and-accent).
 
 ## Installation
 

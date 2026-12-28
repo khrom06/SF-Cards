@@ -47,6 +47,14 @@ customElements.define("ha-icon",FakeIcon);
 <a href="https://github.com/khrom06/SF-Cards/discussions/categories/ideas" target="_blank" rel="noopener">💬 Ideas &amp; feedback</a>
 <label>Language <select id="lang"></select></label>
 <button id="theme">Light / dark</button>
+</div>
+<div class="bar" id="mycolors" role="group" aria-label="Try your colours">
+<b>🎨 Try your colours:</b>
+<label>Card background <input type="color" id="mybg" value="#1b1030"></label>
+<label>Titles and buttons <input type="color" id="mymain" value="#ff8a3d"></label>
+<button id="mydemo">Surprise me</button>
+<button id="myoff">Original colours</button>
+<span id="mysay" role="status"></span>
 </div></header>
 <main id="gallery"></main>
 <footer>MIT licence · fonts under SIL OFL · icons: Material Design Icons (Apache 2.0, demo only). Designed and written by Claude (Anthropic).</footer>
@@ -181,13 +189,17 @@ const histNew=(id)=>{
 };
 const traces=[];autos.forEach((a,i)=>{for(let k=0;k<5;k++){const t=now-((i*5+k)*0.37%1)*D;traces.push({item_id:String(100+i),timestamp:{start:new Date(t).toISOString()},script_execution:i===3&&k===0?"error":k%3===2?"failed_conditions":"finished",error:i===3&&k===0?"notify.mobile_app_phone: action not found":undefined})}});
 const fc=Array.from({length:14},(_,i)=>{const h=new Date(now+i*H);const hr=h.getHours();return {datetime:h.toISOString(),temperature:8+5*Math.sin((hr-9)/24*2*Math.PI),precipitation_probability:i>=6&&i<=8?80:10,condition:i>=6&&i<=8?"rainy":"partlycloudy",wind_speed:10}});
+// The connection stays the same from one update to the next, like the real one. It also keeps the colours tried on this page (what "Use these colours for all my SF cards" does in Home Assistant).
+let demoColors=null;const colorSubs=new Set();
+const demoConn={subscribeMessage:async(cb,m)=>{if(m&&m.type==="frontend/subscribe_system_data"){colorSubs.add(cb);cb({value:demoColors});return ()=>colorSubs.delete(cb)} setTimeout(()=>cb({forecast:m&&m.forecast_type==="daily"?fcDaily:fc}),10);return ()=>{}}};
+const setColors=(v)=>{demoColors=v;colorSubs.forEach((f)=>f({value:v}))};
 const HASS2=(states,lang)=>{const h=HASS(states,lang);const ws=h.callWS;h.themes={darkMode:true};
  h.callWS=async(m)=>{ if(m.type==="history/history_during_period"){const ids=m.entity_ids||[];if(ids.some(e=>histNew(e))){const o={};ids.forEach(e=>o[e]=histNew(e)||[]);return o}}
   if(m.type==="recorder/statistics_during_period") return (m.statistic_ids||[]).some(e=>/^sensor\.rp_/.test(e))?demoStats(m):{};
   if(m.type==="trace/list") return traces;
   if(m.type==="search/related") return {entity:m.item_id==="automation.a6"?["sensor.gone"]:["sensor.out"]};
   return ws(m)};
- h.connection={subscribeMessage:async(cb,m)=>{setTimeout(()=>cb({forecast:m&&m.forecast_type==="daily"?fcDaily:fc}),10);return ()=>{}}};
+ h.connection=demoConn;
  h.areas=demoAreas;h.entities=demoEnts;h.devices={};h.callApi=async(method,path)=>demoEvents(String(path));
  return h;};
 Object.assign(FULL,{
@@ -266,6 +278,12 @@ const autoRender = async () => { const Strat = customElements.get("ll-strategy-d
 const apply = () => { document.getElementById("gallery").lang = sel.value;   // the cards are in the chosen language, the page is in English
   document.documentElement.dir = sel.value === "ar" ? "rtl" : "ltr"; tick();
   els.forEach(([el, cfg]) => { try { el.setConfig({ ...cfg, theme: theme === "light" ? "light" : undefined }); } catch (e) {} el.hass = HASS2(base, sel.value); }); autoRender(); };
+// Try your colours: every card changes at once; the calm amber room keeps its own colour, as a card with its own colours does.
+const my = (id) => document.getElementById(id), IDEAS = [["#1b1030", "#ff8a3d"], ["#10241a", "#8bc34a"], ["#f6efe2", "#8a4b12"], ["#1c1c1c", "#03a9f4"], ["#2a0f1c", "#ff7fb0"], ["#eaf2ee", "#0b6b4f"]]; let idea = 0;
+const tryColors = () => { if (theme === "light") { theme = "dark"; document.body.style.background = ""; apply(); } setColors({ v: 1, theme: "custom", background: my("mybg").value, accent: my("mymain").value }); my("mysay").textContent = "Text stays readable whatever you pick."; };
+my("mybg").oninput = my("mymain").oninput = tryColors;
+my("mydemo").onclick = () => { idea = (idea + 1) % IDEAS.length; [my("mybg").value, my("mymain").value] = IDEAS[idea]; tryColors(); };
+my("myoff").onclick = () => { setColors(null); my("mysay").textContent = ""; };
 sel.onchange = apply; document.getElementById("theme").onclick = () => { theme = theme === "dark" ? "light" : "dark"; document.body.style.background = theme === "light" ? "#e9f0f6" : ""; apply(); };
 apply(); setInterval(() => { tick(); els.forEach(([el]) => { el.hass = HASS2(base, sel.value); }); }, 2500);
 </script>

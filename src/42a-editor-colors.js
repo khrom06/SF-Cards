@@ -4,6 +4,7 @@ const SF_ED_COLORS_CSS = `
   .colors summary i { width:16px; height:16px; }
   .colors i { display:inline-block; width:22px; height:22px; border-radius:50%; border:1px solid var(--divider-color); flex:none; box-sizing:border-box; }
   .colors label.opt { display:flex; align-items:center; gap:8px; min-height:32px; cursor:pointer; }
+  .colors input[type="radio"] { margin:0 4px; width:18px; height:18px; accent-color:var(--primary-color); flex:none; }
   .colors .row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:4px 0 8px; }
   .colors .row.in { margin-inline-start:26px; }
   .colors input[type="color"] { width:44px; height:32px; padding:0; border:1px solid var(--divider-color); border-radius:8px; background:none; cursor:pointer; }

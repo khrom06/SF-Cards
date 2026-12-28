@@ -54,7 +54,7 @@ const M = "sf-machines-card", C = FULL[M];
     await again(el, { ...C, theme: "dark", accent: "cyan" }, h()); eq(v(el, "cyan"), "#00e5ff", "accent: cyan ignores the colour of all the cards");
     conn.push(null); await wait(20); await again(el, C, h()); eq(th(el) + v(el, "cyan"), "light#a80f78", "theme variables when nothing else is set"); el.remove(); box.remove();
     // custom, then dark, then a preset: nothing left behind
-    el = await mount(M, { ...C, theme: "custom", background: "#102a1c", accent: "#ff8a3d" }, h()); eq(v(el, "bg1") + v(el, "cyan"), "#102a1c#ff8a3d", "one card: its own colours");
+    el = await mount(M, { ...C, theme: "custom", background: "#102a1c", accent: "#ff8a3d" }, h()); eq(v(el, "bg1") + v(el, "cyan"), "#102a1c#ff8a3d", "one card: its own colours"); need(el.hasAttribute("colors"), "one card: marked as having its own background");
     await again(el, { ...C, theme: "dark" }, h()); eq(v(el, "bg1") + v(el, "cyan"), "#06101d#00e5ff", "custom then dark"); await again(el, { ...C, accent: "amber" }, h()); eq(v(el, "cyan") + el.style.length, "#ffb3000", "custom, dark, then amber");
     for (const bg of [undefined, "blue", "red;}", 12, "#12"]) { await again(el, { ...C, theme: "custom", background: bg }, h()); eq(th(el) + v(el, "bg0"), "dark#0d2440", "custom with background " + bg); } el.remove();
     { const r = await mount("sf-radiators-card", { ...FULL["sf-radiators-card"], accent: "#e07a4f", theme_accent: "green" }, h()); eq(v(r, "cyan"), "#2bff88", "radiators: theme_accent is the main colour"); need(r.shadowRoot.innerHTML.includes("#e07a4f"), "radiators: accent stays the colour of the radiators"); r.remove(); }

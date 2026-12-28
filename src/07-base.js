@@ -548,6 +548,7 @@ class SfBase extends HTMLElement {
     if ((this.getAttribute("motion") || "") !== still) { if (still) this.setAttribute("motion", still); else this.removeAttribute("motion"); }
     const L = this._look(), pre = !L.palette && ["amber", "green", "pink", "red"].includes(L.accent) ? L.accent : "";
     if ((this.getAttribute("accent") || "") !== pre) { if (pre) this.setAttribute("accent", pre); else this.removeAttribute("accent"); }
+    if (!!L.palette !== this.hasAttribute("colors")) this.toggleAttribute("colors", !!L.palette);
     this._sfVars = sfPaint(this, L, this._sfVars);
   }
   // Language for numbers and dates: Latin digits everywhere, even with a language such as ar-SA.

@@ -3,6 +3,20 @@
 All notable changes to SF Cards. Versions follow [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
+**Your colours, on one card or on all of them, without typing anything.**
+
+### Added
+- **A "Colours" section at the top of every card editor.** Pick a background and a colour for titles and buttons, or choose "My Home Assistant colours" to match the rest of your dashboard.
+- **All your SF cards at once** (Home Assistant 2025.12 and later, administrators): one button, pressed twice, changes every dashboard and every screen right away. "Undo" and "Put the original SF colours back everywhere" bring everything back.
+- **Text stays readable whatever you pick**: a colour that would hide the text is made a little darker or lighter, and the editor shows it. Alert colours cannot be changed.
+- For YAML users: `theme: ha`, `theme: custom` with `background`, `accent: cyan`, `theme_accent` on the radiators card, and `sf-background` in a theme file.
+- The live demo lets you try your own colours.
+
+### Changed
+- The fields "Theme" and "Accent colour" of the editors are now in the "Colours" section. Your cards do not change: the options already written keep working.
+
+### Fixed
+- The tips of the card editors were pale yellow, hard to read on a light Home Assistant.
 
 ## [1.38.0] - 2026-12-22
 **Safer doors and locks, energy figures you can trust, and a dashboard that is easier for everyone: keyboard, screen readers, no animation if you prefer.**

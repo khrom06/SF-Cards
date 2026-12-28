@@ -106,6 +106,7 @@ class SfLauncherCard extends SfBase {
         background: linear-gradient(155deg, color-mix(in srgb, var(--tc) 18%, transparent), rgb(var(--sf-bg-rgb) / .8));
         border:1px solid color-mix(in srgb, var(--tc) 45%, transparent); -webkit-tap-highlight-color:transparent;
         transition: transform .12s; }
+      :host([colors]) .tile { background: linear-gradient(155deg, color-mix(in srgb, var(--tc) 14%, transparent), transparent), var(--sf-bg1); }   /* a chosen background is not see-through */
       .tile:active { transform:scale(.97); }
       .tile .top { display:flex; align-items:center; gap:7px; font:700 12px Orbitron,sans-serif; letter-spacing:.084em;
         text-transform:uppercase; color:var(--tc); }
