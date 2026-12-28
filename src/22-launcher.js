@@ -21,9 +21,9 @@
  */
 // The colours a card opened in a popup receives when it has none of its own. A card that can read the colours chosen for all the cards by itself gets nothing: a value written here would
 // look like the user's own choice and win over them. The SF cards of the other repositories only know dark and light.
+const sfIsMine = (tag) => { const k = customElements.get(tag); return !!(k && k.prototype instanceof SfBase); };
 function sfPopLook(from, look, tag) {
-  const k = customElements.get(tag), mine = !!(k && k.prototype instanceof SfBase);
-  if (!mine) return { theme: look.theme };
+  if (!sfIsMine(tag)) return { theme: look.theme };
   if (look.source === "shared" && look.mode !== "ha") return {};
   return look.palette ? { theme: "custom", background: look.palette.bg, ...(look.accent ? { [tag === "sf-radiators-card" ? "theme_accent" : "accent"]: look.accent } : {}) } : { theme: look.theme };
 }
@@ -47,6 +47,12 @@ const SF_POP_CSS = `
   .bar button { margin-inline-start:auto; width:44px; height:44px; border-radius:50%; border:1px solid rgb(var(--sf-cyan-rgb) / .35);
     background:rgb(var(--sf-cyan-rgb) / .08); color:${SF_C.text}; font-size:18px; cursor:pointer; }
   .body { overflow-y:auto; -webkit-overflow-scrolling:touch; padding:0 10px 14px; overscroll-behavior:contain; }
+`;
+// With the glass style, the panel is see-through too. What is behind it is always the cards of the dashboard: they are blurred whatever the level, so that their texts do not mix with those of the popup.
+const SF_POP_GLASS_CSS = `
+  :host([look="glass"]) .back { background:rgb(var(--sf-scrim-rgb) / .14); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); }
+  :host([look="glass"][glass]) .sheet { background:rgb(var(--sf-glass-rgb) / var(--gl)); }
+  @media (max-width: 899.98px) { :host([look="glass"][glass]) .sheet { border-radius:24px 24px 0 0; border-width:1px 0 0; } }
 `;
 // Keyboard focus inside the popup (a modal dialog): the focusable elements of a tree in tab order, shadow roots included, and the element that has focus now.
 const SF_FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), summary, video[controls], audio[controls], [contenteditable]:not([contenteditable="false"])';
@@ -203,15 +209,17 @@ class SfLauncherCard extends SfBase {
     const host = document.createElement("div");
     host.dir = this.lang === "ar" ? "rtl" : "ltr";
     const root = host.attachShadow({ mode: "open" });
-    root.innerHTML = `<style>${SF_POP_CSS}</style><div class="wrap"><div class="back"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="${this.esc(t.name || "")}" tabindex="-1">
+    const S = this._style(), glass = S.look === "glass"; if (glass) { host.setAttribute("look", "glass"); host.setAttribute("glass", S.glass); }
+    root.innerHTML = `<style>${SF_POP_CSS}${glass ? SF_GLASS_CSS + SF_POP_GLASS_CSS : ""}</style><div class="wrap"><div class="back"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="${this.esc(t.name || "")}" tabindex="-1">
       <div class="grab"></div><div class="bar"><button aria-label="${this.esc(this.t("launcher.close"))}">✕</button></div><div class="body"></div></div></div>`;
     // Card already known to the browser (SF or another loaded custom card): direct creation. Otherwise (standard HA card:
     // vertical-stack, weather-forecast, history-graph…): we go through HA's "card helpers", which create any card.
     // Light theme: the panel takes a light look; each SF card switches to the light theme by itself (no double inversion,
     // images and cameras included); non-SF cards keep their own rendering.
-    const look = this._look(), th = look.theme; host.setAttribute("theme", th); if (look.palette || look.all) sfPaint(host, look, null);
+    const look = this._look(), th = look.theme; host.setAttribute("theme", th); if (glass) { const V = sfGlassVars(look, S.glass); sfPaint(host, { vars: { ...V, "--sf-in-glass": sfGlassKey(V, S.glass) } }, null); } else if (look.palette || look.all) sfPaint(host, look, null);
     const type = String(t.card && t.card.type || ""), isSf = /^custom:sf-/.test(type);
     let cfg = t.card; if (isSf && !cfg.theme) { cfg = { ...cfg }; for (const k of ["theme", "background", "accent"]) if (k === "background" || !cfg[k]) delete cfg[k]; cfg = { ...sfPopLook(this, look, type.slice(7)), ...cfg }; }   // what is written on the card wins
+    if (glass && isSf && !cfg.look && sfIsMine(type.slice(7))) cfg = { ...cfg, look: "glass", glass: cfg.glass || S.glass };   // the card has the style of its popup
     let card;
     if (/^custom:[a-z][a-z0-9]*(-[a-z0-9]+)+$/.test(type) && customElements.get(type.slice(7))) {
       card = document.createElement(type.slice(7));
