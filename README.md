@@ -16,10 +16,16 @@
 
 ### 🎨 Your colours, on one card or on all of them
 
-Press the pencil ✏️ at the top of your dashboard, edit a card, open **Colours**, then pick a background and a colour. One more button gives them to **all your SF cards**. Nothing to type, and you can go back at any time.
+Press the pencil ✏️ at the top of your dashboard, edit a card, open **Colours and style**, then pick a background and a colour. One more button gives them to **all your SF cards**. Nothing to type, and you can go back at any time.
 
 <p align="center">
   <img src="assets/anim/colors-everywhere.gif" alt="Open a card, choose your colours, pick a background and a colour, press twice: the four cards change together" width="300">
+</p>
+
+**New: the Glass style.** Your cards let the background picture of your dashboard show through. Three levels of transparency, and the text stays readable.
+
+<p align="center">
+  <img src="assets/anim/style-glass.gif" alt="In a card, choose the style Glass, then the transparency, then use it for all the cards" width="300">
 </p>
 
 [How it works, and how to match your Home Assistant theme](docs/customization.md#colours) · [Try it live](https://khrom06.github.io/SF-Cards/)
@@ -34,7 +40,7 @@ Press the pencil ✏️ at the top of your dashboard, edit a card, open **Colour
 >
 > ⭐ **Like it? A star on GitHub is the easiest way to help other Home Assistant users find SF Cards.**
 
-> **Too flashy?** In the visual editor of a card, set **Style** to *Calm*: same layout, without the glow, scan lines and corner brackets. **Movement bothers you, or your wall tablet gets hot?** Set **Animations** to *Off*. [Details, and how to set it once for every card](docs/customization.md#look-and-accent).
+> **Too flashy?** In the visual editor of a card, open **Colours and style** and choose *Calm*: same layout, without the glow, scan lines and corner brackets. **Movement bothers you, or your wall tablet gets hot?** Set **Animations** to *Off*. [Details, and how to set it once for every card](docs/customization.md#look-and-accent).
 
 ## Installation
 

@@ -12,6 +12,8 @@ body{margin:0;background:radial-gradient(ellipse at 50% -10%,#10304a 0%,#06101d 
 header{max-width:1100px;margin:0 auto;padding:48px 20px 12px}
 h1{font-size:clamp(28px,5vw,48px);margin:0;letter-spacing:.08em;color:#00e5ff;text-shadow:0 0 24px rgba(0,229,255,.5)}
 header p{max-width:680px;color:#9fc3d9}
+.scene body{background:radial-gradient(circle at 85% 12%,#8a4a2c 0,transparent 30%),radial-gradient(ellipse at 10% 45%,#0f6478 0,transparent 42%),radial-gradient(ellipse at 92% 70%,#8a1f5a 0,transparent 44%),radial-gradient(ellipse at 30% 95%,#5b2f8f 0,transparent 40%),linear-gradient(170deg,#2c2160,#0e3454 50%,#0a1230) fixed!important}
+.scene body p,.scene body h2,.scene body footer{color:#eaf6ff}.scene .bar a:not(.pri),.scene .bar select,.scene .bar button{background:#03080fd0}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:18px 0}
 .bar a,.bar select,.bar button{font:inherit;color:#00e5ff;background:rgba(0,229,255,.08);border:1px solid rgba(0,229,255,.45);border-radius:10px;padding:8px 14px;text-decoration:none;cursor:pointer}
 .bar a:hover,.bar button:hover{background:rgba(0,229,255,.18)}
@@ -52,6 +54,7 @@ customElements.define("ha-icon",FakeIcon);
 <b>🎨 Try your colours:</b>
 <label>Card background <input type="color" id="mybg" value="#06101d"></label>
 <label>Titles and buttons <input type="color" id="mymain" value="#00e5ff"></label>
+<button id="myglass">Glass style</button>
 <button id="mydemo">Surprise me</button>
 <button id="myoff">Original colours</button>
 <span id="mysay" role="status"></span>
@@ -280,10 +283,14 @@ const apply = () => { document.getElementById("gallery").lang = sel.value;   // 
   els.forEach(([el, cfg]) => { try { el.setConfig({ ...cfg, theme: theme === "light" ? "light" : undefined }); } catch (e) {} el.hass = HASS2(base, sel.value); }); autoRender(); };
 // Try your colours: every card changes at once; the calm amber room keeps its own colour, as a card with its own colours does.
 const my = (id) => document.getElementById(id), IDEAS = [["#1b1030", "#ff8a3d"], ["#10241a", "#8bc34a"], ["#f6efe2", "#8a4b12"], ["#1c1c1c", "#03a9f4"], ["#2a0f1c", "#ff7fb0"], ["#eaf2ee", "#0b6b4f"]]; let idea = -1;
-const tryColors = () => { if (theme === "light") { theme = "dark"; document.body.style.background = ""; apply(); } setColors({ v: 1, theme: "custom", background: my("mybg").value, accent: my("mymain").value }); my("mysay").textContent = "Text stays readable whatever you pick."; };
+// Glass: each press goes to the next transparency, then back to the neon; the page takes a coloured background, so that there is something to see through the cards.
+const GLASS = ["", "balanced", "clear", "frosted"], GNAME = ["Glass style", "Glass: medium", "Glass: high", "Glass: low"]; let mine = {}, gl = 0;
+const push = () => { setColors({ v: 1, ...mine, ...(gl ? { look: "glass", glass: GLASS[gl] } : {}) }); my("myglass").textContent = GNAME[gl]; document.documentElement.classList.toggle("scene", !!gl); };
+my("myglass").onclick = () => { gl = (gl + 1) % 4; push(); };
+const tryColors = () => { if (theme === "light") { theme = "dark"; document.body.style.background = ""; apply(); } mine = { theme: "custom", background: my("mybg").value, accent: my("mymain").value }; push(); my("mysay").textContent = "Text stays readable whatever you pick."; };
 my("mybg").oninput = my("mymain").oninput = tryColors;
 my("mydemo").onclick = () => { idea = (idea + 1) % IDEAS.length; [my("mybg").value, my("mymain").value] = IDEAS[idea]; tryColors(); };
-my("myoff").onclick = () => { setColors(null); my("mybg").value = "#06101d"; my("mymain").value = "#00e5ff"; my("mysay").textContent = ""; };
+my("myoff").onclick = () => { mine = {}; gl = 0; push(); my("mybg").value = "#06101d"; my("mymain").value = "#00e5ff"; my("mysay").textContent = ""; };
 sel.onchange = apply; document.getElementById("theme").onclick = () => { theme = theme === "dark" ? "light" : "dark"; document.body.style.background = theme === "light" ? "#e9f0f6" : ""; apply(); };
 apply(); setInterval(() => { tick(); els.forEach(([el]) => { el.hass = HASS2(base, sel.value); }); }, 2500);
 </script>

@@ -3,6 +3,18 @@
 All notable changes to SF Cards. Versions follow [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
+**A new style: Glass. The background of your dashboard shows through the cards.**
+
+### Added
+- **Style "Glass"**, next to Neon and Calm, with three levels of transparency: low, medium, high. It works with your colours, on one card or on all of them.
+- The text stays readable over any picture. Alerts are never see-through. If your device asks for less transparency, the card is opaque.
+- For YAML users: `look: glass`, `glass: frosted | balanced | clear`, and `sf-glass` in a theme file.
+
+### Changed
+- "Style" moved to the section "Colours", now called "Colours and style". One button gives colours and style to all your SF cards. Your cards do not change.
+
+### Fixed
+- With an old Home Assistant, the editor could forget to say that changing all the cards at once needs a newer version.
 
 ## [1.39.0] - 2026-12-28
 **Your colours, on one card or on all of them, without typing anything.**
