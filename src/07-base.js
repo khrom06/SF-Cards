@@ -560,7 +560,9 @@ class SfBase extends HTMLElement {
     const L = this._look(), pre = !L.palette && ["amber", "green", "pink", "red"].includes(L.accent) ? L.accent : "";
     if ((this.getAttribute("accent") || "") !== pre) { if (pre) this.setAttribute("accent", pre); else this.removeAttribute("accent"); }
     if (!!L.palette !== this.hasAttribute("colors")) this.toggleAttribute("colors", !!L.palette);
-    this._sfVars = sfPaint(this, S.glass ? { vars: sfGlassVars(L, S.glass) } : L, this._sfVars);
+    const V = S.glass ? sfGlassVars(L, S.glass) : null, inside = !!V && getComputedStyle(this).getPropertyValue("--sf-in-glass").trim() === sfGlassKey(V, S.glass);
+    if (inside !== this.hasAttribute("in-glass")) this.toggleAttribute("in-glass", inside);
+    this._sfVars = sfPaint(this, V ? { vars: V } : L, this._sfVars);
   }
   // Language for numbers and dates: Latin digits everywhere, even with a language such as ar-SA.
   get locLatn() {

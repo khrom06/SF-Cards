@@ -120,6 +120,7 @@ In the same section, under **Style**:
 
 - Plain text stays readable over any picture, light or dark. Coloured text can be harder to read over a very bright or very busy picture: choose a lower transparency. With high transparency, some colours change a little.
 - The **Alert card** is not see-through while it shows an alert.
+- The popups follow the style too. The camera picture and the wall panel (`sf-ns-card`) never do.
 - If your device asks for less transparency, or its browser is too old, you do not see through the cards.
 - **Before you change all your cards**, reload your dashboards on every screen. A screen that still runs the previous version shows the old style, and changing colours from it removes the new style everywhere.
 - The blurry effect asks more work from the device. If your tablet gets slow, choose **Calm** on its dashboard.

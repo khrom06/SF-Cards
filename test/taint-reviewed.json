@@ -922,6 +922,11 @@
    "benignSuite": true
   },
   {
+   "key": "22-launcher.js|glass ? SF_GLASS_CSS + SF_POP_GLASS_CSS : \"\"#1",
+   "ctx": "style-text",
+   "benignSuite": true
+  },
+  {
    "key": "22-launcher.js|this.esc(t.name || \"\")#1",
    "ctx": "attr",
    "benignSuite": true

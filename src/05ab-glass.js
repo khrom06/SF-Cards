@@ -30,8 +30,9 @@ function sfGlassVars(look, level) {
   V["--sf-glass-rgb"] = sfRgb(tint).join(" ");
   if (sfGlassSeen.size > 60) sfGlassSeen.clear(); sfGlassSeen.set(key, V); return V;
 }
-// Alerts stay opaque. Without blur (old browser) or when the device asks for less transparency, the card is almost opaque.
-const SF_GLASS_ON = [".hud:not(.alert)", ".tiles.pads > .tile"], sfGlassSel = (host) => SF_GLASS_ON.map((s) => `:host(${host}) ${s}`).join(", ");
+// `.sheet` is the panel of the popups (src/22-launcher.js). Alerts stay opaque. Without blur (old browser) or when the device asks for less transparency, the card is almost opaque.
+const sfGlassKey = (V, level) => (V["--sf-glass-rgb"] + " " + level).replace(/ /g, "-");   // same key = texts worked out for the same glass
+const SF_GLASS_ON = [".hud:not(.alert)", ".tiles.pads > .tile", ".sheet"], sfGlassSel = (host) => SF_GLASS_ON.map((s) => `:host(${host}) ${s}`).join(", ");
 const SF_GLASS_CSS = `
   ${sfGlassSel('[look="glass"]')} { --gl:.94; border-radius:24px; border:1px solid rgb(var(--sf-white-rgb) / .24); background:linear-gradient(160deg, rgb(var(--sf-white-rgb) / ${SF_GLASS_SHINE.dark}), transparent 45%), rgb(var(--sf-glass-rgb) / var(--gl));
     box-shadow:inset 0 1.5px 0 rgb(var(--sf-white-rgb) / .45), inset 0 -1px 0 rgb(var(--sf-white-rgb) / .14), 0 10px 28px rgb(var(--sf-shade-rgb) / .3); }
@@ -51,5 +52,8 @@ const SF_GLASS_CSS = `
   @supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)) {
 ${["dark", "light"].map((th) => SF_GLASS_LEVELS.map((l) => { const g = SF_GLASS[th][l], f = sfGlassFilter(g); return `    ${sfGlassSel(`[glass="${l}"]${th === "light" ? '[theme="light"]' : ""}`)} { --gl:${g[0]}; -webkit-backdrop-filter:${f}; backdrop-filter:${f}; }`; }).join("\n")).join("\n")}
   }
+  /* A card on a panel that is already glass, of the same colour and level: the panel has done the work, a second layer would only make it darker. */
+  :host([look="glass"][glass][in-glass]) .hud:not(.alert), :host([look="glass"][glass][in-glass]) .tiles.pads > .tile { background:rgb(var(--sf-white-rgb) / ${SF_GLASS_SHINE.dark}); -webkit-backdrop-filter:none; backdrop-filter:none; box-shadow:inset 0 1px 0 rgb(var(--sf-white-rgb) / .3); }
+  :host([look="glass"][glass][in-glass][theme="light"]) .hud:not(.alert) { background:rgb(var(--sf-white-rgb) / .3); }
   @media (prefers-reduced-transparency: reduce) { ${sfGlassSel('[look="glass"][glass]')} { --gl:1; -webkit-backdrop-filter:none; backdrop-filter:none; } }
 `;
