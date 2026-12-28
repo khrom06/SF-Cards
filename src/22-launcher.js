@@ -19,6 +19,14 @@
  *     users: [id, ...]          # optional: tile visible only to these users
  *     card: { type: custom:sf-climate-card, ... }   # any card: SF, standard HA (vertical-stack, history-graph…) or another custom card
  */
+// The colours a card opened in a popup receives when it has none of its own. A card that can read the colours chosen for all the cards by itself gets nothing: a value written here would
+// look like the user's own choice and win over them. The SF cards of the other repositories only know dark and light.
+function sfPopLook(from, look, tag) {
+  const k = customElements.get(tag), mine = !!(k && k.prototype instanceof SfBase);
+  if (!mine) return { theme: look.theme };
+  if (look.source === "shared" && look.mode !== "ha") return {};
+  return look.palette ? { theme: "custom", background: look.palette.bg, ...(look.accent ? { [tag === "sf-radiators-card" ? "theme_accent" : "accent"]: look.accent } : {}) } : { theme: look.theme };
+}
 const SF_POP_CSS = `
   :host { ${SF_VARS_DARK} }
   :host([theme="light"]) { ${SF_VARS_LIGHT} }
@@ -98,6 +106,7 @@ class SfLauncherCard extends SfBase {
         background: linear-gradient(155deg, color-mix(in srgb, var(--tc) 18%, transparent), rgb(var(--sf-bg-rgb) / .8));
         border:1px solid color-mix(in srgb, var(--tc) 45%, transparent); -webkit-tap-highlight-color:transparent;
         transition: transform .12s; }
+      :host([colors]) .tile { background: linear-gradient(155deg, color-mix(in srgb, var(--tc) 14%, transparent), transparent), var(--sf-bg1); }   /* a chosen background is not see-through */
       .tile:active { transform:scale(.97); }
       .tile .top { display:flex; align-items:center; gap:7px; font:700 12px Orbitron,sans-serif; letter-spacing:.084em;
         text-transform:uppercase; color:var(--tc); }
@@ -200,9 +209,9 @@ class SfLauncherCard extends SfBase {
     // vertical-stack, weather-forecast, history-graph…): we go through HA's "card helpers", which create any card.
     // Light theme: the panel takes a light look; each SF card switches to the light theme by itself (no double inversion,
     // images and cameras included); non-SF cards keep their own rendering.
-    const th = this._theme(); host.setAttribute("theme", th);
+    const look = this._look(), th = look.theme; host.setAttribute("theme", th); if (look.palette || look.all) sfPaint(host, look, null);
     const type = String(t.card && t.card.type || ""), isSf = /^custom:sf-/.test(type);
-    const cfg = isSf ? { ...t.card, theme: t.card.theme || th } : t.card;
+    let cfg = t.card; if (isSf && !cfg.theme) { cfg = { ...cfg }; for (const k of ["theme", "background", "accent"]) if (k === "background" || !cfg[k]) delete cfg[k]; cfg = { ...sfPopLook(this, look, type.slice(7)), ...cfg }; }   // what is written on the card wins
     let card;
     if (/^custom:[a-z][a-z0-9]*(-[a-z0-9]+)+$/.test(type) && customElements.get(type.slice(7))) {
       card = document.createElement(type.slice(7));

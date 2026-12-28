@@ -9,6 +9,7 @@ CHROME="$(command -v google-chrome || command -v chromium || command -v chromium
 node scripts/build.mjs --check || exit 1
 node --check dist/sf-cards.js || { echo "FAIL: syntax of dist/sf-cards.js"; exit 1; }
 node test/snapshots.mjs || exit 1
+node test/palette.mjs || exit 1   # "my colours": readable whatever the two colours picked
 node test/lint.js || exit 1
 node test/layout.mjs || exit 1   # cards that adapt to the room they get: columns, equal heights, no overflow, no render loop (real time)
 # Headless-Chrome pages that write their verdict (JSON) into <pre id="result">: render test, then security test.
@@ -32,6 +33,8 @@ page requests.html "request tests (no repeated Home Assistant requests)"
 page robustness.html "robustness tests (missing, odd or failing Home Assistant data)"
 page a11y.html "accessibility tests (names, keyboard, RTL)"
 page keyboard.html "keyboard and screen reader tests (focus, names, states, announcements, motion)"
+page theme.html "colour tests (one card, all the cards, Home Assistant theme, popups)"
+page editor-colors.html "colour editor tests (one card, all the cards, undo, drag, forms)"
 page editors.html "editor tests (hostile values everywhere)"
 page ha2026.html "Home Assistant 2026 and first-time-user tests (entity names, cards filled from real entities, empty dashboard, missing entities, editors)"
 page regressions.html "regression tests (defects found by the 2026-12-22 review)"

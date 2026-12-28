@@ -110,7 +110,7 @@ async function main() {
   if (!ed) fails.push("editor: sf-machines-card-editor did not appear in the dialog");
   else {
     // open the first tile then the entity picker (real ha-entity-picker)
-    await page.locator("sf-machines-card-editor details summary").first().click({ timeout: 5000 }).catch(() => {});
+    await page.locator("sf-machines-card-editor details:not(.colors) > summary").first().click({ timeout: 5000 }).catch(() => {});
     await sleep(800);
     const picker = page.locator("sf-machines-card-editor ha-entity-picker").first();
     try { await picker.click({ timeout: 5000 }); await sleep(800); await page.keyboard.type("e2e temp b"); await sleep(800); await page.keyboard.press("ArrowDown"); await page.keyboard.press("Enter"); }
@@ -129,7 +129,7 @@ async function main() {
       await sleep(3000); await alive("opening the editor " + tag);
       const n = await page.evaluate((t) => { const f = (root, p, acc = []) => { root.querySelectorAll("*").forEach((e) => { if (p(e)) acc.push(e); if (e.shadowRoot) f(e.shadowRoot, p, acc); }); return acc; }; return f(document, (e) => e.localName === t + "-editor").length; }, tag);
       if (!n) { fails.push(`${tag}: editor missing from the dialog`); continue; }
-      await page.locator(`${tag}-editor details summary`).first().click({ timeout: 4000 }).catch(() => {}); await sleep(600);
+      await page.locator(`${tag}-editor details:not(.colors) > summary`).first().click({ timeout: 4000 }).catch(() => {}); await sleep(600);
       const picker = page.locator(`${tag}-editor ha-entity-picker`).first();
       if (await picker.count()) { try { await picker.click({ timeout: 4000 }); await sleep(700); await page.keyboard.type("e2e temp"); await sleep(700); await page.keyboard.press("ArrowDown"); await page.keyboard.press("Enter"); } catch (e) { /* non-interactive picker: harmless */ } }
       await sleep(2000); await alive("choosing an entity in the editor " + tag);

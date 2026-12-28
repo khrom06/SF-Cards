@@ -211,7 +211,9 @@ class SfNsCard extends SfBase {
   }
   // Rewrite the DOM only if the render changed (the clock minute is excluded from the comparison: long presses and animations are not cut).
   _schedule() {
-    if (this._raf || !this._config || !this._hass) return;
+    if (!this._config || !this._hass) return;
+    if (this.isConnected) sfShared.hass(this._hass);
+    if (this._raf) return;
     this._raf = requestAnimationFrame(() => { this._raf = null; this._render(); });
   }
 

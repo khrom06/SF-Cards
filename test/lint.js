@@ -32,7 +32,7 @@ lines.forEach((l, i) => { if (/subscribe(Message|Events)\(/.test(l) && !/_fcFail
 // colour examples in comments, and the few values listed below.
 {
   const fs2 = require("fs"), path2 = require("path"), dir = path2.join(__dirname, "..", "src");
-  const skip = /^(05-styles|25-wallpanel|40-editor-helpers|44-editor-required|45-editor-register|46-validate|02-fonts|03-i18n-data|06-config-normalise)\.js$/;
+  const skip = /^(05-styles|05a-palette|25-wallpanel|40-editor-helpers|44-editor-required|45-editor-register|46-validate|02-fonts|03-i18n-data|06-config-normalise)\.js$/;
   const allowed = new Set(["#000", "rgba(0,0,0,.18)", "rgba(0,0,0,.55)", "rgba(0,0,0,.0)", "#03080f", "#e07a4f"]);
   for (const f of fs2.readdirSync(dir).filter((x) => x.endsWith(".js") && !skip.test(x))) {
     fs2.readFileSync(path2.join(dir, f), "utf8").split("\n").forEach((l, i) => {

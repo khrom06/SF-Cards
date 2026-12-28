@@ -109,13 +109,17 @@ async function sfHomeBuild(c, hass) {
   const FAM = ["sf-heartbeat-card", "sf-trace-card", "sf-horizon-card", "sf-fan-card", "sf-todo-card", "sf-copilot-card"];
   if (c.family === true && typeof customElements !== "undefined") await Promise.race([Promise.all(FAM.map((t) => customElements.whenDefined(t).catch(() => {}))), later(1500)]);
   const tr = (k) => sfTr(sfLang(hass), k), { states, ents, ex, G, LC, reg, want, areas, name } = sfHomeScan(c, hass);
-  const common = {}; for (const k of ["theme", "look", "accent", "motion"]) if (typeof c[k] === "string" && c[k]) common[k] = c[k];
+  const common = {}; for (const k of ["theme", "background", "look", "accent", "motion"]) if (typeof c[k] === "string" && c[k]) common[k] = c[k];
   if (c.motion === false) common.motion = "off";   // YAML reads `off` as false
   const sf = (tag, cfg, grid) => ({ type: `custom:${tag}`, ...common, ...cfg, ...(grid ? { grid_options: grid } : {}) });
+  // The cards of the other SF repositories only know dark, light and auto: they get the nearest of these.
+  const famLook = { ...common }; delete famLook.background;
+  if (common.theme === "ha") famLook.theme = "auto"; else if (common.theme === "custom") { const h = sfHex(common.background); famLook.theme = h ? sfPalette(h, "").theme : "dark"; }
+  if (common.accent === "cyan") delete famLook.accent;
   // With `family: true`, the cards of the other SF repositories (SF Heartbeat, Trace, Horizon, Controls, Copilot) are added where they fit,
   // only when they are installed: their tag is looked up, nothing is imported or requested. Off by default, so an existing automatic
   // dashboard never changes on its own when one of them gets installed.
-  const fam = (tag, cfg) => (c.family === true && typeof customElements !== "undefined" && customElements.get(tag) ? { type: "custom:" + tag, ...common, ...cfg } : null);
+  const fam = (tag, cfg) => (c.family === true && typeof customElements !== "undefined" && customElements.get(tag) ? { type: "custom:" + tag, ...famLook, ...cfg } : null);
   const shown = (dom) => Object.keys(states).filter((id) => id.startsWith(dom + ".") && SF_EID.test(id) && !ex.has(id) && !(ents[id] && (ents[id].hidden || ents[id].entity_category))).sort();
   const head = (text, icon) => ({ type: "heading", heading: text, heading_style: "title", icon });
   const full = { columns: "full" }, roomEx = ex.size ? { exclude: [...ex].filter((x) => SF_EID.test(x)) } : {};

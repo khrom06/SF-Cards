@@ -1,0 +1,69 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- The "Colours" section of the visual editor: what it writes, what it never loses, all the cards at once, undo, who may do it. Run by run.sh; verdict in #result. -->
+<body>
+<script>
+class FakeIcon extends HTMLElement {} customElements.define("ha-icon", FakeIcon);
+// ha-form as Home Assistant's: it keeps its own copy of the values and gives back all of them at each change.
+customElements.define("ha-form", class extends HTMLElement { type(o) { this.data = { ...this.data, ...o }; this.dispatchEvent(new CustomEvent("value-changed", { detail: { value: this.data } })); } });
+let frames = 0; window.requestAnimationFrame = (f) => setTimeout(() => { frames++; f(0); }, 16); window.cancelAnimationFrame = (i) => clearTimeout(i);
+window.__SF_TEST = true; localStorage.removeItem("sf_theme");
+</script>
+<script src="i18n-all.js"></script><script src="../dist/sf-cards.js"></script>
+<script src="fixtures.js"></script>
+<script>
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const fails = [], need = (c, m) => { if (!c) fails.push(m); }, J = JSON.stringify, eq = (a, b, m) => need(J(a) === J(b), `${m}: got ${J(a)}, expected ${J(b)}`);
+const srv = { value: null, cbs: new Set(), err: null }, connection = { subscribeMessage: async (cb, m) => { if (srv.old) throw { code: "unknown_command" }; if (m.type === "frontend/subscribe_system_data") { srv.cbs.add(cb); cb({ value: srv.value }); } return () => srv.cbs.delete(cb); } };
+const hass = (o = {}) => ({ ...HASS(base, o.lang || "en"), connection: o.connection || connection, user: { is_admin: o.admin !== false }, callWS: async (m) => { if (m.type !== "frontend/set_system_data") return []; if (srv.err) throw srv.err; srv.value = m.value; srv.cbs.forEach((f) => f({ value: m.value })); } });
+const mk = async (tag, cfg, o) => { const ed = document.createElement(tag + "-editor"); ed.hass = hass(o); ed.setConfig({ type: "custom:" + tag, ...cfg }); document.body.appendChild(ed); ed.out = []; ed.addEventListener("config-changed", (e) => { ed.out.push(e.detail.config); ed.setConfig(e.detail.config); }); await wait(30); ed.box = ed.shadowRoot.querySelector("details.colors"); ed.box.open = true; await wait(10); return ed; };
+const q = (ed, k) => ed.shadowRoot.querySelector(`.colors [data-k="${k}"]`), last = (ed) => ed.out[ed.out.length - 1], pick = async (ed, m) => { const r = q(ed, "m" + m); r.checked = true; r.dispatchEvent(new Event("change")); await wait(30); }, press = async (ed, k) => { q(ed, k).click(); await wait(30); };
+const drag = (ed, k, v) => { const i = q(ed, k); i.value = v; i.dispatchEvent(new Event("input")); }, col = (c) => ({ theme: c.theme, background: c.background, accent: c.accent }), text = (ed) => ed.shadowRoot.querySelector(".colors .say").textContent;
+(async () => {
+  try {
+    // --- One card. First section, folded, never twice.
+    let ed = await mk("sf-machines-card", { ...FULL["sf-machines-card"], unknown_option: { a: 1 } });
+    { const e2 = document.createElement("sf-robots-card-editor"); e2.hass = hass(); e2.setConfig({ robots: [] }); document.body.appendChild(e2); await wait(20); const b = e2.shadowRoot.querySelector("details.colors"); need(b && !b.open && !b.closest("details:not(.colors)"), "the section is folded and outside the advanced settings"); e2.remove(); }
+    eq(q(ed, "m").checked, true, "nothing chosen: same as the other cards"); need(!q(ed, "all") && !q(ed, "reset"), "nothing chosen: no button for all the cards");
+    await pick(ed, "custom"); eq(col(last(ed)), { theme: "custom", background: "#06101d", accent: undefined }, "my colours start from what is shown");
+    const n0 = ed.out.length, f0 = frames, inp = q(ed, "bg"); inp.focus(); for (let i = 0; i < 40; i++) { drag(ed, "bg", "#1b10" + (16 + i).toString(16)); if (i % 8 === 7) await wait(20); } await wait(40);
+    eq(last(ed).background, "#1b1037", "drag: the last colour is kept"); need(ed.out.length - n0 <= 8, `drag: ${ed.out.length - n0} updates for 40 moves`); need(q(ed, "bg") === inp && ed.shadowRoot.activeElement === inp, "drag: the picker must stay in place, with the focus");
+    drag(ed, "bg", "#3b6ea5"); await wait(40); { const r = ed.shadowRoot.querySelector(".colors .row.in[role=status]"); need(!r.hidden && r.querySelectorAll("i").length === 2, "a colour that had to change shows the choice and the result"); } drag(ed, "bg", "#1b1030"); await wait(40); need(ed.shadowRoot.querySelector(".colors .row.in[role=status]").hidden, "a colour kept as is shows no note");
+    drag(ed, "other", "#ff8a3d"); await wait(40); eq(col(last(ed)), { theme: "custom", background: "#1b1030", accent: "#ff8a3d" }, "both colours"); eq(last(ed).unknown_option, { a: 1 }, "an unknown option is kept");
+    // another option, the colours, that option again: the form gives back older values, the colours must survive (also with sensors written with a name)
+    for (const [tag, cfg] of [["sf-machines-card", FULL["sf-machines-card"]], ["sf-alert-card", { leaks: [{ entity: "binary_sensor.leak", name: "Bath" }] }], ["sf-bridge-card", { ...FULL["sf-bridge-card"], theme: "light" }], ["sf-robots-card", FULL["sf-robots-card"]]]) {
+      const e = await mk(tag, cfg), f = [...e.shadowRoot.querySelectorAll("ha-form")].find((x) => J(x.schema).includes('"name":"motion"')); f.type({ motion: "off" }); await wait(20); await pick(e, "custom"); drag(e, "bg", "#102a1c"); await wait(40); await press(e, "aamber"); f.type({ motion: "on" }); await wait(20);
+      eq([last(e).motion, last(e).theme, last(e).background, last(e).accent], ["on", "custom", "#102a1c", "amber"], `${tag}: another option, colours, that option again`); await pick(e, ""); f.type({ motion: "off" }); await wait(20); eq(col(last(e)), {}, `${tag}: colours removed, then another option`); e.remove(); }
+    { const r = await mk("sf-radiators-card", { ...FULL["sf-radiators-card"], accent: "#e07a4f" }); await press(r, "agreen"); eq([last(r).accent, last(r).theme_accent], ["#e07a4f", "green"], "radiators: the colour of the radiators is another option"); r.remove(); }
+
+    // --- All the cards: two presses, then this card follows them; undo gives everything back.
+    await press(ed, "all"); eq(srv.value, null, "one press changes nothing"); need(/right away/.test(text(ed)), "one press says what will happen"); eq(ed.shadowRoot.activeElement, q(ed, "all"), "the focus stays on the button");
+    await press(ed, "all"); eq(srv.value, { v: 1, theme: "custom", background: "#1b1030", accent: "#ff8a3d" }, "two presses: saved for all the cards"); eq(col(last(ed)), {}, "this card has no colours of its own any more"); need(/already saved/.test(text(ed)), "the message says that it is done"); eq(q(ed, "m").checked, true, "this card follows the others");
+    await press(ed, "undo"); eq(srv.value, null, "undo: all the cards"); eq(col(last(ed)), { theme: "custom", background: "#1b1030", accent: "#ff8a3d" }, "undo: this card"); need(!q(ed, "undo"), "undo: only once");
+    await press(ed, "all"); await press(ed, "all"); ed.remove();
+    // the day after, in another editor: everything can be put back
+    ed = await mk("sf-ledger-card", {}); need(q(ed, "reset"), "a way back is always there"); await press(ed, "reset"); need(srv.value, "reset: one press changes nothing"); await press(ed, "reset"); eq([srv.value.theme, srv.value.accent, srv.value.prev.accent], [undefined, undefined, "#ff8a3d"], "reset: original colours, the previous ones are kept");
+    { const e2 = await mk("sf-robots-card", FULL["sf-robots-card"]); need(q(e2, "back") && !q(e2, "reset"), "days later: the previous colours can come back"); await press(e2, "back"); await press(e2, "back"); eq(srv.value.accent, "#ff8a3d", "back to the previous colours"); e2.remove(); srv.value = { v: 1, prev: srv.value }; srv.cbs.forEach((f) => f({ value: srv.value })); window.__sfTheme.set(srv.value); }
+    await press(ed, "undo"); eq(srv.value && srv.value.accent, "#ff8a3d", "reset can be undone");
+    // the main colour alone keeps the background already chosen for all
+    await press(ed, "apink"); await press(ed, "all"); await press(ed, "all"); eq(col(srv.value), { theme: "custom", background: "#1b1030", accent: "pink" }, "main colour alone for all the cards");
+    // the background alone keeps the main colour of all the cards
+    await pick(ed, "custom"); drag(ed, "bg", "#102a1c"); await wait(40); await press(ed, "all"); await press(ed, "all"); eq(col(srv.value), { theme: "custom", background: "#102a1c", accent: "pink" }, "background alone for all the cards");
+    // somebody else changes the colours of all the cards: undoing here would erase their choice
+    need(q(ed, "undo"), "undo offered"); window.__sfTheme.set({ v: 1, theme: "light", accent: "green" }); srv.value = { v: 1, theme: "light", accent: "green" }; await press(ed, "aamber"); need(!q(ed, "undo"), "undo no longer offered after someone else's change");
+    // a colour picked freely, alone: the button for all the cards appears, the marks follow, the way back works
+    { const e2 = await mk("sf-ledger-card", {}); need(/first choose colours here/.test(e2.box.textContent), "nothing chosen: says how to change all the cards"); drag(e2, "other", "#ff8a3d"); await wait(40); need(q(e2, "all"), "free colour alone: the button for all the cards is missing"); eq([q(e2, "a").getAttribute("aria-pressed"), q(e2, "m").checked], ["false", false], "free colour alone: marks"); await pick(e2, ""); eq(col(last(e2)), {}, "free colour alone: same as the other cards"); e2.remove(); }
+    // a failure says so and changes nothing
+    await press(ed, "aamber"); srv.err = { code: "timeout" }; const was = J(srv.value); await press(ed, "all"); await press(ed, "all"); need(/did not work/.test(text(ed)) && J(srv.value) === was && last(ed).accent === "amber", "failure: said, nothing lost"); srv.err = null; ed.remove();
+    // --- Who may do it.
+    ed = await mk("sf-ledger-card", { accent: "amber" }, { admin: false }); need(!q(ed, "all") && !q(ed, "reset") && /administrator/.test(ed.box.textContent), "not an administrator: a sentence, no button"); await press(ed, "agreen"); eq(last(ed).accent, "green", "not an administrator: this card can change"); ed.remove();
+    srv.old = true; ed = await mk("sf-ledger-card", { accent: "amber" }, { connection: { ...connection } }); await wait(30); need(!q(ed, "all") && /2025\.12/.test(ed.box.textContent), "older Home Assistant: a sentence, no button"); ed.remove(); srv.old = false;
+    ed = await mk("sf-ns-card", FULL["sf-ns-card"]); need(!q(ed, "mdark") && /always stays dark/.test(ed.box.textContent) && q(ed, "aamber"), "wall tablet: main colour only"); ed.remove();
+    // --- Every editor, every language: a name for each control, no raw text id.
+    for (const lang of ["en", "fr", "es", "de", "nl", "it", "pt", "pl", "ru", "zh", "ar"]) { const e = await mk("sf-ledger-card", { theme: "custom", background: "#1b1030", accent: "#ff8a3d" }, { lang }); need(!/colors\.|common\./.test(e.box.innerHTML.replace(/data-k="[^"]*"/g, "")), `${lang}: a text is missing`);
+      for (const b of e.box.querySelectorAll("button, input[type=color]")) need((b.getAttribute("aria-label") || b.textContent).trim(), `${lang}: a control has no name`); e.remove(); }
+    const nest = await mk("sf-launcher-card", { tiles: [{ name: "A", card: { type: "custom:sf-ledger-card", accent: "amber" } }] }); { const s = [...nest.shadowRoot.querySelectorAll("*")].find((x) => x.localName === "sf-ledger-card-editor"); need(!s || !s.shadowRoot.querySelector('.colors [data-k="all"]'), "a card inside a tile: no button for all the cards"); } nest.remove();
+  } catch (e) { fails.push("exception: " + (e && e.stack || J(e))); }
+  const pre = document.createElement("pre"); pre.id = "result"; pre.textContent = J({ ok: !fails.length, failures: fails }); document.body.appendChild(pre);
+})();
+</script>

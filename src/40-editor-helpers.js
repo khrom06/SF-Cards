@@ -10,7 +10,7 @@
 const SF_ED_CSS = `
   .req { margin:0 0 12px; padding:8px 12px; border-radius:8px; border:1px solid var(--sf-amber); background:rgb(var(--sf-amber-rgb) / .12); color:var(--sf-amber); font-size:12px; line-height:1.5; }
   .req[hidden] { display:none; }
-  .warnings { margin:0 0 12px; padding:8px 12px; border-radius:8px; border:1px solid rgb(var(--sf-amber-rgb) / .5); background:rgb(var(--sf-amber-rgb) / .06); color:#ffd36b; font-size:12px; line-height:1.5; }
+  .warnings { margin:0 0 12px; padding:8px 12px; border-radius:8px; border:1px solid rgb(var(--sf-amber-rgb) / .5); background:rgb(var(--sf-amber-rgb) / .06); color:var(--primary-text-color); font-size:12px; line-height:1.5; }
   .warnings[hidden] { display:none; }
   :host { display:block; }
   h3 { margin:18px 0 6px; font-size:14px; font-weight:600; color:var(--primary-text-color); }

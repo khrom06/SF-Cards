@@ -583,7 +583,7 @@ __SF.SF_HOOK.tr = (lang, key) => {
       const ed = document.createElement(tag + "-editor"); if (!customElements.get(tag + "-editor")) { fail(`${tag}: editor missing`); continue; }
       ed.hass = hassEd; ed.setConfig(customElements.get(tag).getStubConfig()); document.body.appendChild(ed); await wait(30);
       if (!ed.shadowRoot.querySelectorAll("ha-form").length) fail(`${tag}: the editor builds no form`);
-      const tf = [...ed.shadowRoot.querySelectorAll("ha-form")]; if (!tf.some((f) => JSON.stringify(f.schema).includes('"name":"theme"'))) fail(`${tag}: Theme field missing from the editor`);
+      const tf = [...ed.shadowRoot.querySelectorAll("ha-form")]; if (tf.some((f) => JSON.stringify(f.schema).includes('"name":"theme"')) || ed.shadowRoot.querySelectorAll("details.colors").length !== 1) fail(`${tag}: one Colours section, and no other theme field, expected in the editor`);
       ed.remove(); }
     const ed = document.createElement("sf-hangar-card-editor"); ed.hass = hassEd; ed.setConfig({ cars: [{}], chargers: [{}] }); document.body.appendChild(ed); await wait(30);
     let emitted = null; ed.addEventListener("config-changed", (ev) => { emitted = ev.detail.config; });
@@ -1022,11 +1022,11 @@ __SF.SF_HOOK.tr = (lang, key) => {
     // Editor: going back to an already emitted configuration is not ignored.
     const ed = document.createElement("sf-hangar-card-editor"); ed.hass = { states: {}, locale: { language: "en" } }; ed.setConfig({ cars: [] }); document.body.appendChild(ed); await wait(30);
     let em = null; ed.addEventListener("config-changed", (ev) => { em = ev.detail.config; });
-    const f0 = ed.shadowRoot.querySelector("ha-form"); f0.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...f0.data, theme: "light" } } }));
+    const f0 = ed.shadowRoot.querySelector("ha-form"); f0.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...f0.data, look: "calm" } } }));
     if (!em) fail("editor: no configuration emitted"); else {
       if (/"charger":|"flows":|"chargers":\[\]/.test(JSON.stringify(em))) fail(`editor: empty objects / lists are injected into the emitted YAML (${JSON.stringify(em)})`);
-      ed.setConfig({ cars: [], theme: "dark" }); ed.setConfig(JSON.parse(JSON.stringify(em)));
-      if (ed._config.theme !== "light") fail("editor: going back to an already emitted configuration must be taken into account"); }
+      ed.setConfig({ cars: [], look: "neon" }); ed.setConfig(JSON.parse(JSON.stringify(em)));
+      if (ed._config.look !== "calm") fail("editor: going back to an already emitted configuration must be taken into account"); }
     ed.remove();
     // Only one armed button at a time.
     const st2 = { ...base, "switch.a": S("on"), "switch.b": S("on"), "sensor.ev": U(0, "W") };
@@ -1185,7 +1185,7 @@ __SF.SF_HOOK.tr = (lang, key) => {
     } finally { window.setInterval = si; window.clearInterval = ci; live.forEach((id) => ci(id)); } }
   // 5e. NSPanel card: a failing forecast subscription is not retried on every `hass` update (several per second).
   { let calls = 0;
-    const h = { ...HASS(base, "fr"), connection: { subscribeMessage: () => { calls++; return Promise.reject(new Error("pas de prévision horaire")); } } };
+    const h = { ...HASS(base, "fr"), connection: { subscribeMessage: (cb, m) => { if (m.type === "frontend/subscribe_system_data") return Promise.resolve(() => {}); calls++; return Promise.reject(new Error("pas de prévision horaire")); } } };
     const el = document.createElement("sf-ns-card"); el.setConfig({ ...FULL["sf-ns-card"], weather: "weather.test" }); document.body.appendChild(el);
     for (let i = 0; i < 40; i++) { el.hass = { ...h }; await wait(5); }
     if (calls > 2) fail(`NSPanel: ${calls} weather subscriptions attempted in 40 hass updates (retries every time)`);
@@ -1780,7 +1780,7 @@ __SF.SF_HOOK.tr = (lang, key) => {
   }
   // 5v. Weather card: one subscription per forecast type, no retry bursts on failure, unsubscribed on removal, cells drawn, hostile data.
   { let subs = 0, unsubs = 0, fails = 0; const cbs = {};
-    const conn = { subscribeMessage: async (cb, m) => { subs++; cbs[m.forecast_type] = cb; return () => { unsubs++; }; } }, hw = { ...HASS(base, "en"), connection: conn };
+    const conn = { subscribeMessage: async (cb, m) => { if (m.type === "frontend/subscribe_system_data") return () => {}; subs++; cbs[m.forecast_type] = cb; return () => { unsubs++; }; } }, hw = { ...HASS(base, "en"), connection: conn };
     const el = document.createElement("sf-weather-card"); el.setConfig({ weather: "weather.wx" }); document.body.appendChild(el); el.hass = hw; await wait(30); for (let i = 0; i < 30; i++) el.hass = hw; await wait(30);
     if (subs !== 2) fail("weather: exactly one subscription per forecast type expected (got " + subs + ")");
     const fc = (h) => Array.from({ length: 12 }, (_, i) => ({ datetime: new Date(Date.now() + (i + 1) * (h ? 3600000 : 86400000)).toISOString(), condition: i ? "rainy" : "<img src=x>", temperature: 10 + i, templow: 2, precipitation_probability: 60 }));
@@ -1788,7 +1788,7 @@ __SF.SF_HOOK.tr = (lang, key) => {
     const strips = el.shadowRoot.querySelectorAll(".st"); if (strips.length !== 2 || !strips[0].children.length || !strips[1].children.length) fail("weather: the hourly and daily strips are expected");
     if (el.shadowRoot.querySelector("img")) fail("weather: hostile forecast text must be escaped");
     if (el.shadowRoot.querySelector(".fr")) fail("weather: no frost line when nothing freezes");
-    { const ef = document.createElement("sf-weather-card"), cf = {}; ef.setConfig({ weather: "weather.wx", forecast: "hourly" }); document.body.appendChild(ef); ef.hass = { ...HASS(base, "en"), connection: { subscribeMessage: async (cb, m) => { cf.cb = cb; return () => {}; } } }; await wait(30);
+    { const ef = document.createElement("sf-weather-card"), cf = {}; ef.setConfig({ weather: "weather.wx", forecast: "hourly" }); document.body.appendChild(ef); ef.hass = { ...HASS(base, "en"), connection: { subscribeMessage: async (cb, m) => { if (m.type !== "frontend/subscribe_system_data") cf.cb = cb; return () => {}; } } }; await wait(30);
       cf.cb({ forecast: [{ datetime: new Date(Date.now() + 3 * 3600000).toISOString(), condition: "cloudy", temperature: -2 }] }); await wait(40);
       const fr = ef.shadowRoot.querySelector(".fr"); if (!fr || !/Frost expected/.test(fr.textContent) || !/-2|\u22122/.test(fr.textContent)) fail("weather: a forecast under 0 shows the frost line with the lowest value");
       ef.setConfig({ weather: "weather.wx", forecast: "hourly", frost_below: -5 }); await wait(40); if (ef.shadowRoot.querySelector(".fr")) fail("weather: frost_below moves the threshold"); 
@@ -1799,7 +1799,7 @@ __SF.SF_HOOK.tr = (lang, key) => {
     el.setConfig({ weather: "weather.wx", clock: false, forecast: "none" }); await wait(40); if (el.shadowRoot.querySelector(".ck") || el.shadowRoot.querySelector(".st")) fail("weather: clock: false / forecast: none hide those parts");
     if (unsubs !== 2) fail("weather: changing the configuration closes the old subscriptions (got " + unsubs + ")");
     el.setConfig({ weather: "weather.wx" }); el.hass = hw; await wait(30); el.remove(); await wait(20); if (unsubs !== 4) fail("weather: removing the card closes its subscriptions (got " + unsubs + ")");
-    const bad = { ...HASS(base, "en"), connection: { subscribeMessage: async () => { fails++; throw new Error("no forecast"); } } };
+    const bad = { ...HASS(base, "en"), connection: { subscribeMessage: async (cb, m) => { if (m.type === "frontend/subscribe_system_data") return () => {}; fails++; throw new Error("no forecast"); } } };
     const e2 = document.createElement("sf-weather-card"); e2.setConfig({ weather: "weather.wx" }); document.body.appendChild(e2); e2.hass = bad; await wait(30); for (let i = 0; i < 40; i++) e2.hass = bad; await wait(40);
     if (fails !== 2) fail("weather: a failing subscription must not be retried on every hass update (got " + fails + ")");
     if (!/Forecast unavailable/.test(e2.shadowRoot.textContent)) fail("weather: says when the forecast is unavailable"); e2.remove();
@@ -2264,9 +2264,9 @@ __SF.SF_HOOK.tr = (lang, key) => {
       let out = null; ed.addEventListener("config-changed", (e) => { out = e.detail.config; });
       const f = [...ed.shadowRoot.querySelectorAll("ha-form")].find((x) => JSON.stringify(x.schema).includes('"name":"title"')); f.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...f.data, title: "T" } } })); await wait(20);
       if (!out || !Array.isArray(out.robots) || out.robots.length !== 2 || out.robots[0].entity !== "vacuum.a") fail("robots: the editor lost the string form of `robots`: " + JSON.stringify(out));
-      const heads = [...ed.shadowRoot.querySelectorAll("h3, details > summary")].map((x) => x.textContent); if (!/Robots/.test(heads[0] || "")) fail("robots: the robots list must come first in the editor: " + heads.join(" / "));
+      const heads = [...ed.shadowRoot.querySelectorAll("h3, details:not(.colors) > summary")].map((x) => x.textContent); if (!/Robots/.test(heads[0] || "")) fail("robots: the robots list must come first in the editor (after the folded Colours): " + heads.join(" / "));
       if (!ed.shadowRoot.querySelector("button.add.prim")) fail("robots: a prominent Detect button expected");
-      if (!/Hall vacuum/.test(ed.shadowRoot.querySelector("details summary .t").textContent)) fail("robots: editor rows use the friendly name");
+      if (!/Hall vacuum/.test(ed.shadowRoot.querySelector("details:not(.colors) summary .t").textContent)) fail("robots: editor rows use the friendly name");
       if (![...ed.shadowRoot.querySelectorAll("details > summary")].some((x) => /Advanced settings/.test(x.textContent))) fail("robots: advanced settings must be folded");
       ed.hass = { states: { "vacuum.a": S("docked"), "vacuum.z": S("docked", { friendly_name: "Zed" }), "lawn_mower.q": S("docked") }, locale: { language: "en" } };
       ed.shadowRoot.querySelector("button.add.prim").click(); await wait(20); const ck = [...ed.shadowRoot.querySelectorAll(".pick input[type=checkbox]")];

@@ -119,7 +119,9 @@ class SfBase extends HTMLElement {
     this._schedule();
   }
   _schedule() {
-    if (this._raf || !this._hass || !this._config) return;
+    if (!this._hass || !this._config) return;
+    if (this.isConnected) sfShared.hass(this._hass);
+    if (this._raf) return;
     this._raf = requestAnimationFrame(() => {
       this._raf = null;
       // `phone: tile` on a narrow screen: a launcher tile that opens this card (src/22a-phone-tile.js). Without that option: unchanged.
@@ -498,28 +500,33 @@ class SfBase extends HTMLElement {
     return `${this.nf(n, digits)}`;
   }
   // Theme: `theme: dark | light | auto` on the card, otherwise the CSS variable `--sf-theme` of the HA theme (set once for all cards), otherwise dark.
-  _theme() {
-    let t = (this._config || {}).theme;
-    if (!t) {
-      const th = this._hass && this._hass.themes, key = th ? `${th.theme}|${th.darkMode}` : "";
-      if (!this.isConnected) { try { t = getComputedStyle(this).getPropertyValue("--sf-theme").trim().replace(/['"]/g, ""); } catch (e) { t = ""; } }   // outside the DOM: read without cache
-      else if (!this._cssRead || this._cssThemeKey !== key) {
-        const first = !this._cssRead;
-        this._cssRead = true; this._cssThemeKey = key;
-        try { this._cssTheme = getComputedStyle(this).getPropertyValue("--sf-theme").trim().replace(/['"]/g, ""); } catch (e) { this._cssTheme = ""; }
-        // HA applies the theme variables a moment after publishing the change: we read once more, a little later.
-        if (!first) setTimeout(() => { this._cssRead = false; this._lastHtml = null; this._schedule(); }, 300);
-      }
-      if (this.isConnected) t = this._cssTheme;
-    }
-    if (t === "auto") t = this._hass && this._hass.themes && this._hass.themes.darkMode === false ? "light" : "dark";
-    return t === "light" ? "light" : "dark";
+  _theme() { return this._look().theme; }
+  // Which colours, and where they come from: 1. the card's own options, 2. the colours chosen for all the SF cards (src/05b-shared-theme.js), 3. the variables of the Home Assistant theme,
+  // 4. dark and cyan. `theme` and `background` go together; the main colour is read on its own. Gives { source, mode, theme: "dark" | "light", palette | null, accent, hex }.
+  _look() {
+    const c = this._config || {}, sh = sfShared.value || {}, tag = sfCanon(this.localName), wall = tag === "sf-ns-card";
+    let source = "default", mode = "", bg = "";
+    if (c.theme) { source = "card"; mode = String(c.theme); bg = sfHex(c.background); }
+    else if (sh.theme) { source = "shared"; mode = sh.theme; bg = sfHex(sh.background); }
+    else { mode = this._cssOpt("--sf-theme"); if (mode) { source = "theme"; bg = mode === "custom" ? sfHex(this._cssOpt("--sf-background")) : ""; } }
+    const own = String((tag === "sf-radiators-card" ? c.theme_accent : c.accent) || "").trim().toLowerCase(), all = own ? "" : sh.accent || "";   // the radiators card has its own `accent` (colour of the radiators)
+    let accent = own || all || this._cssOpt("--sf-accent"), moved = false;
+    if (mode === "ha") { bg = this._haColor(["--ha-card-background", "--card-background-color", "--primary-background-color"]); if (!accent) { accent = this._haColor(["--primary-color"]); moved = true; } }
+    if (!sfHex(accent) && !SF_ACCENTS.includes(accent)) accent = "";
+    if ((mode === "custom" || mode === "ha") && bg && !wall) { const palette = sfPalette(bg, accent); return { source, mode, theme: palette.theme, palette, accent, hex: "", all: !!all }; }
+    const night = !(this._hass && this._hass.themes && this._hass.themes.darkMode === false), theme = mode === "light" || ((mode === "auto" || mode === "ha") && !night) ? "light" : "dark";
+    // A main colour chosen for all the cards must stay readable on this one, whatever its background. One written on the card itself is used as is.
+    let hex = sfHex(accent); if (hex && (all || moved)) hex = sfAccentOn(hex, wall ? "wall" : theme);
+    return { source, mode, theme, palette: null, accent, hex, all: !!all };
   }
+  // First of these theme variables that is a plain, opaque colour. A glass effect, a gradient or a picture is skipped: its real colour cannot be known.
+  _haColor(names) { for (const n of names) { const h = sfCssHex(this._cssOpt(n)); if (h) return h; } return ""; }
+  _sfShared() { this._lastHtml = null; this._key = null; this._schedule(); }   // the colours of all the cards have changed
   // A text option read from the HA theme (CSS variable on the card), cached per HA theme like `--sf-theme`.
   _cssOpt(name) {
     const read = () => { try { return getComputedStyle(this).getPropertyValue(name).trim().replace(/['"]/g, "").toLowerCase(); } catch (e) { return ""; } };
     if (!this.isConnected) return read();
-    const th = this._hass && this._hass.themes, key = th ? `${th.theme}|${th.darkMode}` : "";
+    const key = sfThemeKey(this._hass);
     if (this._cssOK !== key) {
       const first = this._cssOK === undefined;
       this._cssOK = key; this._cssO = {};
@@ -535,18 +542,15 @@ class SfBase extends HTMLElement {
   //   motion: off           (or --sf-motion)    no animation at all (the "reduce motion" setting of the device is followed anyway)
   // sf-radiators-card keeps its own historical `accent` option (colour of the radiators): only the theme variable applies to it.
   _applyLook() {
-    const c = this._config || {}, own = this.localName === "sf-radiators-card" ? "" : c.accent;
+    const c = this._config || {};
     const lk = String(c.look || this._cssOpt("--sf-look") || "").toLowerCase() === "calm" ? "calm" : "";
     if ((this.getAttribute("look") || "") !== lk) { if (lk) this.setAttribute("look", lk); else this.removeAttribute("look"); }
     const mo = c.motion === undefined || c.motion === null || c.motion === "" ? this._cssOpt("--sf-motion") : String(c.motion).toLowerCase(), still = ["off", "false", "none"].includes(String(mo)) ? "off" : "";
     if ((this.getAttribute("motion") || "") !== still) { if (still) this.setAttribute("motion", still); else this.removeAttribute("motion"); }
-    const a = String(own || this._cssOpt("--sf-accent") || "").trim().toLowerCase(), pre = ["amber", "green", "pink", "red"].includes(a) ? a : "";
+    const L = this._look(), pre = !L.palette && ["amber", "green", "pink", "red"].includes(L.accent) ? L.accent : "";
     if ((this.getAttribute("accent") || "") !== pre) { if (pre) this.setAttribute("accent", pre); else this.removeAttribute("accent"); }
-    const m = pre ? null : /^#([0-9a-f]{3}|[0-9a-f]{6})$/.exec(a), hex = m ? (m[1].length === 3 ? m[1].replace(/./g, "$&$&") : m[1]) : "";
-    if (hex === (this._acHex || "")) return;
-    this._acHex = hex;
-    if (hex) { const n = parseInt(hex, 16); this.style.setProperty("--sf-cyan", `#${hex}`); this.style.setProperty("--sf-cyan-rgb", `${n >> 16} ${(n >> 8) & 255} ${n & 255}`); }
-    else { this.style.removeProperty("--sf-cyan"); this.style.removeProperty("--sf-cyan-rgb"); }
+    if (!!L.palette !== this.hasAttribute("colors")) this.toggleAttribute("colors", !!L.palette);
+    this._sfVars = sfPaint(this, L, this._sfVars);
   }
   // Language for numbers and dates: Latin digits everywhere, even with a language such as ar-SA.
   get locLatn() {
@@ -564,7 +568,7 @@ class SfBase extends HTMLElement {
   // The big clocks: always "08:59", unless the profile asks for a 12-hour clock.
   clock(d) { return this.h12 ? this.dt(d, { hour: "numeric", minute: "2-digit" }) : `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; }
   // A card rendered before being attached re-reads its theme as soon as it is (CSS variables do not exist outside the DOM).
-  connectedCallback() { this._cssRead = false; this._cssOK = undefined; this._lastHtml = null; this._schedule(); this._watchSize(); }
+  connectedCallback() { sfShared.join(this); this._cssOK = undefined; this._lastHtml = null; this._schedule(); this._watchSize(); }
   /*
    * Size awareness (layout that follows the room the user gives the card, not the screen): the card measures its OWN width and a card
    * that declares `layoutKey(width)` is re-rendered only when that key changes (e.g. the number of columns), never on every pixel.
@@ -625,6 +629,7 @@ class SfBase extends HTMLElement {
     return { actif: true, reste: isNaN(fin) ? null : Math.max(1, Math.ceil((fin - Date.now()) / 60000)) };
   }
   disconnectedCallback() {
+    sfShared.leave(this);
     if (this._sfMq) sfPhoneStop(this);
     if (this._ti) { clearInterval(this._ti); this._ti = null; }
     if (this._sfRo) { this._sfRo.disconnect(); this._sfRo = null; }
