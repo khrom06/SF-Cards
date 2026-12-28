@@ -8,6 +8,8 @@ function sfSharedClean(raw) {
   if (SF_MODES.includes(raw.theme) && (raw.theme !== "custom" || bg)) out.theme = raw.theme;
   if (out.theme === "custom") out.background = bg;
   if (SF_ACCENTS.includes(ac) || sfHex(ac)) out.accent = sfHex(ac) || ac;
+  if (SF_LOOKS.includes(raw.look)) out.look = raw.look;
+  if (out.look === "glass" && SF_GLASS_LEVELS.includes(raw.glass)) out.glass = raw.glass;
   return Object.keys(out).length ? out : null;
 }
 function sfSharedMake() {
@@ -18,8 +20,9 @@ function sfSharedMake() {
     set(raw) {
       S.prev = sfSharedClean(raw && raw.prev);   // the colours before the last change, kept with the others: one can go back to them days later
       S.value = sfSharedClean(raw); const js = JSON.stringify(S.value); if (js === last) return;
-      last = js; remember(S.value); cards.forEach((c) => { try { c._sfShared(); } catch (e) { /* one card never stops the others */ } });
+      last = js; remember(S.value); S.tell();
     },
+    tell() { cards.forEach((c) => { try { c._sfShared(); } catch (e) { /* one card never stops the others */ } }); },
     join(card) { cards.add(card); },
     leave(card) { cards.delete(card); if (!cards.size) S.stop(); },
     stop() { const l = link; link = null; conn = null; if (l) { l.over = true; if (l.un) { try { Promise.resolve(l.un()).catch(() => {}); } catch (e) { /* the connection is gone */ } } } },
@@ -29,7 +32,7 @@ function sfSharedMake() {
       S.stop(); conn = c; const me = link = { over: false, un: null, _fcFail: false };
       Promise.resolve().then(() => c.subscribeMessage((ev) => { if (!me.over) { S.status = "ok"; S.set(ev && ev.value); } }, { type: "frontend/subscribe_system_data", key: SF_SHARED_KEY }))
         .then((un) => { if (me.over) { if (typeof un === "function") un(); } else { me.un = un; S.status = "ok"; } })
-        .catch((e) => { if (me.over) return; me._fcFail = true; S.status = e && e.code === "unknown_command" ? "old" : "error"; if (S.status === "old") S.set(null); });   // not asked again on this connection
+        .catch((e) => { if (me.over) return; me._fcFail = true; S.status = e && e.code === "unknown_command" ? "old" : "error"; if (S.status === "old") { S.set(null); S.tell(); } });   // told even without a value: an open editor then says that Home Assistant is too old; not asked again on this connection
     },
     // Writes the colours of all the cards (null: none) and gives back the previous ones. Refused by Home Assistant when the user is not an administrator.
     async save(h, v, prev = S.value) {
@@ -46,7 +49,7 @@ const sfShared = window.__sfTheme && window.__sfTheme.api === 1 ? window.__sfThe
 
 // Sets on an element the colours of a look ({ palette, hex } of SfBase._look) and takes away the ones it had set before: the only place that writes them.
 function sfPaint(el, look, had) {
-  const want = look.palette ? look.palette.vars : look.hex ? { "--sf-cyan": look.hex, "--sf-cyan-rgb": sfRgb(look.hex).join(" ") } : {}, old = had || {};
+  const want = look.vars ? look.vars : look.palette ? look.palette.vars : look.hex ? { "--sf-cyan": look.hex, "--sf-cyan-rgb": sfRgb(look.hex).join(" ") } : {}, old = had || {};
   if (want === old) return old;
   for (const k of Object.keys(old)) if (!(k in want)) el.style.removeProperty(k);
   for (const k of Object.keys(want)) if (old[k] !== want[k]) el.style.setProperty(k, want[k]);

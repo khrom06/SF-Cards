@@ -19,7 +19,7 @@ const SF_ED_COLORS_CSS = `
   @media (pointer: coarse) { .colors label.opt, .colors .wide, .colors input[type="color"] { min-height:44px; } .colors .dotb { padding:9px; } }
 `;
 // The options this section owns on a card. The radiators card has its own `accent` (colour of the radiators), edited in its form.
-const sfColorKeys = (tag) => ["theme", "background", tag === "sf-radiators-card" ? "theme_accent" : "accent"];
+const sfColorKeys = (tag) => ["theme", "background", tag === "sf-radiators-card" ? "theme_accent" : "accent", "look", "glass"];
 function sfColorBlock(ed) {
   const tag = sfCanon(ed.localName.replace(/-editor$/, "")), [, , AC] = sfColorKeys(tag), wall = tag === "sf-ns-card", c = () => ed._config, t = (k) => ed._t(k);
   const mk = (n, cls, txt) => { const e = document.createElement(n); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; };
@@ -27,6 +27,7 @@ function sfColorBlock(ed) {
   const own = () => { const o = {}; for (const k of sfColorKeys(tag)) if (c()[k]) o[k === AC ? "accent" : k] = c()[k]; return o; };
   // What the card shows now, worked out as the card does it (a card that is never put on the page).
   const look = () => { const p = document.createElement("sf-ledger-card"); p._config = { ...(c().theme ? { theme: c().theme, background: c().background } : {}), ...(c()[AC] ? { accent: c()[AC] } : {}) }; p._hass = ed._hass; p._cssOpt = (n) => { try { return getComputedStyle(ed).getPropertyValue(n).trim().replace(/['"]/g, "").toLowerCase(); } catch (e) { return ""; } }; return p._look(); };
+  const style = () => { const p = document.createElement("sf-ledger-card"); p._config = { look: c().look, glass: c().glass }; p._hass = ed._hass; p._cssOpt = (n) => { try { return getComputedStyle(ed).getPropertyValue(n).trim().replace(/['"]/g, "").toLowerCase(); } catch (e) { return ""; } }; return p._style(); };
   const shown = (L) => { const V = L.palette ? L.palette.vars : null, css = L.theme === "light" ? SF_VARS_LIGHT : SF_VARS_DARK, get = (k) => (V ? V["--sf-" + k] : (css.match(new RegExp(`--sf-${k}:([^;]+);`)) || [])[1]);
     return { bg: get(L.theme === "light" ? "bg0" : "bg1"), main: L.hex || (!V && SF_ACCENTS.includes(L.accent) ? get(L.accent) : get("cyan")), get }; };
   const box = mk("details", "colors"), sum = mk("summary"), body = mk("div", "body"), foot = mk("div"), say = mk("div", "say"), tail = mk("div"); say.setAttribute("role", "status"); box.append(sum, body, foot, say, tail); box.open = ed._open.has("_colors");
@@ -64,7 +65,7 @@ function sfColorBlock(ed) {
     else if (!admin) foot.append(mk("div", "note", t("colors.admin")));
     else {
       // What this card does not choose stays as it is on all the cards.
-      if (Object.keys(own()).length) all("colors.all", "all", () => { const n = { ...sfShared.value, ...own() }; if (n.theme !== "custom") delete n.background; return n; });
+      if (Object.keys(own()).length) all("colors.all", "all", () => { const n = { ...sfShared.value, ...own() }; if (n.theme !== "custom") delete n.background; if (n.look !== "glass") delete n.glass; return n; });
       else foot.append(mk("div", "note", t("colors.hint")));
       if (!undo && sfShared.prev && JSON.stringify(sfShared.prev) !== now) all("colors.back", "back", () => sfShared.prev);
       if (sfShared.value) all("colors.reset", "reset", () => null);
@@ -97,8 +98,14 @@ function sfColorBlock(ed) {
     const main = (N) => { const h = sfHex(c()[AC]); mv2(h, h && N.palette ? N.palette.accent : h); sum.replaceChildren(sum.firstChild, dot(shown(N).bg), dot(shown(N).main)); };
     { const h = hexNow; mv2(h, h && L.palette ? L.palette.accent : h); }
     // A colour being dragged: the picker stays, everything that depends on it follows.
-    live = () => { const N = look(), a = String(c()[AC] || "").toLowerCase(); moved(N); main(N); no.setAttribute("aria-pressed", String(!a)); row.querySelectorAll(".dotb").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.k === "a" + a))); const same = body.querySelector('[data-k="m"]'); if (same) same.checked = !Object.keys(own()).length; ends(); };
+    live = () => { const N = look(), a = String(c()[AC] || "").toLowerCase(); moved(N); main(N); no.setAttribute("aria-pressed", String(!a)); row.querySelectorAll(".dotb").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.k === "a" + a))); const same = body.querySelector('[data-k="m"]'); if (same) same.checked = !c().theme && !a; ends(); };
     body.append(mk("div", "note", t("colors.alerts")));
+    if (!wall) {
+      const pills = (cap, list, cur, put) => { const r = mk("div", "row"); r.setAttribute("role", "group"); r.setAttribute("aria-label", t(cap)); for (const [v, k, id] of list) { const b = mk("button", "none", t(k)); b.type = "button"; b.dataset.k = id; b.setAttribute("aria-pressed", String(v === cur)); b.addEventListener("click", () => write(put(v))); r.append(b); } body.append(mk("div", "cap", t(cap)), r); };
+      const S2 = style(), lk = String(c().look || "").toLowerCase();
+      pills("look.style", [["", "colors.same", "s"], ["neon", "style.neon", "sneon"], ["calm", "style.calm", "scalm"], ["glass", "style.glass", "sglass"]], lk, (v) => ({ look: v, glass: "" }));
+      if (S2.look === "glass") { pills("style.level", SF_GLASS_LEVELS.map((l) => [l, "style." + l, "g" + l]), S2.glass, (v) => ({ look: "glass", glass: v })); body.append(mk("div", "note", t("style.note"))); }
+    }
     ends();
     if (key) { const f = box.querySelector(`[data-k="${key}"]`) || (focus && box.querySelector('[data-k="undo"], [data-k="m"], button')); if (f) f.focus({ preventScroll: true }); }
   };

@@ -109,7 +109,7 @@ async function sfHomeBuild(c, hass) {
   const FAM = ["sf-heartbeat-card", "sf-trace-card", "sf-horizon-card", "sf-fan-card", "sf-todo-card", "sf-copilot-card"];
   if (c.family === true && typeof customElements !== "undefined") await Promise.race([Promise.all(FAM.map((t) => customElements.whenDefined(t).catch(() => {}))), later(1500)]);
   const tr = (k) => sfTr(sfLang(hass), k), { states, ents, ex, G, LC, reg, want, areas, name } = sfHomeScan(c, hass);
-  const common = {}; for (const k of ["theme", "background", "look", "accent", "motion"]) if (typeof c[k] === "string" && c[k]) common[k] = c[k];
+  const common = {}; for (const k of ["theme", "background", "look", "glass", "accent", "motion"]) if (typeof c[k] === "string" && c[k]) common[k] = c[k];
   if (c.motion === false) common.motion = "off";   // YAML reads `off` as false
   const sf = (tag, cfg, grid) => ({ type: `custom:${tag}`, ...common, ...cfg, ...(grid ? { grid_options: grid } : {}) });
   // The cards of the other SF repositories only know dark, light and auto: they get the nearest of these.

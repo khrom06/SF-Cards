@@ -1022,11 +1022,11 @@ __SF.SF_HOOK.tr = (lang, key) => {
     // Editor: going back to an already emitted configuration is not ignored.
     const ed = document.createElement("sf-hangar-card-editor"); ed.hass = { states: {}, locale: { language: "en" } }; ed.setConfig({ cars: [] }); document.body.appendChild(ed); await wait(30);
     let em = null; ed.addEventListener("config-changed", (ev) => { em = ev.detail.config; });
-    const f0 = ed.shadowRoot.querySelector("ha-form"); f0.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...f0.data, look: "calm" } } }));
+    const f0 = ed.shadowRoot.querySelector("ha-form"); f0.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...f0.data, motion: "off" } } }));
     if (!em) fail("editor: no configuration emitted"); else {
       if (/"charger":|"flows":|"chargers":\[\]/.test(JSON.stringify(em))) fail(`editor: empty objects / lists are injected into the emitted YAML (${JSON.stringify(em)})`);
-      ed.setConfig({ cars: [], look: "neon" }); ed.setConfig(JSON.parse(JSON.stringify(em)));
-      if (ed._config.look !== "calm") fail("editor: going back to an already emitted configuration must be taken into account"); }
+      ed.setConfig({ cars: [], motion: "on" }); ed.setConfig(JSON.parse(JSON.stringify(em)));
+      if (ed._config.motion !== "off") fail("editor: going back to an already emitted configuration must be taken into account"); }
     ed.remove();
     // Only one armed button at a time.
     const st2 = { ...base, "switch.a": S("on"), "switch.b": S("on"), "sensor.ev": U(0, "W") };

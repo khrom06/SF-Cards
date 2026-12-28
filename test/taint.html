@@ -40,6 +40,7 @@ const unsafe = (root) => [...root.querySelectorAll("*")].filter((e) => e.localNa
 
 const deepS = (o, f) => Array.isArray(o) ? o.map((x) => deepS(x, f)) : o && typeof o === "object" ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, deepS(v, f)])) : typeof o === "string" ? f(o) : o;
 (async () => {
+  customElements.get("sf-ns-card").prototype.now = () => new Date(2026, 0, 15, 20, 30, 0);   // the wall panel changes screen with the hour: sections 1 to 5 always see the evening one (after 22:00 they missed the lock tile)
   // 1. Hostile states and attributes (a cloud integration, a device name, a camera sensor can all carry text).
   const hostile = {};
   for (const [id, s] of Object.entries(base)) {
