@@ -4,6 +4,8 @@ All notable changes to SF Cards. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+## [1.40.2] - 2026-12-29
+
 ### Changed
 - **The cards of the other SF projects follow in popups too.** SF Controls, SF Heartbeat, SF Horizon, SF Trace and SF Copilot get the same colours and the same Glass style in their next versions; a popup now gives them its own.
 
