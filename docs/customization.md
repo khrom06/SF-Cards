@@ -132,7 +132,7 @@ In the same section, under **Style**:
 - **Only an administrator** can change all the cards at once. Anyone who can edit a dashboard can change a card.
 - **All the cards at once needs Home Assistant 2025.12 or later.** One card at a time works with every version.
 - The **wall tablet screen** (`sf-ns-card`) always stays dark; only its main colour changes.
-- The other SF projects (SF Controls, SF Horizon…) will follow in their next versions. For now they stay in their own colours.
+- The other SF projects (SF Controls, SF Heartbeat, SF Horizon, SF Trace, SF Copilot) follow too, from the version that has **Colours and style** in its visual editor. Older versions stay in their own colours: update them in HACS.
 - Colours you chose for a single item inside a card (a `color:` on a button, for example) are used as they are.
 
 <details>
